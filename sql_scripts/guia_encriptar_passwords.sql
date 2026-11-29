@@ -39,12 +39,12 @@ PRINT '   3. 📧 /ValidarEmails (probar configuraciones)';
 PRINT '';
 PRINT '❌ NO RECOMENDADO - Script SQL directo porque:';
 PRINT '   • Los scripts SQL no pueden acceder al servicio .NET de encriptación';
-PRINT '   • Necesitas las claves de encriptación desde appsettings.json';
+PRINT '   • Necesitas las claves de encriptación, que solo están en la configuración del servidor';
 PRINT '   • Es más seguro usar la aplicación web que maneja todo automáticamente';
 PRINT '';
-PRINT '🔑 CLAVES DE ENCRIPTACIÓN USADAS (desde appsettings.json):';
-PRINT '   Key: eGestion360-EmailCrypt-2026-SecKey'; 
-PRINT '   IV:  eGestion360-IV16';
+PRINT '🔑 CLAVES DE ENCRIPTACIÓN: no se escriben en el repositorio.';
+PRINT '   Son las variables Encryption__Key y Encryption__IV del servidor.';
+PRINT '   Ver "1 - Documetacion/CONFIGURACION_SECRETOS.md".';
 PRINT '';
 
 -- Mostrar configuraciones específicas que necesitan atención

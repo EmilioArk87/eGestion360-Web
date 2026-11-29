@@ -70,7 +70,7 @@ Desde esta entrega el filtro **bloquea** en las pantallas de plataforma y de adm
 
 | Pieza | Cómo queda |
 |---|---|
-| `Permisos:AplicarEn` | Prefijos de ruta que aplican aunque el modo global sea `Registrar`: `/Admin`, `/Empresas`, `/UserManagement`, `/DebugUsers`, `/ResetCodesHistory` y `/ValidarEmails`. Cubre la ruta exacta y lo que cuelga de ella. **Si la clave falta, valen esas mismas carpetas** (`OpcionesDePermisos.CarpetasDeAdministracion`): solo una lista vacía expresa las apaga. |
+| `Permisos:AplicarEn` | Prefijos de ruta que aplican aunque el modo global sea `Registrar`: `/Admin`, `/Empresas`, `/UserManagement`, `/ResetCodesHistory` y `/ValidarEmails` (`/DebugUsers` se retiró el 2026-11-28). Cubre la ruta exacta y lo que cuelga de ella. **Si la clave falta, valen esas mismas carpetas** (`OpcionesDePermisos.CarpetasDeAdministracion`): solo una lista vacía expresa las apaga. |
 | Guardas por rol retiradas | 46 comprobaciones `IsAdmin(` o `IsAnyAdmin(` con redirección al menú o 403, en 20 archivos de `Pages/Admin`, `Pages/Empresas` y `UserManagement`. Cada pantalla conserva su comprobación de sesión. Quién entra lo decide el permiso que declara: `plataforma.*` (solo el operador) o `administracion.*` (operador y administrador de empresa). |
 | Lo que NO se retiró | Los 6 usos de `IsAdmin`/`IsEmpresaAdmin` que deciden **qué se muestra** y no quién entra (por ejemplo, el operador ve todas las empresas y el administrador solo la suya) y la comprobación «sin empresa en la sesión» de `/Admin/Soporte`. Se retiran en F1.6e con el `Puede()` de vistas. |
 | `AdminOnlyPageFilter` | Se quedó como red de seguridad hasta F1.6e (D63); se retiró en e3 (su trabajo, cerrar a los anónimos las pantallas de diagnóstico, lo hace ahora `PermisosPageFilter`). |

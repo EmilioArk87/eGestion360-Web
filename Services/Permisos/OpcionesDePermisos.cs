@@ -29,7 +29,7 @@ namespace eGestion360Web.Services.Permisos
         /// </summary>
         public static readonly IReadOnlyList<string> CarpetasDeAdministracion = new[]
         {
-            "/Admin", "/Empresas", "/UserManagement", "/DebugUsers", "/ResetCodesHistory", "/ValidarEmails",
+            "/Admin", "/Empresas", "/UserManagement", "/ResetCodesHistory", "/ValidarEmails",
         };
 
         /// <summary>

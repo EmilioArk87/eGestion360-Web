@@ -35,25 +35,34 @@ modifica datos de otras empresas.
 Desde esta carpeta. El flag `-I` (QUOTED_IDENTIFIER) es obligatorio en esta base
 (índices filtrados), si no fallan los INSERT con Msg 1934.
 
+El servidor, el usuario y la contraseña **no se escriben en ningún archivo del repositorio**: el bloque los pide al
+ejecutarlo y `sqlcmd` lee la contraseña de la variable de entorno `SQLCMDPASSWORD`.
+
 ```bash
-SRV="eBD_SPD.mssql.somee.com"; USR="acc_datos"; PWD='a3XQ#@z^'; DB="eBD_SPD"
+read -r  -p "Servidor SQL: " SRV
+read -r  -p "Usuario: " USR
+read -rs -p "Clave: " SQLCMDPASSWORD; echo; export SQLCMDPASSWORD
+DB="eBD_SPD"
 for f in 00_transgar_empresa_usuarios.sql 20_transgar_vehiculos.sql 30_transgar_personas.sql 40_transgar_cargas_combustible.sql 50_transgar_ordenes_mantenimiento.sql; do
   echo ">>> $f"
-  sqlcmd -S "$SRV" -U "$USR" -P "$PWD" -d "$DB" -I -b -i "$f" || break
+  sqlcmd -S "$SRV" -U "$USR" -d "$DB" -I -b -i "$f" || break
 done
+unset SQLCMDPASSWORD
 ```
 
 `-b` aborta la secuencia si un script falla.
 
 ## Usuarios creados
 
-| Usuario | Contraseña inicial | Rol | Acceso |
-|---------|--------------------|-----|--------|
-| `transgar.admin` | `Transgar#2026` | empresa_admin | Total sobre los módulos de la empresa |
-| `transgar.flota` | `Transgar#2026` | empresa_user → «Operador de Flota» | Ver/crear/editar en Flota |
+| Usuario | Rol | Acceso |
+|---------|-----|--------|
+| `transgar.admin` | empresa_admin | Total sobre los módulos de la empresa |
+| `transgar.flota` | empresa_user → «Operador de Flota» | Ver/crear/editar en Flota |
 
-Las contraseñas se guardan en texto plano y el sistema las **migra a BCrypt en el primer
-inicio de sesión** (comportamiento normal de la app). **Cámbielas después de entrar.**
+La contraseña inicial **no se guarda en el repositorio**. Para crear las cuentas, genera el hash BCrypt de una
+contraseña temporal y ponlo en `@HashClaveInicial` de `00_transgar_empresa_usuarios.sql` solo en tu copia local, sin
+commitearlo; si queda en `NULL`, el script no crea usuarios. La app solo acepta claves guardadas con BCrypt y, para
+entrar, cada usuario necesita estar vinculado a una persona (Administración > Usuarios).
 
 ## Mapeo de datos y decisiones
 
