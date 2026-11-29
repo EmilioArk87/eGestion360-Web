@@ -32,6 +32,7 @@
             {
                 <a class="egm-badge-soporte" asp-page="/Admin/Soporte/Index" title="Estás trabajando en un tenant de soporte; haz clic para cambiar o salir">
                     <i class="fas fa-life-ring"></i>@codigoSoporte
+                    <span class="d-none d-md-inline">· @AuthHelper.GetMinutosDeSoporte(Context) min</span>
                 </a>
             }
             <div class="dropdown">

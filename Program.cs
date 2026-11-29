@@ -95,6 +95,7 @@ builder.Services.AddScoped<IResolvedorDeTenant, ResolvedorDeTenantEf>();
 builder.Services.AddScoped<IDerechosDeUso, DerechosDeUso>();   // F1.7: derechos de uso y estado del tenant (caché de 30 s)
 builder.Services.AddScoped<eGestion360Web.Services.Plataforma.IServicioDeSuscriptores, eGestion360Web.Services.Plataforma.ServicioDeSuscriptores>();   // F1.9a: consola del operador (estado y plan de cada suscriptor)
 builder.Services.AddScoped<eGestion360Web.Services.Plataforma.IServicioDeAltaDeSuscriptores, eGestion360Web.Services.Plataforma.ServicioDeAltaDeSuscriptores>();   // F1.9b: alta de un suscriptor
+builder.Services.AddScoped<eGestion360Web.Services.Plataforma.IAvisoDeSoporte, eGestion360Web.Services.Plataforma.AvisoDeSoporte>();   // F1.9c: correo a quien administra el suscriptor
 builder.Services.AddScoped<eGestion360Web.Services.Permisos.IEvaluadorDePermisos, eGestion360Web.Services.Permisos.EvaluadorDePermisos>();   // F1.6a: permisos efectivos (caché de 30 s); nada lo llama hasta F1.6b
 builder.Services.AddSingleton<eGestion360Web.Services.Permisos.IRequisitosDePaginas, eGestion360Web.Services.Permisos.RequisitosDePaginas>();   // F1.6e-2: qué exige cada pantalla, para ocultar lo que no se puede abrir
 builder.Services.AddScoped<eGestion360Web.Services.Permisos.IPermisosDeLaPeticion, eGestion360Web.Services.Permisos.PermisosDeLaPeticion>();
@@ -299,6 +300,7 @@ app.UseStaticFiles();
 app.UseRouting();
 app.UseSession();
 app.UseAuthentication();   // F1.5: la identidad sale de la cookie (se valida contra la base cada pocos segundos)
+app.UseMiddleware<SoporteVencidoMiddleware>();   // F1.9c: retira el soporte vencido (y deja su salida) antes de fijar el tenant
 app.UseMiddleware<TenantMiddleware>();   // después de la autenticación: de la cookie salen la empresa y el tenant
 app.UseMiddleware<EstadoDelTenantMiddleware>();   // F1.7: estado del tenant (suspendido/cancelado) y derechos de uso de la petición
 app.UseMiddleware<SesionDesdeIdentidadMiddleware>();   // F1.5: espejo de la identidad en la sesión para el código anterior

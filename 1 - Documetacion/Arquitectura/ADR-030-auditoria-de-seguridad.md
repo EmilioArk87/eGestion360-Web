@@ -117,6 +117,19 @@ Un evento más, en las **dos** tablas. No lo saca el interceptor al insertar el 
 
 El mismo guardado deja además `tenant.plan` (sin plan anterior), `empresa.creada`, los módulos, los roles con sus permisos y `usuario.creado` del primer administrador. La invitación (`invitacion.enviada`) queda al enviarla, con el correo enmascarado. Ningún evento lleva el documento ni el correo completo.
 
+## F1.9c: soporte con motivo y vencimiento
+
+Los dos eventos de soporte de F1.8b dicen más ([ADR-032](ADR-032-consola-del-operador.md), D82 y D83). No cambian ni las tablas ni a cuáles
+van:
+
+| Evento | Cuándo | Detalle |
+|---|---|---|
+| `soporte.entrada` | Entrar a un suscriptor. Sigue siendo estricta | Código y estado del suscriptor, el motivo, los minutos pedidos y la hora UTC en que vence |
+| `soporte.salida` | Dejar de dar soporte. Sigue siendo de mejor esfuerzo | Código del suscriptor y cómo: `manual`, `cambio` (se entró a otro) o `vencido` |
+
+El **motivo** se guarda por la misma razón que en `tenant.estado`: es parte del hecho. Los correos que contenga se enmascaran. Cerrar sesión o
+dejarla caducar no deja `soporte.salida`.
+
 ## Alternativas consideradas
 
 | # | Alternativa | Por qué no |

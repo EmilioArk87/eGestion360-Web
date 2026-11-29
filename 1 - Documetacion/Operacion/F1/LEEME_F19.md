@@ -3,6 +3,44 @@
 Complemento de [`LEEME.md`](LEEME.md). Decisiones en [ADR-032](../../Arquitectura/ADR-032-consola-del-operador.md) (D77 a D84, aceptadas el
 2026-11-25).
 
+## F1.9c: soporte con motivo, vencimiento y aviso
+
+| Pantalla | Ruta | Quién la abre |
+|---|---|---|
+| Soporte por tenant | `/Admin/Soporte` | El operador de la plataforma (`plataforma.soporte.ver`; entrar pide `.entrar`) |
+
+**Sin script de base de datos.** Solo hay que publicar el código desde `dev`.
+
+### Cómo se usa
+
+1. Soporte → «Trabajar aquí» (o «Módulos» / «Roles» en la lista de empresas).
+2. Escribe el motivo, elige 30 minutos, 1 hora o 4 horas y pulsa «Entrar». Quienes administran el suscriptor reciben un correo con ese
+   motivo, salvo en el interno y el de demostración. La pantalla dice cuántos salieron.
+3. El menú muestra los minutos que quedan. Al vencer se sale solo; para seguir se entra de nuevo con motivo.
+
+**El motivo lo lee el suscriptor.** No escribas en él nada que no le dirías.
+
+### Qué verificar después de publicar
+
+1. Como operador, entrar al suscriptor de **demostración** 30 minutos: pide motivo, el menú cuenta los minutos y la pantalla dice que no
+   hay aviso por correo.
+2. Salir y ver en «Auditoría de la plataforma» las filas `soporte.entrada` (con motivo, duración y vencimiento) y `soporte.salida`.
+3. El correo a un suscriptor cliente solo se comprueba con un destinatario propio: no entres a un cliente real para probar.
+
+### Si algo sale mal
+
+- Si el correo no sale, se entra igual y la pantalla lo dice; revisa «Correo corporativo».
+- Si no se puede dejar la auditoría, no se entra (como desde F1.8b).
+- Para volver atrás basta el `REVERTIR.bat` del kit: no hay cambios en la base.
+
+### Recorrido local (2026-11-29)
+
+SQL Server local con la política de aislamiento encendida y correo simulado, en navegador: 17 de 17 (motivo y duración, rechazo sin motivo,
+regreso a la pantalla pedida, minutos en el menú, un correo a quien administra, auditoría en las dos tablas, entrada desde la lista de
+empresas, cambio de suscriptor, demostración sin aviso, salida a mano y vista de teléfono). Aparte, 10 de 10 con el **vencimiento real**
+de 30 minutos, sin tocar relojes (los minutos bajan en el menú; un alta de usuario enviada ya vencido no guarda nada y lleva a Soporte, que
+lo avisa una vez; queda una sola salida «vencido» en las dos auditorías) y 4 de 4 con el indicador en los tres estilos de menú.
+
 ## F1.9b: alta de un suscriptor
 
 | Pantalla | Ruta | Quién la abre |

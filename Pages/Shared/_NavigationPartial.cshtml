@@ -65,7 +65,7 @@
                     <li class="nav-item d-flex align-items-center me-2">
                         <a class="badge bg-warning text-dark text-decoration-none" asp-page="/Admin/Soporte/Index"
                            title="Estás trabajando en un tenant de soporte; haz clic para cambiar o salir">
-                            <i class="fas fa-life-ring me-1"></i>Soporte: @codigoSoporte
+                            <i class="fas fa-life-ring me-1"></i>Soporte: @codigoSoporte · @eGestion360Web.Services.AuthHelper.GetMinutosDeSoporte(Context) min
                         </a>
                     </li>
                 }

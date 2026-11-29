@@ -6,7 +6,8 @@
 - **Fase:** F1
 - **Completa:** [ADR-023](ADR-023-politica-rls-por-tenant.md) (D36: la plataforma no lee datos de tenant) y
   [ADR-024](ADR-024-contexto-de-sesion-por-conexion.md) (el contexto de sesión por conexión). Anticipa la consola del operador
-  de F1.9 («acceso de soporte temporal con motivo, vencimiento, aviso al tenant y bitácora»).
+  de F1.9 («acceso de soporte temporal con motivo, vencimiento, aviso al tenant y bitácora»), que llegó con F1.9c
+  ([ADR-032](ADR-032-consola-del-operador.md), D82 y D83): desde entonces se entra con motivo y por un tiempo limitado.
 
 ## Contexto
 

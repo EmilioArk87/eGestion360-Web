@@ -63,6 +63,33 @@ cliente, suspenderlo o cambiarle el plan exigía un script contra la base. F1.9 
 - **Tipo:** el alta crea siempre un suscriptor de tipo «cliente».
 - **Empresa nueva** (pantalla de Empresas): propone Honduras, lempira y su zona horaria. Sigue sembrando las categorías de repuesto como antes.
 
+## F1.9c: soporte con motivo, vencimiento y aviso
+
+- **Pantalla:** la misma `/Admin/Soporte` y los mismos permisos (`plataforma.soporte.ver` y `.entrar`): **sin script**.
+- **Entrar:** «Trabajar aquí» abre un formulario con el motivo (obligatorio, hasta 300 caracteres) y la duración (30 minutos, 1 hora —por
+  defecto— o 4 horas). Desde la lista de empresas, «Módulos» y «Roles» piden lo mismo si todavía no se está en ese suscriptor y después
+  abren la pantalla pedida; si ya se está, la abren directo.
+- **Vencimiento (D82):** la sesión guarda a qué hora vence. Un soporte vencido deja de entregarse como tenant de soporte (`AuthHelper`), así
+  que ni `TenantMiddleware` ni las pantallas lo usan. `SoporteVencidoMiddleware`, antes de `TenantMiddleware`, lo retira, deja la salida y
+  lo anota para avisarlo en pantalla una vez. El menú muestra los minutos que quedan.
+- **Auditoría (D73, ADR-030):** `soporte.entrada` sigue siendo estricta y ahora lleva el motivo, la duración y la hora de vencimiento;
+  `soporte.salida` dice cómo se salió.
+- **Aviso (D83):** después de entrar, un correo a quienes administran el suscriptor con la fecha, la duración y el motivo. De mejor
+  esfuerzo: la pantalla dice cuántos salieron. El interno y el de demostración no lo reciben.
+
+### Detalles de implementación decididos por Claude (por confirmar)
+
+- **El vencimiento se mira al empezar cada petición:** la que empezó a tiempo termina con su soporte, así no se corta un guardado a la
+  mitad. Un formulario enviado después de vencer no se guarda: lleva a Soporte y hay que escribirlo otra vez.
+- **A quién se avisa:** cuentas activas, con membresía activa y acceso activo de administrador (`empresa_admin`) a alguna empresa del
+  suscriptor; un correo para cada una, menos para quien entra.
+- **El correo lleva el motivo tal como se escribió**; en la auditoría los correos que contenga se ocultan.
+- **El correo sale antes de abrir la pantalla pedida:** si el servidor de correo tarda, la entrada tarda.
+- **Cerrar sesión o dejarla caducar** (30 minutos sin actividad) no deja `soporte.salida`: la elección desaparece con la sesión y la
+  entrada ya dice hasta cuándo podía durar.
+- **La salida por vencimiento se escribe en la primera petición posterior**, así que su hora puede ser posterior a la de vencimiento.
+- **No hay botón para extender:** la fila del suscriptor en uso dice «Tenant actual»; para otro plazo se sale y se entra de nuevo.
+
 ## Alternativas consideradas
 
 | # | Alternativa | Por qué no |
@@ -83,4 +110,7 @@ cliente, suspenderlo o cambiarle el plan exigía un script contra la base. F1.9 
 - `Paginas/SuscriptoresPaginasTests` y `Services/Permisos/PermisosPageFilterTests`: las pantallas y quién las abre.
 - `Services/Plataforma/ServicioDeAltaDeSuscriptoresTests` (qué crea el alta, que un fallo en el último paso no deja nada y qué se
   rechaza) y `SqlServer/Rls/AltaDeSuscriptorConRlsSqlServerTests` (el alta con la política encendida y la conexión que recibe el tenant).
+- F1.9c: `Paginas/SoporteTests` (motivo, duración, auditoría, aviso y salidas), `Services/Tenancy/SoporteVencidoTests` y
+  `TenantDeSoporteTests` (el vencimiento), `Services/Plataforma/AvisoDeSoporteTests` y `SqlServer/Rls/SoporteConRlsSqlServerTests` (con la
+  política encendida: el aviso encuentra a quien administra y el soporte vencido ya no entrega datos).
 - Recorrido en navegador sobre SQL Server con la política de aislamiento encendida (ver `1 - Documetacion/Operacion/F1/LEEME_F19.md`).

@@ -7,11 +7,14 @@ using Microsoft.AspNetCore.Mvc.Routing;
 using Microsoft.AspNetCore.Mvc.ViewFeatures;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using eGestion360Web.Data;
 using eGestion360Web.Models.Plataforma;
 using eGestion360Web.Services;
 using eGestion360Web.Services.Auditoria;
+using eGestion360Web.Services.Plataforma;
+using eGestion360Web.Services.Tenancy;
 using eGestion360Web.Tests.Infra;
 using SoporteModel = eGestion360Web.Pages.Admin.Soporte.IndexModel;
 
@@ -25,6 +28,25 @@ namespace eGestion360Web.Tests.Paginas
     {
         private readonly BaseDeDatosDePrueba _bd = new();
         private readonly AuditoriaEspia _auditoria = new();
+        private readonly AvisoEspia _aviso = new();
+        private readonly RelojFijo _reloj = RelojFijo.PorDefecto();
+
+        private sealed class AvisoEspia : IAvisoDeSoporte
+        {
+            public List<EntradaDeSoporte> Entradas { get; } = new();
+            public ResultadoDeAviso Resultado { get; set; } = new(1, 1);
+            public Task<ResultadoDeAviso> AvisarEntradaAsync(EntradaDeSoporte entrada, CancellationToken ct = default)
+            {
+                Entradas.Add(entrada);
+                return Task.FromResult(Resultado);
+            }
+        }
+
+        private static Task<IActionResult> Entrar(SoporteModel pagina, int idTenant, string? motivo = "Revisar un reporte con el cliente",
+            int minutos = 60, int? idEmpresa = null, string? destino = null)
+            => pagina.OnPostEntrarAsync(idTenant, motivo, minutos, idEmpresa, destino, CancellationToken.None);
+
+        private static string Detalle(EventoDeSeguridad evento) => System.Text.Json.JsonSerializer.Serialize(evento.Detalle);
 
         public void Dispose() => _bd.Dispose();
 
@@ -38,8 +60,9 @@ namespace eGestion360Web.Tests.Paginas
         {
             var http = SesionFalsa.Contexto(rol, empresa);
             http.Session.SetString("Username", "admin_pruebas");
+            http.RequestServices = new ServiceCollection().AddSingleton<TimeProvider>(_reloj).BuildServiceProvider();
             var actionContext = new ActionContext(http, new RouteData(), new ActionDescriptor());
-            return new SoporteModel(db, NullLogger<SoporteModel>.Instance, _auditoria)
+            return new SoporteModel(db, NullLogger<SoporteModel>.Instance, _auditoria, _aviso)
             {
                 PageContext = new PageContext(actionContext)
                 {
@@ -89,7 +112,7 @@ namespace eGestion360Web.Tests.Paginas
             var pagina = Pagina(db);
             pagina.Volver = "/Admin/Personas/Index?pagina=2";
 
-            var resultado = await pagina.OnPostEntrarAsync(DatosBase.TenantB, CancellationToken.None);
+            var resultado = await Entrar(pagina, DatosBase.TenantB);
 
             Assert.Equal("/Admin/Personas/Index?pagina=2", Assert.IsType<LocalRedirectResult>(resultado).Url);
             Assert.Equal(DatosBase.TenantB, AuthHelper.GetTenantDeSoporte(Http(pagina)));
@@ -106,7 +129,7 @@ namespace eGestion360Web.Tests.Paginas
             var pagina = Pagina(db);
             pagina.Volver = volver;
 
-            var resultado = await pagina.OnPostEntrarAsync(DatosBase.TenantA, CancellationToken.None);
+            var resultado = await Entrar(pagina, DatosBase.TenantA);
 
             Assert.IsType<RedirectToPageResult>(resultado);
             Assert.Equal(DatosBase.TenantA, AuthHelper.GetTenantDeSoporte(Http(pagina)));
@@ -121,7 +144,7 @@ namespace eGestion360Web.Tests.Paginas
             using var db = _bd.Crear();
             var pagina = Pagina(db);
 
-            await pagina.OnPostEntrarAsync(idTenant, CancellationToken.None);
+            await Entrar(pagina, idTenant);
 
             Assert.Null(AuthHelper.GetTenantDeSoporte(Http(pagina)));
             Assert.NotNull(pagina.TempData["SoporteError"]);
@@ -138,7 +161,7 @@ namespace eGestion360Web.Tests.Paginas
 
             using var lectura = _bd.Crear();
             var pagina = Pagina(lectura);
-            await pagina.OnPostEntrarAsync(DatosBase.TenantB, CancellationToken.None);
+            await Entrar(pagina, DatosBase.TenantB);
 
             Assert.Null(AuthHelper.GetTenantDeSoporte(Http(pagina)));
         }
@@ -146,16 +169,39 @@ namespace eGestion360Web.Tests.Paginas
         [Theory]
         [InlineData("modulos", "/Admin/EmpresaModulos/Index")]
         [InlineData("roles", "/Admin/EmpresaRoles/Index")]
-        public async Task Desde_la_lista_de_empresas_entra_al_tenant_de_la_empresa_y_abre_la_pantalla_pedida(string destino, string paginaEsperada)
+        public async Task Desde_la_lista_de_empresas_pide_el_motivo_y_despues_abre_la_pantalla_pedida(string destino, string paginaEsperada)
         {
             using var db = _bd.Crear();
             var pagina = Pagina(db);
 
-            var resultado = Assert.IsType<RedirectToPageResult>(await pagina.OnPostEntrarEnEmpresaAsync(DatosBase.EmpresaB, destino, CancellationToken.None));
+            var pedir = Assert.IsType<RedirectToPageResult>(await pagina.OnPostEntrarEnEmpresaAsync(DatosBase.EmpresaB, destino, CancellationToken.None));
+
+            Assert.Null(pedir.PageName);   // la misma pantalla de soporte, con el formulario
+            Assert.Equal(DatosBase.TenantB, pedir.RouteValues!["elegir"]);
+            Assert.Equal(DatosBase.EmpresaB, pedir.RouteValues["empresa"]);
+            Assert.Equal(destino, pedir.RouteValues["destino"]);
+            Assert.Null(AuthHelper.GetTenantDeSoporte(Http(pagina)));
+            Assert.Empty(_auditoria.Eventos);
+
+            var resultado = Assert.IsType<RedirectToPageResult>(await Entrar(pagina, DatosBase.TenantB, idEmpresa: DatosBase.EmpresaB, destino: destino));
 
             Assert.Equal(paginaEsperada, resultado.PageName);
             Assert.Equal(DatosBase.EmpresaB, resultado.RouteValues!["empresaId"]);
             Assert.Equal(DatosBase.TenantB, AuthHelper.GetTenantDeSoporte(Http(pagina)));
+        }
+
+        [Fact]
+        public async Task Desde_la_lista_de_empresas_estando_ya_en_su_tenant_abre_la_pantalla_sin_pedir_otro_motivo()
+        {
+            using var db = _bd.Crear();
+            var pagina = Pagina(db);
+            await Entrar(pagina, DatosBase.TenantB);
+            _auditoria.Eventos.Clear();
+
+            var resultado = Assert.IsType<RedirectToPageResult>(await pagina.OnPostEntrarEnEmpresaAsync(DatosBase.EmpresaB, "roles", CancellationToken.None));
+
+            Assert.Equal("/Admin/EmpresaRoles/Index", resultado.PageName);
+            Assert.Empty(_auditoria.Eventos);
         }
 
         [Fact]
@@ -188,7 +234,7 @@ namespace eGestion360Web.Tests.Paginas
             using var db = _bd.Crear();
             var pagina = Pagina(db);
 
-            await pagina.OnPostEntrarAsync(DatosBase.TenantB, CancellationToken.None);
+            await Entrar(pagina, DatosBase.TenantB);
 
             var evento = Assert.Single(_auditoria.Estrictos);
             Assert.Equal(TiposDeEvento.SoporteEntrada, evento.Tipo);
@@ -205,7 +251,7 @@ namespace eGestion360Web.Tests.Paginas
             using var db = _bd.Crear();
             var pagina = Pagina(db);
 
-            await pagina.OnPostEntrarEnEmpresaAsync(DatosBase.EmpresaB, "roles", CancellationToken.None);
+            await Entrar(pagina, DatosBase.TenantB, idEmpresa: DatosBase.EmpresaB, destino: "roles");
 
             var evento = Assert.Single(_auditoria.Estrictos);
             Assert.Equal(DatosBase.TenantB, evento.IdTenant);
@@ -219,7 +265,7 @@ namespace eGestion360Web.Tests.Paginas
             using var db = _bd.Crear();
             var pagina = Pagina(db);
 
-            var resultado = await pagina.OnPostEntrarAsync(DatosBase.TenantB, CancellationToken.None);
+            var resultado = await Entrar(pagina, DatosBase.TenantB);
 
             Assert.IsType<RedirectToPageResult>(resultado);
             Assert.Null(AuthHelper.GetTenantDeSoporte(Http(pagina)));
@@ -234,9 +280,10 @@ namespace eGestion360Web.Tests.Paginas
             using var db = _bd.Crear();
             var pagina = Pagina(db);
 
-            await pagina.OnPostEntrarEnEmpresaAsync(DatosBase.EmpresaB, "modulos", CancellationToken.None);
+            await Entrar(pagina, DatosBase.TenantB, idEmpresa: DatosBase.EmpresaB, destino: "modulos");
 
             Assert.Null(AuthHelper.GetTenantDeSoporte(Http(pagina)));
+            Assert.Empty(_aviso.Entradas);
         }
 
         [Fact]
@@ -254,6 +301,160 @@ namespace eGestion360Web.Tests.Paginas
             Assert.Null(AuthHelper.GetTenantDeSoporte(Http(pagina)));
         }
 
+        // ── Motivo, duración y aviso (F1.9c) ────────────────────────────────
+
+        [Theory]
+        [InlineData(null, 60)]
+        [InlineData("   ", 60)]
+        [InlineData("Revisar", 0)]
+        [InlineData("Revisar", 45)]
+        [InlineData("Revisar", 100000)]
+        public async Task Sin_motivo_o_con_una_duracion_que_no_se_ofrece_no_se_entra(string? motivo, int minutos)
+        {
+            using var db = _bd.Crear();
+            var pagina = Pagina(db);
+
+            var resultado = await Entrar(pagina, DatosBase.TenantB, motivo, minutos);
+
+            Assert.IsType<PageResult>(resultado);
+            Assert.NotNull(pagina.Error);
+            Assert.Equal(DatosBase.TenantB, pagina.Elegido!.IdTenant);
+            Assert.Null(AuthHelper.GetTenantDeSoporte(Http(pagina)));
+            Assert.Empty(_auditoria.Eventos);
+            Assert.Empty(_aviso.Entradas);
+        }
+
+        [Fact]
+        public async Task Un_motivo_demasiado_largo_se_rechaza()
+        {
+            using var db = _bd.Crear();
+            var pagina = Pagina(db);
+
+            await Entrar(pagina, DatosBase.TenantB, new string('x', 301));
+
+            Assert.Contains("300", pagina.Error);
+            Assert.Null(AuthHelper.GetTenantDeSoporte(Http(pagina)));
+        }
+
+        [Theory]
+        [InlineData(30)]
+        [InlineData(60)]
+        [InlineData(240)]
+        public async Task La_entrada_guarda_motivo_duracion_y_vencimiento_y_el_soporte_vence_a_esa_hora(int minutos)
+        {
+            using var db = _bd.Crear();
+            var pagina = Pagina(db);
+
+            await Entrar(pagina, DatosBase.TenantB, "  Ayuda con ana@cliente.hn  ", minutos);
+
+            var detalle = Detalle(Assert.Single(_auditoria.Estrictos));
+            Assert.Contains($"\"duracionMinutos\":{minutos}", detalle);
+            Assert.DoesNotContain("ana@cliente.hn", detalle);   // los correos del motivo se enmascaran
+            var vence = _reloj.GetUtcNow().UtcDateTime.AddMinutes(minutos);
+            Assert.Contains(vence.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'"), detalle);
+            Assert.Equal(vence, AuthHelper.GetVenceDeSoporte(Http(pagina)));
+            Assert.Equal(minutos, AuthHelper.GetMinutosDeSoporte(Http(pagina)));
+        }
+
+        [Fact]
+        public async Task Al_entrar_a_un_cliente_se_avisa_a_quien_lo_administra_con_el_motivo()
+        {
+            using var db = _bd.Crear();
+            var pagina = Pagina(db);
+
+            await Entrar(pagina, DatosBase.TenantB, " Revisar la facturación ", 30);
+
+            var aviso = Assert.Single(_aviso.Entradas);
+            Assert.Equal((DatosBase.TenantB, "Revisar la facturación", 30), (aviso.IdTenant, aviso.Motivo, aviso.Minutos));
+            Assert.Equal(_reloj.GetUtcNow().UtcDateTime, aviso.FechaUtc);
+            Assert.Contains("Se avisó por correo", pagina.TempData["SoporteMensaje"]!.ToString());
+        }
+
+        [Theory]
+        [InlineData(TipoTenant.Interno)]
+        [InlineData(TipoTenant.Demo)]
+        public async Task Al_interno_y_al_de_demostracion_no_se_les_avisa(string tipo)
+        {
+            var idTenant = DatosBase.TenantA;   // el interno
+            if (tipo == TipoTenant.Demo)
+            {
+                idTenant = DatosBase.TenantB;
+                using var db = _bd.Crear();
+                (await db.Tenants.SingleAsync(t => t.IdTenant == idTenant)).Tipo = TipoTenant.Demo;
+                await db.SaveChangesAsync();
+            }
+            using var lectura = _bd.Crear();
+            var pagina = Pagina(lectura);
+
+            await Entrar(pagina, idTenant);
+
+            Assert.Equal(idTenant, AuthHelper.GetTenantDeSoporte(Http(pagina)));
+            Assert.Empty(_aviso.Entradas);
+            Assert.Contains("no recibe aviso", pagina.TempData["SoporteMensaje"]!.ToString());
+        }
+
+        [Theory]
+        [InlineData(-1, 0, "No se pudo avisar")]
+        [InlineData(0, 0, "No hay a quién avisar")]
+        [InlineData(3, 1, "Salieron 1 de 3")]
+        public async Task Si_el_aviso_no_sale_se_entra_igual_y_se_dice(int destinatarios, int enviados, string parte)
+        {
+            _aviso.Resultado = new ResultadoDeAviso(destinatarios, enviados);
+            using var db = _bd.Crear();
+            var pagina = Pagina(db);
+
+            await Entrar(pagina, DatosBase.TenantB);
+
+            Assert.Equal(DatosBase.TenantB, AuthHelper.GetTenantDeSoporte(Http(pagina)));
+            Assert.Contains(parte, pagina.TempData["SoporteMensaje"]!.ToString());
+        }
+
+        [Fact]
+        public async Task Pasar_de_un_tenant_a_otro_deja_la_salida_del_primero()
+        {
+            using var db = _bd.Crear();
+            var pagina = Pagina(db);
+            await Entrar(pagina, DatosBase.TenantA);
+
+            await Entrar(pagina, DatosBase.TenantB);
+
+            var salida = Assert.Single(_auditoria.Eventos, e => e.Tipo == TiposDeEvento.SoporteSalida);
+            Assert.Equal(DatosBase.TenantA, salida.IdTenant);
+            Assert.Contains("\"como\":\"cambio\"", Detalle(salida));
+            Assert.Equal(DatosBase.TenantB, AuthHelper.GetTenantDeSoporte(Http(pagina)));
+        }
+
+        [Fact]
+        public async Task Una_empresa_de_otro_tenant_en_el_formulario_se_ignora()
+        {
+            using var db = _bd.Crear();
+            var pagina = Pagina(db);
+
+            var resultado = await Entrar(pagina, DatosBase.TenantA, idEmpresa: DatosBase.EmpresaB, destino: "roles");
+
+            Assert.Null(Assert.IsType<RedirectToPageResult>(resultado).PageName);
+            Assert.Null(Assert.Single(_auditoria.Estrictos).IdEmpresa);
+        }
+
+        [Fact]
+        public async Task La_pantalla_muestra_cuanto_queda_y_avisa_una_sola_vez_de_un_soporte_vencido()
+        {
+            using var db = _bd.Crear();
+            var pagina = Pagina(db);
+            AuthHelper.EntrarEnSoporte(Http(pagina), DatosBase.TenantB, "TENANT_B");
+            Http(pagina).Session.SetString(SoporteVencidoMiddleware.ClaveAvisoDeVencido, "DEMO");
+            pagina.TempData["SoporteMensaje"] = "Trabajas en DEMO durante 1 hora…";
+
+            await pagina.OnGetAsync(CancellationToken.None);
+
+            Assert.False(pagina.TempData.ContainsKey("SoporteMensaje"));   // contradiría el aviso de vencido
+
+            Assert.Equal(60, pagina.MinutosRestantes);
+            Assert.Equal("13:00", pagina.VenceA);   // mediodía de Honduras más una hora
+            Assert.Equal("DEMO", pagina.SoporteVencido);
+            Assert.Null(Http(pagina).Session.GetString(SoporteVencidoMiddleware.ClaveAvisoDeVencido));
+        }
+
         // Quién entra al soporte lo decide desde F1.6c el filtro de permisos (plataforma.soporte.*, solo el operador; ver PermisosPageFilterTests).
         // La pantalla conserva su propia regla: el soporte se usa sin empresa en la sesión.
         [Theory]
@@ -264,7 +465,7 @@ namespace eGestion360Web.Tests.Paginas
             var pagina = Pagina(db, rol, empresa);
 
             Assert.Equal("/MainMenu", Assert.IsType<RedirectToPageResult>(await pagina.OnGetAsync(CancellationToken.None)).PageName);
-            Assert.Equal("/MainMenu", Assert.IsType<RedirectToPageResult>(await pagina.OnPostEntrarAsync(DatosBase.TenantA, CancellationToken.None)).PageName);
+            Assert.Equal("/MainMenu", Assert.IsType<RedirectToPageResult>(await Entrar(pagina, DatosBase.TenantA)).PageName);
             Assert.Equal("/MainMenu", Assert.IsType<RedirectToPageResult>(await pagina.OnPostSalirAsync(CancellationToken.None)).PageName);
             Assert.Null(AuthHelper.GetTenantDeSoporte(Http(pagina)));
         }
