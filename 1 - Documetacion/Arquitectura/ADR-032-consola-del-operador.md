@@ -37,7 +37,7 @@ cliente, suspenderlo o cambiarle el plan exigía un script contra la base. F1.9 
 - **Auditoría:** `tenant.estado` y `tenant.plan`, en las dos tablas y en la misma transacción que el cambio (ADR-030).
 - **Efecto inmediato:** al guardar se olvida lo recordado del suscriptor (D55); en otras instancias, 30 segundos como máximo.
 
-### Detalles de implementación decididos por Claude (a confirmar al publicar)
+### Detalles de implementación decididos por Claude (publicados el 2026-11-27)
 
 - El plan del suscriptor **interno** tampoco se cambia desde la consola: es el que sostiene al operador.
 - Un suscriptor **cancelado** no cambia de plan hasta recuperarlo.

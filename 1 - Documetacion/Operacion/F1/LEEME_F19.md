@@ -28,9 +28,9 @@ plantillas. Se verifica con `verificar_despues_041.sql`, que acepta las cifras c
 
 1. Ensayar el 049 en la copia local: aplicar, repetir («Nada que hacer»), revertir, PRECHECK que falla y reaplicar. **Hecho el 2026-11-25**
    en `egestion_f18c_union`, con `verificar_despues_041.sql`, `f17` y `045` sin fallas.
-2. `/alerta-bd` y aprobación expresa; aplicar el 049.
-3. `verificar_despues_041.sql` con las cifras de «Con el 049» y la comprobación diaria.
-4. Publicar el código desde `dev`.
+2. `/alerta-bd` y aprobación expresa; aplicar el 049. **Hecho el 2026-11-27.**
+3. `verificar_despues_041.sql` con las cifras de «Con el 049» y la comprobación diaria. **Hecho el 2026-11-27.**
+4. Publicar el código desde `dev`. **Hecho el 2026-11-27** (`cb64866`).
 
 **El 049 va ANTES del código**: sin las filas nadie abre las pantallas nuevas. Al revés no pasa nada: el código anterior ignora los permisos
 nuevos y la pantalla de roles no ofrece permisos de plataforma.
@@ -41,6 +41,22 @@ nuevos y la pantalla de roles no ofrece permisos de plataforma.
 2. En el de **demostración**: suspender en solo lectura, comprobar el aviso y reactivar.
 3. Ver las dos filas en «Auditoría de la plataforma».
 4. Con un usuario de una empresa, «Suscriptores» no aparece en el menú.
+
+### En producción (2026-11-27, hora de Honduras)
+
+- **09:27**, script 049 aplicado con aprobación: de 93 a 99 permisos (de plataforma, de 18 a 24); ni los roles ni las plantillas cambiaron.
+  `verificar_despues_041.sql` 24 de 24 y comprobación diaria solo con las 4 FALLA ya conocidas de `verificar_despues_f15.sql`.
+- **09:38 a 09:42**, publicado `cb64866` con el kit `eGestion360-publish-20261127-f19a` (reversa: su `REVERTIR.bat`, a `f222fc1`). La ventana
+  se cerró con el sitio aún en mantenimiento y volvió 43 segundos después sin tocar nada.
+- **Sin sesión:** la portada y el inicio de sesión responden; `/Admin/Suscriptores` pasó de 404 a pedir inicio de sesión, igual que las demás
+  pantallas protegidas.
+- **Con la sesión del operador:** a las 09:47 se suspendió en solo lectura el suscriptor de demostración y a las 09:50 se reactivó, cada vez
+  con motivo. Quedaron las filas `tenant.estado` 75 y 77 en `saas.auditoria_plataforma` y 27 y 28 en `dbo.auditoria_seguridad` de ese
+  suscriptor. Quedó activo y ningún otro suscriptor cambió de estado ni de plan.
+- **Con un usuario de empresa** (punto 4): Emilio lo probó con `cliente_demo`, que entró a las 10:26 (fila 78 de la plataforma y 35 de su
+  suscriptor). La auditoría no tiene una fila de acceso denegado, así que no deja constancia de un intento escribiendo la dirección; ese
+  bloqueo está cubierto por las pruebas y el recorrido local.
+- **Sin comprobar en producción:** el cambio de plan y cancelar o recuperar. Están cubiertos por las pruebas y el recorrido local.
 
 ### Si algo sale mal
 
