@@ -16,6 +16,8 @@
 --            tenant por tenant; desde una conexion sin tenant esta verificacion solo puede contar filas reales.
 --            Antes de aplicar 041 da FALLA. Las filas de "valores sembrados" comprueban lo que sembro 041: si el operador edita el catalogo o
 --            los roles despues, dejaran de coincidir y es lo esperado (ajustar el numero que corresponda y anotarlo).
+--            La 410 es la excepcion: exige AL MENOS las 143 filas migradas, porque cada alta de un suscriptor (F1.9b) copia a sus
+--            roles los permisos de las plantillas.
 -- Salida   : una fila por comprobacion (comprobacion, esperado, obtenido, estado 'OK' o 'FALLA') y una fila final RESUMEN.
 -- Uso      : ejecutar con ejecutar_verificacion.ps1 (ver LEEME_F16.md). No escribe nada.
 -- BD       : eBD_SPD
@@ -171,7 +173,7 @@ r (orden, comprobacion, esperado, obtenido) AS (
               COALESCE(CAST(@plantilla_permisos AS NVARCHAR(400)), N'no existe')),
         (340, N'Permisos de plantilla de otro modulo o de ambito que no es modulo', N'0', COALESCE(CAST(@plantilla_modulo_mal AS NVARCHAR(400)), N'no existe')),
         -- 4xx: permisos de los roles y RLS
-        (410, N'Permisos migrados a roles: filas reales de dbo.rol_permisos (valores sembrados; sys.partitions no pasa por la RLS)', N'143',
+        (410, N'Permisos de roles: filas reales de dbo.rol_permisos, al menos las 143 migradas (cada alta suma las suyas; sys.partitions no pasa por la RLS)', N'143 o mas',
               COALESCE(CAST(@rol_filas_reales AS NVARCHAR(400)), N'no existe')),
         (420, N'dbo.empresa_rol_permisos NO se toco: filas reales (valores sembrados)', N'7', COALESCE(CAST(@legado_reales AS NVARCHAR(400)), N'no existe')),
         (430, N'Predicados de dbo.rol_permisos en seg.pol_tenant (1 filtro y 4 bloqueos)', N'5', COALESCE(CAST(@pred_rol AS NVARCHAR(400)), N'no existe')),
@@ -185,7 +187,8 @@ r (orden, comprobacion, esperado, obtenido) AS (
     ) v (orden, comprobacion, esperado, obtenido)
 ),
 f AS (
-    SELECT orden, comprobacion, esperado, obtenido, CASE WHEN esperado = obtenido THEN 1 ELSE 0 END AS ok
+    SELECT orden, comprobacion, esperado, obtenido,
+           CASE WHEN esperado = obtenido OR (orden = 410 AND TRY_CAST(obtenido AS INT) >= 143) THEN 1 ELSE 0 END AS ok
     FROM r
 )
 SELECT z.comprobacion, z.esperado, z.obtenido, z.estado

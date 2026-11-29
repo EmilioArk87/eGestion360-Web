@@ -26,6 +26,25 @@ Si el correo no sale, el aviso lo dice: entra en soporte a ese suscriptor → In
   pasando antes por «Suspendido»).
 - El correo del administrador debe ser uno que reciba mensajes y que no tenga ya un usuario.
 
+### En producción (2026-11-28 y 29, hora de Honduras)
+
+- **28, 22:36 a 22:55**, publicado `25b25e2` (F1.9b y una corrección de ayudas de Psicología) con el kit
+  `eGestion360-publish-20261128b-f19b-psi` (reversa: su `REVERTIR.bat`, a `bef6a05`). El sitio estuvo en mantenimiento de 22:40 a 22:55.
+  Suite desde el código del paquete: 1844 de 1844. Sin script de base de datos.
+- **Sin sesión:** la portada, el inicio de sesión, la recuperación de clave y la aceptación de invitaciones responden;
+  `/Admin/Suscriptores/Nuevo` pasó de 404 a pedir inicio de sesión. Comprobación diaria solo con las 4 FALLA ya conocidas.
+- **29, 10:36 a 10:49, con la sesión del operador:** se creó el suscriptor de prueba `PRUEBA-F19B` (número 6, plan `flota v1`) con 1
+  empresa, 3 roles y 65 permisos, 5 cargos, 17 categorías de repuesto y 1 persona. El correo de la invitación salió; quien administra la
+  aceptó, activó su segundo factor y entró: vio Flota y sus categorías, no Psicología ni Suscriptores, y la consola le negó el paso.
+  Después se suspendió en solo lectura y se canceló. En CAPAE, la ayuda de Jornadas muestra el enlace a Profesionales.
+- **Auditoría:** en `saas.auditoria_plataforma`, filas 117 a 129 (el alta; `tenant.creado` es la 129), 130 (invitación aceptada) y 140 y
+  141 (cambios de estado); en `dbo.auditoria_seguridad` del suscriptor, filas 47 a 66, con el acceso denegado en la 64.
+- **Comprobación diaria:** tras el alta, la 410 de `verificar_despues_041.sql` alertó porque esperaba 143 permisos de roles y había 208
+  (los 65 nuevos). Desde este cambio exige **al menos 143**.
+- **Sin comprobar en producción:** un plan sin Flota, el reenvío de la invitación desde soporte y la ayuda de «Emitir constancia».
+- **Quedó en la base:** el suscriptor cancelado y el usuario de su administrador. El correo usado no sirve para otra alta mientras no
+  exista la pantalla de accesos (F1.9d).
+
 ### Recorrido local (2026-11-28)
 
 SQL Server local con la política de aislamiento encendida, en navegador: 19 de 19 en el alta (valores por defecto, errores y documento mal

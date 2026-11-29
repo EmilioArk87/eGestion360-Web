@@ -55,7 +55,7 @@ cliente, suspenderlo o cambiarle el plan exigía un script contra la base. F1.9 
   `ContextoDeSesionInterceptor.FijarTenantNuevoAsync`; queda de solo lectura, como siempre (ADR-024).
 - **Auditoría:** `tenant.creado` en las dos tablas, en la misma transacción (ADR-030).
 
-### Detalles de implementación decididos por Claude (a confirmar al publicar)
+### Detalles de implementación decididos por Claude (publicados el 2026-11-28)
 
 - **Roles:** se llaman «Módulo - Plantilla» (por ejemplo «Control de Flota - Operador»), porque las tres plantillas se repiten por módulo.
 - **Catálogos:** con Flota, los cinco cargos del script 015 y las 17 categorías de repuesto; sin Flota, solo «Supervisor» y «Otro».

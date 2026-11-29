@@ -32,7 +32,7 @@ Complemento de [`LEEME.md`](LEEME.md), [`LEEME_F15.md`](LEEME_F15.md) y [`LEEME_
 powershell -NoProfile -ExecutionPolicy Bypass -File "1 - Documetacion\Operacion\F1\ejecutar_verificacion.ps1" -Archivo verificar_despues_041.sql -Destino Produccion
 ```
 
-Debe terminar con `24 comprobaciones: 24 OK, 0 FALLA`. Las filas marcadas «valores sembrados» comprueban lo que sembró el 041 (72 permisos, 9 plantillas, 143 permisos migrados, 7 filas legadas); si alguien edita el catálogo o los roles después, esas filas dejarán de coincidir y es lo esperado. La comprobación diaria (`comprobacion_diaria.ps1`) corre este verificador sola cuando `dbo.rol_permisos` existe.
+Debe terminar con `24 comprobaciones: 24 OK, 0 FALLA`. Las filas marcadas «valores sembrados» comprueban lo que sembró el 041 (72 permisos, 9 plantillas, 7 filas legadas); si alguien edita el catálogo después, esas filas dejarán de coincidir y es lo esperado. La de permisos de roles (410) exige **al menos 143**, los migrados, porque cada alta de un suscriptor copia los de las plantillas (F1.9b); solo alerta si el total baja de esa cifra. La comprobación diaria (`comprobacion_diaria.ps1`) corre este verificador sola cuando `dbo.rol_permisos` existe.
 
 ## Si hay que volver atrás
 
