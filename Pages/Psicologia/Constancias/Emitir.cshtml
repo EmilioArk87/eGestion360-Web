@@ -107,14 +107,14 @@
                                 @foreach (var f in Model.Firmantes) { <option value="@f.Id">@f.Texto</option> }
                             </select>
                             <span asp-validation-for="Input.IdProfesional" class="text-danger small"></span>
-                            <div class="form-text">De <a asp-page="/Psicologia/Profesionales/Index">Profesionales</a>; sale con su título y colegiación.</div>
+                            <div class="form-text">Sale con su título y colegiación<span eg-si-puede-abrir="/Psicologia/Profesionales/Index">, tal como están en <a asp-page="/Psicologia/Profesionales/Index">Profesionales</a></span>.</div>
                         }
                         else
                         {
                             <label asp-for="Input.NombreProfesional" class="form-label">Profesional que firma</label>
                             <input asp-for="Input.NombreProfesional" class="form-control" placeholder="Nombre como saldrá impreso" autocomplete="off" />
                             <span asp-validation-for="Input.NombreProfesional" class="text-danger small"></span>
-                            <div class="form-text">Registra a los psicólogos en <a asp-page="/Psicologia/Profesionales/Index">Profesionales</a> para elegirlos de una lista.</div>
+                            <div class="form-text" eg-si-puede-abrir="/Psicologia/Profesionales/Index">Registra a los psicólogos en <a asp-page="/Psicologia/Profesionales/Index">Profesionales</a> para elegirlos de una lista.</div>
                         }
                     </div>
                 </div>

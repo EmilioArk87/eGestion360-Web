@@ -73,12 +73,12 @@
                                 }
                             </select>
                             <span asp-validation-for="Nueva.IdProfesionalResponsable" class="text-danger small"></span>
-                            <div class="form-text">Psicólogos y administradores de <a asp-page="/Psicologia/Profesionales/Index">Profesionales</a>.</div>
+                            <div class="form-text">Psicólogos y administradores del centro<span eg-si-puede-abrir="/Psicologia/Profesionales/Index">, registrados en <a asp-page="/Psicologia/Profesionales/Index">Profesionales</a></span>.</div>
                         }
                         else
                         {
                             <input asp-for="Nueva.NombreResponsable" class="form-control" placeholder="Nombre como saldrá impreso" />
-                            <div class="form-text">Registra a los psicólogos y administradores en <a asp-page="/Psicologia/Profesionales/Index">Profesionales</a> para elegirlos de una lista.</div>
+                            <div class="form-text" eg-si-puede-abrir="/Psicologia/Profesionales/Index">Registra a los psicólogos y administradores en <a asp-page="/Psicologia/Profesionales/Index">Profesionales</a> para elegirlos de una lista.</div>
                         }
                     </div>
                     <button type="submit" class="btn btn-success w-100"><i class="fas fa-save me-2"></i>Crear jornada</button>

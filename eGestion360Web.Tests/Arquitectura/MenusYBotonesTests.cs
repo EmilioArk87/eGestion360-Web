@@ -79,6 +79,28 @@ namespace eGestion360Web.Tests.Arquitectura
             Assert.True(culpables.Count == 0, "Estas pantallas aún leen las casillas viejas para mostrar botones: " + string.Join(", ", culpables));
         }
 
+        [Fact]
+        public void Un_enlace_dentro_de_una_ayuda_se_oculta_junto_con_su_frase()
+        {
+            // OcultarSinPermisoTagHelper quita el <a asp-page> entero cuando quien mira no puede abrir la pantalla. Dentro de una frase de ayuda
+            // deja el texto roto: con el rol Psicólogo, Emitir constancia decía «De ; sale con su título y colegiación.». La frase, o el trozo que
+            // nombra el enlace, va dentro de un elemento con eg-si-puede-abrir para que desaparezca junto con él.
+            var culpables = new List<string>();
+            foreach (var archivo in Directory.EnumerateFiles(Path.Combine(Raiz, "Pages"), "*.cshtml", SearchOption.AllDirectories))
+            {
+                var numero = 0;
+                foreach (var linea in File.ReadLines(archivo))
+                {
+                    numero++;
+                    if (linea.Contains("form-text", StringComparison.Ordinal) && linea.Contains("<a asp-page=", StringComparison.Ordinal)
+                        && !linea.Contains("eg-si-puede-abrir", StringComparison.Ordinal))
+                        culpables.Add($"{Path.GetRelativePath(Raiz, archivo)}:{numero}");
+                }
+            }
+
+            Assert.True(culpables.Count == 0, "Estas ayudas quedan rotas si quien mira no puede abrir la pantalla del enlace (envuelve la frase o su trozo con eg-si-puede-abrir):\n  " + string.Join("\n  ", culpables));
+        }
+
         /// <summary>Las rutas de Razor Pages que existen: cada <c>.cshtml</c> con <c>@page</c> bajo <c>Pages/</c>.</summary>
         private static HashSet<string> PantallasExistentes()
         {
