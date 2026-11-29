@@ -14,7 +14,7 @@ using eGestion360Web.Services.Tenancy;
 var builder = WebApplication.CreateBuilder(args);
 
 // Add services to the container.
-// El acceso anónimo a las páginas de mantenimiento (/DebugUsers, /ResetCodesHistory, config SMTP…) lo cierra PermisosPageFilter:
+// El acceso anónimo a las páginas de mantenimiento (/ResetCodesHistory, config SMTP…) lo cierra PermisosPageFilter:
 // una pantalla que exige permiso exige sesión (F1.6e-3; antes lo hacía AdminOnlyPageFilter, ya retirado).
 // EmpresaRequeridaPageFilter desvía a quien no trae empresa en la sesión (el administrador general) de las pantallas
 // de Flota, que operan sobre una sola empresa y ya no caen en la empresa 1 por defecto. Ver el filtro.

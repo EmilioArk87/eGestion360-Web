@@ -679,7 +679,7 @@ namespace eGestion360Web.Tests.Services.Permisos
             return configuracion.GetSection(OpcionesDePermisos.Seccion).Get<OpcionesDePermisos>() ?? new OpcionesDePermisos();
         }
 
-        private static readonly string[] CarpetasQueAplican = { "/Admin", "/Empresas", "/UserManagement", "/DebugUsers", "/ResetCodesHistory", "/ValidarEmails" };
+        private static readonly string[] CarpetasQueAplican = { "/Admin", "/Empresas", "/UserManagement", "/ResetCodesHistory", "/ValidarEmails" };
 
         private static Type PaginaDe(string ruta) => PaginasReales().Single(p => p.Ruta == ruta).Tipo;
 
@@ -846,7 +846,7 @@ namespace eGestion360Web.Tests.Services.Permisos
             SeNiega(await CorrerConConfiguracionReal("/Admin/Invitaciones/Create", "OnGetBuscarPersonasAsync", Rol()), "Invitaciones buscar personas");
             SeNiega(await CorrerConConfiguracionReal("/Empresas/Index", "OnGetAsync", Rol()), "Empresas/Index");
             SeNiega(await CorrerConConfiguracionReal("/UserManagement", "OnPostAsync", Rol(), "POST"), "UserManagement restablecer clave");
-            SeNiega(await CorrerConConfiguracionReal("/DebugUsers", "OnGetAsync", Rol()), "DebugUsers");
+            SeNiega(await CorrerConConfiguracionReal("/ResetCodesHistory", "OnGetAsync", Rol()), "ResetCodesHistory");
 
             // Desde F1.6d también Flota: un rol sin permisos ya no abre «Nuevo vehículo».
             SeNiega(await CorrerConConfiguracionReal("/Flota/Catalogos/Vehiculos/Create", "OnGetAsync", Rol()), "Flota/Vehiculos/Create");
@@ -896,11 +896,11 @@ namespace eGestion360Web.Tests.Services.Permisos
         {
             SembrarRoles();
 
-            // Las cuatro de diagnóstico no tienen guarda propia de sesión: las cerraba AdminOnlyPageFilter y ahora las cierra este filtro.
+            // Las de diagnóstico no tienen guarda propia de sesión: las cerraba AdminOnlyPageFilter y ahora las cierra este filtro.
             var pantallas = new[]
             {
                 ("/Admin/Usuarios/Create", "OnGetAsync"), ("/Empresas/Index", "OnGetAsync"),
-                ("/DebugUsers", "OnGetAsync"), ("/ResetCodesHistory", "OnGetAsync"), ("/ValidarEmails", "OnGetAsync"),
+                ("/ResetCodesHistory", "OnGetAsync"), ("/ValidarEmails", "OnGetAsync"),
                 ("/Admin/EmailConfig", "OnGetAsync"),
             };
             foreach (var (ruta, handler) in pantallas)

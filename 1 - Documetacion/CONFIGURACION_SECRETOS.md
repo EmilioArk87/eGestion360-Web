@@ -110,13 +110,21 @@ definida, el entorno es `Production`. Ese archivo está en `.gitignore` y no se 
 
 ## Pendiente: rotar las credenciales
 
-Las credenciales estuvieron versionadas en `appsettings.json`, así que **siguen visibles en el
-historial de git**. Sacarlas del archivo actual no las borra de los commits anteriores. Para
-cerrar el tema del todo hay que cambiarlas en origen:
+Las credenciales estuvieron versionadas en `appsettings.json` y en scripts y documentos del
+repositorio, así que **siguen visibles en el historial de git**. Sacarlas de los archivos actuales no
+las borra de los commits anteriores. Para cerrar el tema del todo hay que cambiarlas en origen:
 
-- contraseña de `acc_datos` en el panel de somee.com;
+- contraseña del usuario de la base de datos, en el panel de somee.com;
 - contraseña de la casilla `egaray@siptecnologia.xyz` en Hostinger;
 - `Encryption__Key` / `Encryption__IV` sólo con el procedimiento de recifrado descrito arriba.
+
+## Prueba que vigila los archivos
+
+`eGestion360Web.Tests/Arquitectura/SecretosEnArchivosTests.cs` falla si un archivo del repositorio vuelve
+a llevar una contraseña escrita (cadena de conexión, variable de consola, `sqlcmd -P`, `appsettings*.json`,
+tabla de usuarios, script SQL) o una clave de cifrado. El aviso dice archivo, línea y regla, nunca el valor.
+Si falla, saca el valor del archivo. La prueba reconoce formas conocidas: no reemplaza revisar lo que se
+va a commitear.
 
 ## Casilla de notificaciones (2026-08-30)
 
