@@ -41,6 +41,12 @@
             <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
         </div>
     }
+    @if (TempData["SuscriptoresAviso"] != null)
+    {
+        <div class="alert alert-warning">
+            <i class="fas fa-triangle-exclamation me-2"></i>@TempData["SuscriptoresAviso"]
+        </div>
+    }
 
     <div class="card border-0 shadow-sm mb-4">
         <div class="card-body">

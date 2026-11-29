@@ -67,7 +67,9 @@ namespace eGestion360Web.Services.Auditoria
         public const string SoporteEntrada = "soporte.entrada";
         public const string SoporteSalida = "soporte.salida";
 
-        // Consola del operador (F1.9a, ADR-032): estado y plan de un suscriptor, en las dos tablas. Los deja el interceptor.
+        // Consola del operador (ADR-032): alta (F1.9b), estado y plan (F1.9a) de un suscriptor, en las dos tablas. El alta la pide el
+        // servicio de alta y los otros dos los deja el interceptor.
+        public const string TenantCreado = "tenant.creado";
         public const string TenantEstado = "tenant.estado";
         public const string TenantPlanCambiado = "tenant.plan";
 
@@ -117,6 +119,7 @@ namespace eGestion360Web.Services.Auditoria
             [SoporteEntrada] = DestinoDeEvento.Ambos,
             [SoporteSalida] = DestinoDeEvento.Ambos,
 
+            [TenantCreado] = DestinoDeEvento.Ambos,
             [TenantEstado] = DestinoDeEvento.Ambos,
             [TenantPlanCambiado] = DestinoDeEvento.Ambos,
 

@@ -46,6 +46,7 @@ En total, 133 pantallas.
 | `/Admin/Soporte/Index` | `plataforma.soporte.ver` | `OnPostEntrarAsync` → `plataforma.soporte.entrar`<br>`OnPostEntrarEnEmpresaAsync` → `plataforma.soporte.entrar` |
 | `/Admin/Suscriptores/Detalle` | `plataforma.suscriptores.ver` | `OnPostEstadoAsync` → `plataforma.suscriptores.estado`<br>`OnPostPlanAsync` → `plataforma.suscriptores.plan` |
 | `/Admin/Suscriptores/Index` | `plataforma.suscriptores.ver` |  |
+| `/Admin/Suscriptores/Nuevo` | `plataforma.suscriptores.crear` | `OnPostRevisarAsync` → `plataforma.suscriptores.crear`<br>`OnPostCrearAsync` → `plataforma.suscriptores.crear` |
 | `/Admin/Usuarios/Create` | `administracion.usuarios.crear` |  |
 | `/Admin/Usuarios/Edit` | `administracion.usuarios.editar` |  |
 
@@ -191,4 +192,4 @@ Un centro de navegación no pide permiso porque solo ofrece enlaces: cada pantal
 
 - **Eliminar un peaje** (`OnPostDeleteAsync` de `/Flota/Operacion/Peajes/Edit`) no tiene permiso propio en el catálogo: cuelga de `flota.peajes.editar`. Si se quiere separar, hace falta un permiso nuevo y un script.
 - **Ver los usuarios de la empresa** (`administracion.usuarios.ver`) no lo pide ninguna pantalla. El directorio con todas las cuentas es `/UserManagement`, que es de la plataforma.
-- **Consola del operador:** `plataforma.suscriptores.crear`, `plataforma.accesos.ver` y `plataforma.accesos.editar` esperan sus pantallas (F1.9b y F1.9d). Con el anterior, son los 4 permisos de los 99 del catálogo que hoy ninguna pantalla pide.
+- **Consola del operador:** `plataforma.accesos.ver` y `plataforma.accesos.editar` esperan sus pantallas (F1.9d). Con el anterior, son los 3 permisos de los 99 del catálogo que hoy ninguna pantalla pide.

@@ -241,7 +241,7 @@ namespace eGestion360Web.Tests.Arquitectura
                 TiposDeEvento.EmpresaEditada, TiposDeEvento.EmpresaEliminada, TiposDeEvento.InvitacionEnviada, TiposDeEvento.InvitacionAnulada, TiposDeEvento.AccesoDenegado,
             };
             var deSoporte = new[] { TiposDeEvento.SoporteEntrada, TiposDeEvento.SoporteSalida };
-            var deSuscriptores = new[] { TiposDeEvento.TenantEstado, TiposDeEvento.TenantPlanCambiado };   // F1.9a: el suscriptor también las ve
+            var deSuscriptores = new[] { TiposDeEvento.TenantCreado, TiposDeEvento.TenantEstado, TiposDeEvento.TenantPlanCambiado };   // F1.9: el suscriptor también las ve
             var delOperador = new[]
             {
                 TiposDeEvento.CorreoConfigurado, TiposDeEvento.TasasConfigurada, TiposDeEvento.TasasEjecutada, TiposDeEvento.TasasOficialAprobada,

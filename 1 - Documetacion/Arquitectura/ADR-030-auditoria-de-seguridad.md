@@ -107,6 +107,16 @@ La consola del operador ([ADR-032](ADR-032-consola-del-operador.md)) suma dos ti
 
 A diferencia del resto de la auditoría, el **motivo** que escribe el operador sí se guarda, porque es parte del hecho (D80). Los correos que contenga se enmascaran.
 
+## F1.9b: alta de un suscriptor
+
+Un evento más, en las **dos** tablas. No lo saca el interceptor al insertar el suscriptor, porque en ese momento la conexión todavía no tiene el tenant nuevo y la base rechazaría la fila: lo agrega el servicio de alta cuando ya lo tiene, dentro de la misma transacción. Si no se puede dejar, no hay suscriptor.
+
+| Evento | Cuándo | Detalle |
+|---|---|---|
+| `tenant.creado` | Dar de alta un suscriptor | Código y tipo del suscriptor, plan, código de la primera empresa, módulos y cuántos roles se crearon |
+
+El mismo guardado deja además `tenant.plan` (sin plan anterior), `empresa.creada`, los módulos, los roles con sus permisos y `usuario.creado` del primer administrador. La invitación (`invitacion.enviada`) queda al enviarla, con el correo enmascarado. Ningún evento lleva el documento ni el correo completo.
+
 ## Alternativas consideradas
 
 | # | Alternativa | Por qué no |

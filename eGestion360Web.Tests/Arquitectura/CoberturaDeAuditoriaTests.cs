@@ -64,6 +64,7 @@ namespace eGestion360Web.Tests.Arquitectura
 
             // Consola del operador (F1.9a)
             ["eGestion360Web.Pages.Admin.Suscriptores.DetalleModel"] = new(Como.Interceptor, "tenant.estado y tenant.plan, con el motivo, en las dos tablas"),
+            ["eGestion360Web.Pages.Admin.Suscriptores.NuevoModel"] = new(Como.Interceptor, "tenant.plan, empresa.creada, roles, módulos y usuario.creado; tenant.creado lo agrega el servicio de alta en la misma transacción; invitacion.enviada al enviar"),
 
             // Invitaciones: las manda y las anula el servicio
             ["eGestion360Web.Pages.Admin.Invitaciones.CreateModel"] = new(Como.Servicio, "invitacion.enviada (y usuario.creado por el interceptor)", "Services/Identidad/ServicioDeInvitaciones.cs"),

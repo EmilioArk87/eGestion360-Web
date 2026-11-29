@@ -3,6 +3,36 @@
 Complemento de [`LEEME.md`](LEEME.md). Decisiones en [ADR-032](../../Arquitectura/ADR-032-consola-del-operador.md) (D77 a D84, aceptadas el
 2026-11-25).
 
+## F1.9b: alta de un suscriptor
+
+| Pantalla | Ruta | Quién la abre |
+|---|---|---|
+| Nuevo suscriptor | `/Admin/Suscriptores/Nuevo` | El operador de la plataforma (`plataforma.suscriptores.crear`) |
+
+**Sin script de base de datos**: el permiso llegó con el 049. Solo hay que publicar el código desde `dev`.
+
+### Cómo se usa
+
+1. Suscriptores → «Nuevo suscriptor». Código, nombre y plan; datos de la primera empresa (propone Honduras); correo, nombre y documento de
+   quien la administrará.
+2. «Revisar» muestra qué se va a crear. Escribe el código y pulsa «Crear suscriptor».
+3. El administrador recibe la invitación, elige su contraseña y activa su segundo factor al entrar.
+
+Si el correo no sale, el aviso lo dice: entra en soporte a ese suscriptor → Invitaciones → «Reenviar».
+
+### Antes de crear uno en producción
+
+- **Un suscriptor no se borra.** Para probar, usa uno real o uno de prueba que quedará cancelado (estado «Cancelado» desde su detalle,
+  pasando antes por «Suspendido»).
+- El correo del administrador debe ser uno que reciba mensajes y que no tenga ya un usuario.
+
+### Recorrido local (2026-11-28)
+
+SQL Server local con la política de aislamiento encendida, en navegador: 19 de 19 en el alta (valores por defecto, errores y documento mal
+escrito sin escribir nada, confirmación, filas en el suscriptor nuevo, invisibles para otro, auditoría en las dos tablas, quién no puede
+entrar y vista de teléfono) y 6 de 6 con el administrador nuevo (acepta la invitación, da de alta el segundo factor, entra, ve Flota y sus
+categorías, y no abre la consola del operador).
+
 ## F1.9a: suscriptores, estado y plan
 
 | Pantalla | Ruta | Quién la abre |

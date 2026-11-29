@@ -26,9 +26,14 @@
                 <p class="text-muted mb-0">Estado y plan de cada cliente de la plataforma, y cuánto usa de sus topes</p>
             </div>
         </div>
-        <a asp-page="/MainMenu" class="btn btn-outline-secondary">
-            <i class="fas fa-arrow-left me-2"></i>Volver
-        </a>
+        <div class="d-flex gap-2">
+            <a asp-page="/Admin/Suscriptores/Nuevo" class="btn btn-success">
+                <i class="fas fa-plus me-2"></i>Nuevo suscriptor
+            </a>
+            <a asp-page="/MainMenu" class="btn btn-outline-secondary">
+                <i class="fas fa-arrow-left me-2"></i>Volver
+            </a>
+        </div>
     </div>
 
     <div class="card border-0 shadow-sm">

@@ -87,8 +87,19 @@ namespace eGestion360Web.Services.Auditoria
         };
 
         /// <summary>
+        /// El alta de un suscriptor (F1.9b). La pide el servicio de alta y no sale sola al insertar la fila: en ese momento la conexión
+        /// todavía no tiene el tenant nuevo y la base rechazaría la fila de su auditoría. Quien la pide la guarda en la misma transacción.
+        /// </summary>
+        public IReadOnlyList<object> SuscriptorCreado(Tenant t, Empresa empresa, string plan, IReadOnlyList<string> modulos, int roles)
+            => Crear(TiposDeEvento.TenantCreado, "tenant", t.IdTenant.ToString(), t.IdTenant, empresa.IdEmpresa, new Dictionary<string, object?>
+            {
+                ["suscriptor"] = t.Codigo, ["tipoDeSuscriptor"] = t.Tipo, ["plan"] = plan, ["empresaCodigo"] = empresa.Codigo,
+                ["modulos"] = modulos, ["rolesCreados"] = roles,
+            });
+
+        /// <summary>
         /// El cambio de estado de un suscriptor, con quién y por qué. El motivo lo escribe el operador: se guarda porque es parte del hecho
-        /// (D80), con los correos enmascarados. El alta de un suscriptor se audita desde F1.9b.
+        /// (D80), con los correos enmascarados.
         /// </summary>
         private List<object> SuscriptorEstado(EntityEntry entrada, Tenant t, Operacion operacion)
         {
@@ -155,7 +166,9 @@ namespace eGestion360Web.Services.Auditoria
         {
             // La empresa del usuario antes del cambio, para que la baja o el traslado queden en el tenant donde estaba.
             var idEmpresa = u.EmpresaId ?? entrada.Property(nameof(User.EmpresaId)).OriginalValue as int?;
-            var idTenant = await TenantDeEmpresaAsync(idEmpresa, ct);
+            // Una empresa creada en esta misma transacción (alta de un suscriptor) todavía no se ve desde la consulta aparte del
+            // resolvedor, que además quedaría esperando a que se confirme: si el contexto ya la tiene, su tenant sale de ahí.
+            var idTenant = TenantDeEmpresaRastreada(entrada.Context, idEmpresa) ?? await TenantDeEmpresaAsync(idEmpresa, ct);
 
             switch (operacion)
             {
@@ -399,6 +412,10 @@ namespace eGestion360Web.Services.Auditoria
 
         private async Task<int?> TenantDeEmpresaAsync(int? idEmpresa, CancellationToken ct)
             => idEmpresa is > 0 && _resolvedor != null ? await _resolvedor.ResolverPorEmpresaAsync(idEmpresa.Value, ct) : null;
+
+        private static int? TenantDeEmpresaRastreada(DbContext contexto, int? idEmpresa)
+            => contexto.ChangeTracker.Entries<Empresa>().Select(e => e.Entity)
+                .FirstOrDefault(e => e.IdEmpresa == idEmpresa && e.IdTenant > 0)?.IdTenant;
 
         private static bool Cambio(EntityEntry entrada, string propiedad)
         {

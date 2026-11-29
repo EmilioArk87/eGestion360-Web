@@ -43,6 +43,26 @@ cliente, suspenderlo o cambiarle el plan exigía un script contra la base. F1.9 
 - Un suscriptor **cancelado** no cambia de plan hasta recuperarlo.
 - Si otra persona cambió el suscriptor mientras tanto, el cambio se rechaza y se pide volver a cargar la página.
 
+## F1.9b: alta de un suscriptor
+
+- **Pantalla:** `/Admin/Suscriptores/Nuevo`, con el permiso `plataforma.suscriptores.crear` (ya estaba en el 049: **sin script**). Se revisa
+  antes (qué se va a crear) y se confirma escribiendo el código, porque un suscriptor no se borra.
+- **Qué crea, en una sola transacción:** el suscriptor y su plan; la primera empresa; los módulos del plan; los roles copiados de las
+  plantillas de esos módulos, con sus permisos; los catálogos de partida; y el primer administrador (usuario sin activar, su persona, su
+  cuenta, su acceso y la invitación). El correo sale después de confirmar; si falla, el alta queda hecha y la invitación se reenvía.
+- **Aislamiento:** las tablas `saas` no tienen política, las del suscriptor sí, y el tenant nuevo no existe cuando se abre la conexión. La
+  conexión se abre sin `id_tenant` (no ve ni escribe ningún tenant) y lo recibe **una sola vez**, dentro de la transacción, con
+  `ContextoDeSesionInterceptor.FijarTenantNuevoAsync`; queda de solo lectura, como siempre (ADR-024).
+- **Auditoría:** `tenant.creado` en las dos tablas, en la misma transacción (ADR-030).
+
+### Detalles de implementación decididos por Claude (a confirmar al publicar)
+
+- **Roles:** se llaman «Módulo - Plantilla» (por ejemplo «Control de Flota - Operador»), porque las tres plantillas se repiten por módulo.
+- **Catálogos:** con Flota, los cinco cargos del script 015 y las 17 categorías de repuesto; sin Flota, solo «Supervisor» y «Otro».
+- **Administrador:** su correo no puede tener ya un usuario. Dar acceso a quien ya tiene cuenta es de F1.9d.
+- **Tipo:** el alta crea siempre un suscriptor de tipo «cliente».
+- **Empresa nueva** (pantalla de Empresas): propone Honduras, lempira y su zona horaria. Sigue sembrando las categorías de repuesto como antes.
+
 ## Alternativas consideradas
 
 | # | Alternativa | Por qué no |
@@ -61,4 +81,6 @@ cliente, suspenderlo o cambiarle el plan exigía un script contra la base. F1.9 
 - `Services/Plataforma/ServicioDeSuscriptoresTests`: transiciones, motivo y confirmación, suscriptor interno, concurrencia, planes disponibles,
   las dos filas de auditoría y que sin auditoría no hay cambio.
 - `Paginas/SuscriptoresPaginasTests` y `Services/Permisos/PermisosPageFilterTests`: las pantallas y quién las abre.
+- `Services/Plataforma/ServicioDeAltaDeSuscriptoresTests` (qué crea el alta, que un fallo en el último paso no deja nada y qué se
+  rechaza) y `SqlServer/Rls/AltaDeSuscriptorConRlsSqlServerTests` (el alta con la política encendida y la conexión que recibe el tenant).
 - Recorrido en navegador sobre SQL Server con la política de aislamiento encendida (ver `1 - Documetacion/Operacion/F1/LEEME_F19.md`).

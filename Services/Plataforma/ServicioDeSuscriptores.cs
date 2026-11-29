@@ -43,6 +43,9 @@ namespace eGestion360Web.Services.Plataforma
     {
         Task<IReadOnlyList<ResumenDeSuscriptor>> ListarAsync(CancellationToken ct = default);
 
+        /// <summary>Las versiones de plan que hoy se pueden asignar: de un plan activo y vigentes en Honduras.</summary>
+        Task<IReadOnlyList<VersionDePlan>> PlanesDisponiblesAsync(CancellationToken ct = default);
+
         /// <summary>El detalle de un suscriptor, o nulo si no existe.</summary>
         Task<DetalleDeSuscriptor?> ObtenerAsync(int idTenant, CancellationToken ct = default);
 
@@ -88,6 +91,9 @@ namespace eGestion360Web.Services.Plataforma
             var tenants = await _db.Tenants.AsNoTracking().OrderBy(t => t.Codigo).ToListAsync(ct);
             return await ResumirAsync(tenants, ct);
         }
+
+        public async Task<IReadOnlyList<VersionDePlan>> PlanesDisponiblesAsync(CancellationToken ct = default)
+            => (await VersionesAsync(ct)).Disponibles;
 
         public async Task<DetalleDeSuscriptor?> ObtenerAsync(int idTenant, CancellationToken ct = default)
         {

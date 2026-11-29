@@ -10,6 +10,7 @@ using eGestion360Web.Services;
 using eGestion360Web.Services.Derechos;
 using eGestion360Web.Services.Tenancy;
 using eGestion360Web.Services.Permisos;
+using eGestion360Web.Services.Plataforma;
 
 namespace eGestion360Web.Pages.Empresas
 {
@@ -31,9 +32,9 @@ namespace eGestion360Web.Pages.Empresas
         public Empresa Empresa { get; set; } = new Empresa
         {
             Activa = true,
-            PaisIso = "PY",
-            MonedaIso = "PYG",
-            ZonaHoraria = "America/Guatemala"
+            PaisIso = "HN",
+            MonedaIso = "HNL",
+            ZonaHoraria = "America/Tegucigalpa"
         };
 
         public IActionResult OnGet()
@@ -110,27 +111,6 @@ namespace eGestion360Web.Pages.Empresas
             return RedirectToPage("Index");
         }
 
-        private static readonly (string Nombre, string Descripcion, bool EsLlanta)[] _categoriasDefault =
-        [
-            ("Aceites y Fluidos",  "Aceite de motor, aceite de caja, líquido de frenos y dirección hidráulica", false),
-            ("Accesorios",         "Repuestos varios y accesorios no clasificados en otras categorías",          false),
-            ("Carrocería",         "Paneles, puertas, parabrisas, parachoques y espejos",                       false),
-            ("Climatización",      "Compresor de A/C, condensador, evaporador y filtro de habitáculo",          false),
-            ("Combustible",        "Bomba de combustible, inyectores, filtro de combustible y depósito",        false),
-            ("Correas y Cadenas",  "Correa de distribución, correa serpentina, tensores y cadena de distribución", false),
-            ("Dirección",          "Caja de dirección, terminales, barra estabilizadora y columna de dirección", false),
-            ("Escape",             "Catalizador, silenciador, tubos de escape y juntas",                        false),
-            ("Filtros",            "Filtro de aire, aceite, combustible y habitáculo",                          false),
-            ("Frenos",             "Pastillas, discos, tambores, cilindros de freno y líquido de frenos",       false),
-            ("Iluminación",        "Faros, luces traseras, bombillas, LEDs y faros antiniebla",                 false),
-            ("Motor",              "Piezas y componentes del motor: pistones, cigüeñal, válvulas, juntas y filtros de aceite", false),
-            ("Neumáticos",         "Neumáticos, llantas, válvulas y accesorios de rueda",                       true),
-            ("Refrigeración",      "Radiador, termostato, bomba de agua, mangueras y líquido refrigerante",     false),
-            ("Sistema Eléctrico",  "Batería, alternador, arranque, fusibles, sensores y cableado",              false),
-            ("Suspensión",         "Amortiguadores, resortes, rótulas, bujes y brazos de suspensión",           false),
-            ("Transmisión",        "Caja de cambios, embrague, diferencial y componentes de la transmisión",    false),
-        ];
-
         private async Task SeedCategoriasRepuestoAsync(int idEmpresa, string creadoPor, DateTime ahora)
         {
             var existentes = await _context.CategoriasRepuesto
@@ -138,7 +118,7 @@ namespace eGestion360Web.Pages.Empresas
                 .Select(c => c.Nombre)
                 .ToListAsync();
 
-            var nuevas = _categoriasDefault
+            var nuevas = CatalogosDePartida.CategoriasDeRepuesto
                 .Where(c => !existentes.Contains(c.Nombre))
                 .Select(c => new CategoriaRepuesto
                 {

@@ -31,6 +31,29 @@ namespace eGestion360Web.Services.Identidad
         public static ResultadoDeInvitar Fallo(params string[] errores) => new(false, errores);
     }
 
+    /// <summary>
+    /// Una invitación ya guardada cuyo correo todavía no sale. El token solo vive aquí hasta enviarlo (en la base está su huella), por eso es
+    /// una clase y no un registro: así nada lo imprime sin querer.
+    /// </summary>
+    public sealed class InvitacionPreparada
+    {
+        public InvitacionPreparada(Invitacion invitacion, string empresa, string token)
+        {
+            Invitacion = invitacion;
+            Empresa = empresa;
+            Token = token;
+        }
+
+        public Invitacion Invitacion { get; }
+        public string Empresa { get; }
+        internal string Token { get; }
+    }
+
+    public sealed record ResultadoDePreparar(InvitacionPreparada? Preparada, IReadOnlyList<string> Errores)
+    {
+        public static ResultadoDePreparar Fallo(params string[] errores) => new(null, errores);
+    }
+
     public enum EstadoDeConsulta { Valida, NoEncontrada, Vencida, Usada, NoDisponible }
 
     /// <summary>Lo que la página de aceptación puede mostrar sin haber entrado: a qué empresa se invita y con qué correo.</summary>
@@ -53,6 +76,20 @@ namespace eGestion360Web.Services.Identidad
     {
         /// <param name="enlaceDe">Arma el enlace absoluto de aceptación a partir del token (lo conoce quien atiende la petición).</param>
         Task<ResultadoDeInvitar> InvitarAsync(QuienOperaUsuarios quien, SolicitudDeInvitacion solicitud, Func<string, string> enlaceDe, CancellationToken ct = default);
+
+        /// <summary>Por qué no se puede invitar a ese correo (mal escrito, ya con usuario o con una invitación pendiente); nulo si se puede.</summary>
+        Task<string?> RevisarCorreoAsync(string? correo, CancellationToken ct = default);
+
+        /// <summary>
+        /// El primer administrador de la empresa de un suscriptor nuevo (F1.9b, D79): crea su usuario sin activar, registra a su persona y
+        /// deja la invitación. Corre DENTRO de la transacción de quien llama, que ya trabaja para el tenant nuevo, y no envía nada: si algo
+        /// falla, quien llama deshace todo; si confirma, envía con <see cref="EnviarPreparadaAsync"/>.
+        /// </summary>
+        Task<ResultadoDePreparar> PrepararPrimerAdministradorAsync(QuienOperaUsuarios quien, string correo, int idEmpresa, PersonaDatosInput persona,
+            CancellationToken ct = default);
+
+        /// <summary>Deja el rastro y envía el correo de una invitación preparada y ya confirmada. Devuelve si el correo salió.</summary>
+        Task<bool> EnviarPreparadaAsync(InvitacionPreparada preparada, string invitadoPor, Func<string, string> enlaceDe, CancellationToken ct = default);
 
         /// <summary>Un enlace nuevo para una invitación sin usar; el anterior deja de servir.</summary>
         Task<ResultadoDeInvitar> ReenviarAsync(QuienOperaUsuarios quien, int idInvitacion, Func<string, string> enlaceDe, CancellationToken ct = default);
@@ -170,14 +207,7 @@ namespace eGestion360Web.Services.Identidad
             await using var transaccion = _db.Database.CurrentTransaction == null ? await _db.Database.BeginTransactionAsync(ct) : null;
             try
             {
-                var usuario = new User
-                {
-                    Username = username, Email = correo, Password = _claves.HashPassword(Convert.ToBase64String(RandomNumberGenerator.GetBytes(32))),
-                    IsActive = false, RequirePasswordChange = false, Role = solicitud.RolLegado, EmpresaId = empresa.IdEmpresa,
-                    EmpresaRolId = idRol, CreatedAt = ahora
-                };
-                _db.Users.Add(usuario);
-                await _db.SaveChangesAsync(ct);
+                var usuario = await CrearUsuarioSinActivarAsync(username, correo, solicitud.RolLegado, empresa.IdEmpresa, idRol, ahora, ct);
 
                 var vinculo = await _personas.VincularAsync(quien, usuario.Id, solicitud.IdPersona, ct);
                 if (!vinculo.Ok)
@@ -187,21 +217,12 @@ namespace eGestion360Web.Services.Identidad
                 }
 
                 await _cuentas.SincronizarAsync(usuario.Id, ct);
-                var cuenta = await _db.Cuentas.AsNoTracking().FirstOrDefaultAsync(c => c.IdUserLegado == usuario.Id, ct);
-                if (cuenta == null)
+                var invitacion = await GuardarInvitacionAsync(usuario.Id, correo, empresa.IdTenant, empresa.IdEmpresa, idRol, token, quien.Usuario, ahora, ct);
+                if (invitacion == null)
                 {
                     await RevertirAsync(transaccion, ct);
                     return ResultadoDeInvitar.Fallo("No se pudo preparar la cuenta de la persona. Intenta de nuevo.");
                 }
-
-                var invitacion = new Invitacion
-                {
-                    IdTenant = empresa.IdTenant, Correo = correo, IdEmpresa = empresa.IdEmpresa, IdRol = idRol, TokenHash = Huella(token),
-                    VenceEn = ahora.AddDays(Math.Max(1, _opciones.Value.DiasDeInvitacion)), IdCuenta = cuenta.IdCuenta,
-                    CreadaPor = quien.Usuario, FechaCreacion = ahora
-                };
-                _db.Invitaciones.Add(invitacion);
-                await _db.SaveChangesAsync(ct);
 
                 if (transaccion != null) await transaccion.CommitAsync(ct);
 
@@ -216,6 +237,94 @@ namespace eGestion360Web.Services.Identidad
                 _db.ChangeTracker.Clear();
                 return ResultadoDeInvitar.Fallo("No se pudo guardar la invitación. Revisa los datos e intenta de nuevo.");
             }
+        }
+
+        // ── Primer administrador de un suscriptor nuevo (F1.9b) ───────────────
+
+        public async Task<string?> RevisarCorreoAsync(string? correo, CancellationToken ct = default)
+        {
+            var limpio = (correo ?? string.Empty).Trim().ToLowerInvariant();
+            if (limpio.Length == 0 || limpio.Length > LargoMaximoDelCorreo || !new EmailAddressAttribute().IsValid(limpio))
+                return "Escribe un correo válido (hasta 100 caracteres).";
+            return await ConflictoDeCorreoAsync(limpio, ct);
+        }
+
+        public async Task<ResultadoDePreparar> PrepararPrimerAdministradorAsync(QuienOperaUsuarios quien, string correo, int idEmpresa,
+            PersonaDatosInput persona, CancellationToken ct = default)
+        {
+            ArgumentNullException.ThrowIfNull(quien);
+            ArgumentNullException.ThrowIfNull(persona);
+            if (_db.Database.CurrentTransaction == null)
+                throw new InvalidOperationException("El primer administrador se prepara dentro de la transacción del alta.");
+            if (!quien.EsAdministradorGeneral) return ResultadoDePreparar.Fallo("Solo el operador de la plataforma puede hacerlo.");
+
+            var errorDeCorreo = await RevisarCorreoAsync(correo, ct);
+            if (errorDeCorreo != null) return ResultadoDePreparar.Fallo(errorDeCorreo);
+            correo = correo.Trim().ToLowerInvariant();
+
+            var empresa = await _db.Empresas.AsNoTracking()
+                .Where(e => e.IdEmpresa == idEmpresa && !e.Eliminado && e.Activa)
+                .Select(e => new { e.IdEmpresa, e.IdTenant, e.RazonSocial })
+                .FirstOrDefaultAsync(ct);
+            if (empresa == null) return ResultadoDePreparar.Fallo("La empresa no existe o no está disponible.");
+
+            var token = NuevoToken();
+            var ahora = Ahora;
+            var usuario = await CrearUsuarioSinActivarAsync(await NombreDeUsuarioDisponibleAsync(correo, ct), correo, AuthHelper.EmpresaAdminRole,
+                empresa.IdEmpresa, null, ahora, ct);
+
+            // Persona nueva en un tenant nuevo: no hay a quién parecerse.
+            var registro = await _personas.CrearPersonaYVincularAsync(quien, usuario.Id, persona, confirmarQueEsOtraPersona: true, ct);
+            if (!registro.Ok)
+                return new ResultadoDePreparar(null, registro.Errores.Select(e => e.Mensaje).DefaultIfEmpty("No se pudo registrar a la persona.").ToList());
+
+            var invitacion = await GuardarInvitacionAsync(usuario.Id, correo, empresa.IdTenant, empresa.IdEmpresa, null, token, quien.Usuario, ahora, ct);
+            return invitacion == null
+                ? ResultadoDePreparar.Fallo("No se pudo preparar la cuenta de la persona. Intenta de nuevo.")
+                : new ResultadoDePreparar(new InvitacionPreparada(invitacion, empresa.RazonSocial, token), Array.Empty<string>());
+        }
+
+        public async Task<bool> EnviarPreparadaAsync(InvitacionPreparada preparada, string invitadoPor, Func<string, string> enlaceDe,
+            CancellationToken ct = default)
+        {
+            ArgumentNullException.ThrowIfNull(preparada);
+            ArgumentNullException.ThrowIfNull(enlaceDe);
+
+            await RegistrarInvitacionAsync(TiposDeEvento.InvitacionEnviada, preparada.Invitacion,
+                new { correo = EnmascaradoDeAuditoria.Identificador(preparada.Invitacion.Correo), porOperador = true, reenvio = false }, ct);
+            return await EnviarAsync(preparada.Invitacion, preparada.Empresa, invitadoPor, enlaceDe(preparada.Token), ct);
+        }
+
+        /// <summary>El usuario de una invitación: sin activar y con una clave que nadie conoce.</summary>
+        private async Task<User> CrearUsuarioSinActivarAsync(string username, string correo, string rolLegado, int idEmpresa, int? idRol,
+            DateTime ahora, CancellationToken ct)
+        {
+            var usuario = new User
+            {
+                Username = username, Email = correo, Password = _claves.HashPassword(Convert.ToBase64String(RandomNumberGenerator.GetBytes(32))),
+                IsActive = false, RequirePasswordChange = false, Role = rolLegado, EmpresaId = idEmpresa, EmpresaRolId = idRol, CreatedAt = ahora
+            };
+            _db.Users.Add(usuario);
+            await _db.SaveChangesAsync(ct);
+            return usuario;
+        }
+
+        /// <summary>La fila de la invitación del usuario ya sincronizado con su cuenta; nulo si no llegó a tener cuenta.</summary>
+        private async Task<Invitacion?> GuardarInvitacionAsync(int idUsuario, string correo, int idTenant, int idEmpresa, int? idRol, string token,
+            string creadaPor, DateTime ahora, CancellationToken ct)
+        {
+            var cuenta = await _db.Cuentas.AsNoTracking().FirstOrDefaultAsync(c => c.IdUserLegado == idUsuario, ct);
+            if (cuenta == null) return null;
+
+            var invitacion = new Invitacion
+            {
+                IdTenant = idTenant, Correo = correo, IdEmpresa = idEmpresa, IdRol = idRol, TokenHash = Huella(token),
+                VenceEn = ahora.AddDays(Math.Max(1, _opciones.Value.DiasDeInvitacion)), IdCuenta = cuenta.IdCuenta,
+                CreadaPor = creadaPor, FechaCreacion = ahora
+            };
+            _db.Invitaciones.Add(invitacion);
+            await _db.SaveChangesAsync(ct);
+            return invitacion;
         }
 
         public async Task<ResultadoDeInvitar> ReenviarAsync(QuienOperaUsuarios quien, int idInvitacion, Func<string, string> enlaceDe, CancellationToken ct = default)

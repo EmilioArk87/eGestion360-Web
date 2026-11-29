@@ -217,6 +217,7 @@ namespace eGestion360Web.Services.Auditoria
             [TiposDeEvento.AccesoDenegado] = "Acceso denegado",
             [TiposDeEvento.SoporteEntrada] = "Entrada de soporte",
             [TiposDeEvento.SoporteSalida] = "Salida de soporte",
+            [TiposDeEvento.TenantCreado] = "Suscriptor: alta",
             [TiposDeEvento.TenantEstado] = "Suscriptor: cambio de estado",
             [TiposDeEvento.TenantPlanCambiado] = "Suscriptor: cambio de plan",
             [TiposDeEvento.CorreoConfigurado] = "Correo configurado",
