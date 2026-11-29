@@ -27,6 +27,21 @@ Complemento de [`LEEME.md`](LEEME.md). Decisiones en [ADR-032](../../Arquitectur
 2. Salir y ver en «Auditoría de la plataforma» las filas `soporte.entrada` (con motivo, duración y vencimiento) y `soporte.salida`.
 3. El correo a un suscriptor cliente solo se comprueba con un destinatario propio: no entres a un cliente real para probar.
 
+### En producción (2026-11-29, hora de Honduras)
+
+- **12:43 a 13:34**, publicado `10ed3f6` con el kit `eGestion360-publish-20261129-f19c` (reversa: su `REVERTIR.bat`, a `25b25e2`). El sitio
+  estuvo en mantenimiento de 13:03 a 13:34; la subida terminó a las 13:05 y volvió solo, sin tocar nada. Es el corte más largo hasta ahora.
+  Suite desde el código del paquete: 1880 de 1880. Sin script de base de datos.
+- **Sin sesión:** la portada, el inicio de sesión, la recuperación de clave y la aceptación de invitaciones responden; Soporte y las demás
+  pantallas protegidas piden iniciar sesión. Comprobación diaria solo con las 4 FALLA ya conocidas.
+- **13:41, con la sesión del operador** (10 de 10): «Trabajar aquí» pidió motivo y duración; se entró 30 minutos al suscriptor de
+  demostración; la pantalla dio la hora de vencimiento y dijo que no recibe correo; el menú mostró los minutos; una pantalla de datos abrió
+  dentro del soporte; al salir, volvió a pedirlo. No se guardó nada en el suscriptor.
+- **Auditoría:** `soporte.entrada` (con motivo, 30 minutos y vencimiento) y `soporte.salida` (`manual`) en las filas 152 y 153 de
+  `saas.auditoria_plataforma` y 68 y 69 de `dbo.auditoria_seguridad` del suscriptor de demostración. Ningún otro suscriptor tuvo filas.
+- **Sin comprobar en producción:** el vencimiento (comprobado en local con los 30 minutos reales), el correo a un suscriptor cliente y la
+  entrada desde la lista de empresas.
+
 ### Si algo sale mal
 
 - Si el correo no sale, se entra igual y la pantalla lo dice; revisa «Correo corporativo».

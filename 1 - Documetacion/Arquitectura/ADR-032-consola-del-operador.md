@@ -77,7 +77,7 @@ cliente, suspenderlo o cambiarle el plan exigía un script contra la base. F1.9 
 - **Aviso (D83):** después de entrar, un correo a quienes administran el suscriptor con la fecha, la duración y el motivo. De mejor
   esfuerzo: la pantalla dice cuántos salieron. El interno y el de demostración no lo reciben.
 
-### Detalles de implementación decididos por Claude (por confirmar)
+### Detalles de implementación decididos por Claude (publicados el 2026-11-29)
 
 - **El vencimiento se mira al empezar cada petición:** la que empezó a tiempo termina con su soporte, así no se corta un guardado a la
   mitad. Un formulario enviado después de vencer no se guarda: lleva a Soporte y hay que escribirlo otra vez.
