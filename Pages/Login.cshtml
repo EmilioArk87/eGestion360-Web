@@ -14,16 +14,29 @@
     <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
     <link rel="stylesheet" href="~/css/login.css" asp-append-version="true" />
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <link rel="icon" type="image/svg+xml" href="~/favicon.svg" />
+    <link rel="icon" href="~/favicon.ico" sizes="any" />
+    <link rel="apple-touch-icon" sizes="180x180" href="~/img/apple-touch-icon.png" />
+    <meta name="theme-color" content="#1B63C9" />
 </head>
 <body class="login-body">
-    <div class="login-container">
+    <header class="login-arriba">
+        <a href="/Index" class="login-volver">
+            <i class="fas fa-arrow-left" aria-hidden="true"></i> Volver al inicio
+        </a>
+    </header>
+
+    <main class="login-container">
         <div class="login-card">
             <div class="login-header">
                 <div class="logo-container">
-                    <i class="fas fa-chart-line logo-icon"></i>
-                    <h2 class="login-title">eGestion360</h2>
+                    <img src="~/img/isotipo.svg" alt="" class="logo-icon" width="40" height="40" />
+                    <span class="login-title"><span class="marca-e">e</span>Gestión<span class="marca-360">360</span></span>
                 </div>
-                <p class="login-subtitle">Sistema de Gestión Web</p>
+                <div>
+                    <h1 class="login-subtitle">Inicia sesión</h1>
+                    <p class="login-lead">Entra con tu usuario o tu correo.</p>
+                </div>
             </div>
 
             @if (TempData["SuccessMessage"] != null)
@@ -40,73 +53,51 @@
             }
 
             <form method="post" class="login-form">
-                <div asp-validation-summary="ModelOnly" class="text-danger"></div>
-                
+                <div asp-validation-summary="ModelOnly" class="text-danger" role="alert"></div>
+
                 <div class="form-group">
+                    <label asp-for="Username" class="login-label">Usuario o correo</label>
                     <div class="input-group">
-                        <span class="input-group-text">
-                            <i class="fas fa-user"></i>
-                        </span>
-                        <input asp-for="Username" class="form-control" placeholder="Correo o usuario" autocomplete="username" />
+                        <input asp-for="Username" class="form-control" placeholder="Correo o usuario" autocomplete="username" autocapitalize="none" spellcheck="false" />
                     </div>
                     <span asp-validation-for="Username" class="text-danger"></span>
                 </div>
 
                 <div class="form-group">
+                    <div class="login-fila-label">
+                        <label for="inputPassword" class="login-label">Contraseña</label>
+                        <a href="/ForgotPassword" class="login-enlace">¿Olvidaste tu contraseña?</a>
+                    </div>
                     <div class="input-group">
-                        <span class="input-group-text">
-                            <i class="fas fa-lock"></i>
-                        </span>
-                        <input asp-for="Password" class="form-control" id="inputPassword" placeholder="Contraseña" />
+                        <input asp-for="Password" class="form-control" id="inputPassword" placeholder="Contraseña" autocomplete="current-password" aria-describedby="avisoMayus" />
                         <button class="btn btn-toggle-password" type="button" id="btnTogglePassword"
                                 aria-label="Mostrar contraseña" data-bs-toggle="tooltip" data-bs-placement="top" title="Mostrar contraseña">
                             <i class="fas fa-eye" id="iconTogglePassword"></i>
                         </button>
                     </div>
+                    <div id="avisoMayus" class="login-mayus" aria-live="polite" hidden>
+                        <i class="fas fa-arrow-up" aria-hidden="true"></i> Bloq Mayús está activado
+                    </div>
                     <span asp-validation-for="Password" class="text-danger"></span>
                 </div>
 
-                <div class="d-flex gap-2">
-                    <a href="/Index" class="btn btn-danger btn-home" data-bs-toggle="tooltip" data-bs-placement="top" title="Cancelar e ir a inicio">
-                        <i class="fas fa-home"></i>
-                    </a>
-                    <button type="submit" class="btn btn-primary btn-login flex-grow-1">
-                        <i class="fas fa-sign-in-alt"></i> Iniciar Sesión
-                    </button>
-                </div>
+                <button type="submit" class="btn btn-primary btn-login">
+                    <i class="fas fa-sign-in-alt" aria-hidden="true"></i> Iniciar sesión
+                </button>
 
-                <div class="text-center mt-3">
-                    <p class="mb-2">¿No tienes cuenta? 
-                        <a href="/Register" class="text-decoration-none">
-                            <i class="fas fa-user-plus me-1"></i>Registrarse
-                        </a>
-                    </p>
-                    <p class="mb-0">
-                        <a href="/ForgotPassword" class="text-decoration-none">
-                            <i class="fas fa-key me-1"></i>¿Olvidaste tu contraseña?
-                        </a>
-                    </p>
-                </div>
+                <div class="login-separador"></div>
+
+                <p class="login-cierre mb-0">
+                    ¿No tienes cuenta?
+                    <a href="/Register" class="login-enlace">Registrarse</a>
+                </p>
             </form>
         </div>
-    </div>
+    </main>
 
-    <footer class="bg-dark text-light py-4 mt-5" style="position: fixed; bottom: 0; width: 100%; left: 0;">
-        <div class="container">
-            <div class="row">
-                <div class="col-md-6">
-                    <h5><i class="fas fa-chart-line me-2"></i>eGestion360</h5>
-                    <p class="mb-0">Sistema de Gestión Web desarrollado por SIP Tecnología</p>
-                </div>
-                <div class="col-md-6 text-md-end">
-                    <p class="mb-0">&copy; @DateTime.Now.Year - SIP Tecnología - Todos los derechos reservados</p>
-                    <small class="text-muted">
-                        <a href="#" class="text-muted me-3"><i class="fas fa-envelope me-1"></i>info@siptech.com</a>
-                        <a href="#" class="text-muted"><i class="fas fa-phone me-1"></i>+1 234 567 890</a>
-                    </small>
-                </div>
-            </div>
-        </div>
+    <footer class="login-pie">
+        <span>Sistema de Gestión Web desarrollado por SIP Tecnología</span>
+        <span>&copy; @DateTime.Now.Year - SIP Tecnología - Todos los derechos reservados</span>
     </footer>
 
     <script src="~/lib/jquery/dist/jquery.min.js"></script>
@@ -143,6 +134,18 @@
 
                 input.focus();
             });
+
+            // Aviso de Bloq Mayús mientras se escribe la contraseña
+            var clave = document.getElementById('inputPassword');
+            var avisoMayus = document.getElementById('avisoMayus');
+            function revisarMayus(e) {
+                if (e.getModifierState) {
+                    avisoMayus.hidden = !e.getModifierState('CapsLock');
+                }
+            }
+            clave.addEventListener('keydown', revisarMayus);
+            clave.addEventListener('keyup', revisarMayus);
+            clave.addEventListener('blur', function () { avisoMayus.hidden = true; });
         });
     </script>
     @{await Html.RenderPartialAsync("_ValidationScriptsPartial");}
