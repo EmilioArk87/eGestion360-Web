@@ -130,6 +130,19 @@ van:
 El **motivo** se guarda por la misma razón que en `tenant.estado`: es parte del hecho. Los correos que contenga se enmascaran. Cerrar sesión o
 dejarla caducar no deja `soporte.salida`.
 
+## F1.9d: accesos de las personas
+
+Tres eventos más, en las **dos** tablas ([ADR-032](ADR-032-consola-del-operador.md), D85 a D88). Los agrega el servicio de accesos en la misma
+transacción que el cambio: la membresía no la mira el interceptor. Si no se pueden dejar, el cambio no se hace.
+
+| Evento | Cuándo | Detalle |
+|---|---|---|
+| `acceso.suspendido` | La consola suspende el acceso de una persona a un suscriptor | Código del suscriptor, número de la cuenta, usuario (el correo, enmascarado), estado en que queda y el motivo |
+| `acceso.reactivado` | La consola quita su suspensión | Lo mismo; el estado puede seguir en `suspendida` si a la persona le falta algo más para entrar |
+| `acceso.concedido` | La consola da acceso a una cuenta que ya existía | Lo mismo, más el rol, el número del rol de empresa y el número de la persona |
+
+Dar un acceso deja además `acceso.cambiado` (el alta de su fila en la empresa), que saca el interceptor.
+
 ## Alternativas consideradas
 
 | # | Alternativa | Por qué no |

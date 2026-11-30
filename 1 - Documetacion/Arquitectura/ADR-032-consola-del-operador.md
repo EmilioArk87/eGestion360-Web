@@ -1,8 +1,8 @@
-# ADR-032 · Consola del operador (D77 a D84)
+# ADR-032 · Consola del operador (D77 a D88)
 
-- **Estado:** Aceptada (Emilio, 2026-11-25: las ocho recomendaciones del plan de F1.9)
+- **Estado:** Aceptada (Emilio: D77 a D84 el 2026-11-25 y D85 a D88 el 2026-11-29, las recomendaciones del plan de F1.9)
 - **Fecha:** 2026-11-25
-- **Decidió:** Emilio (D77 a D84); Claude (detalles de implementación, marcados como tales)
+- **Decidió:** Emilio (D77 a D88); Claude (detalles de implementación, marcados como tales)
 - **Fase:** F1.9
 - **Completa:** [ADR-025](ADR-025-tenant-de-soporte.md) (soporte), [ADR-026](ADR-026-derechos-de-uso-y-estado-del-tenant.md) (derechos y estado) y
   [ADR-030](ADR-030-auditoria-de-seguridad.md) (auditoría)
@@ -24,6 +24,10 @@ cliente, suspenderlo o cambiarle el plan exigía un script contra la base. F1.9 
 | D82 | El soporte vence | 1 hora por defecto, a elegir 30 minutos, 1 hora o 4 horas; al vencer se sale solo (F1.9c). |
 | D83 | El suscriptor se entera del soporte | La entrada queda en su auditoría con el motivo y sus administradores reciben un correo de mejor esfuerzo; sin correo para el interno y el de demostración (F1.9c). |
 | D84 | En pantalla se llaman «Suscriptores» | Así no se confunden con los clientes de una empresa ni con las cuentas de usuario. |
+| D85 | La suspensión de la consola es una marca propia | Script 050: dos columnas en `saas.membresias`. Guardar un usuario no la quita (F1.9d). |
+| D86 | La persona de un acceso nuevo se elige o se escribe | Una ya registrada en ese suscriptor, o sus datos; nunca se copia de otro (F1.9d). |
+| D87 | La consola explica por qué alguien no entra | Y enlaza a «Usuarios» dentro del soporte, que es donde se corrige (F1.9d). |
+| D88 | No se suspende a la última persona que administra | Para suspenderla hay que dar antes a otra un acceso que administre (F1.9d). |
 
 ## F1.9a: estado y plan
 
@@ -90,6 +94,32 @@ cliente, suspenderlo o cambiarle el plan exigía un script contra la base. F1.9 
 - **La salida por vencimiento se escribe en la primera petición posterior**, así que su hora puede ser posterior a la de vencimiento.
 - **No hay botón para extender:** la fila del suscriptor en uso dice «Tenant actual»; para otro plazo se sale y se entra de nuevo.
 
+## F1.9d: accesos de las personas
+
+- **Pantallas:** `/Admin/Suscriptores/Accesos` (permiso `plataforma.accesos.ver`; suspender y quitar la suspensión piden `.editar`) y
+  `/Admin/Suscriptores/DarAcceso` (`.editar`). Los permisos vinieron en el 049. Todo dato personal viaja por POST, nunca en la dirección.
+- **Script 050 (D85), antes que el código:** `saas.membresias.suspendida_plataforma_en` y `motivo_suspension_plataforma`, con una
+  restricción que obliga a que vayan juntas y a que una membresía marcada esté `suspendida`. El sincronizador de cuentas respeta la marca.
+- **Por qué no entra (D87):** suscriptor cancelado, cuenta inactiva, suspensión de la consola, usuario inactivo, sin persona o sin acceso
+  encendido a una empresa activa.
+- **Dar acceso (D86):** a una cuenta que ya existe. Crea su membresía y su acceso a una empresa, como administradora o con un rol activo.
+- **Auditoría:** `acceso.suspendido`, `acceso.reactivado` y `acceso.concedido`, en las dos tablas y en la misma transacción (ADR-030).
+- **Efecto inmediato:** al guardar se olvida lo recordado de la identidad; en otras instancias, 30 segundos como máximo.
+
+### Detalles de implementación decididos por Claude (por confirmar)
+
+- **La suspensión es por suscriptor:** la cuenta y los accesos de la persona en otros suscriptores no cambian. La consola muestra el estado
+  de la cuenta, pero no lo cambia.
+- **Solo se suspende un acceso activo**, y quitar la suspensión solo borra la marca: si además falta algo (usuario inactivo o sin persona),
+  sigue sin entrar y la pantalla lo dice.
+- **Quién cuenta como administrador (D88):** membresía activa, cuenta activa que no sea del operador, persona vigente y acceso de
+  administrador a una empresa activa. Al operador sí se le puede suspender en un suscriptor; su acceso de plataforma no cambia.
+- **Dar acceso** solo en un suscriptor activo; suspender y quitar la suspensión, también en uno suspendido; en uno cancelado, nada.
+- **Una persona, una cuenta por suscriptor:** no se da acceso con una persona que ya entra ahí con otra cuenta.
+- **Tope de usuarios:** los accesos que da la consola cuentan para el plan (los del operador no), y quitar una suspensión también lo revisa.
+- **Lo que no hace:** un acceso dado desde la consola no crea un usuario, así que no aparece en la pantalla «Usuarios» del suscriptor (sí en
+  su auditoría); no se manda correo a la persona, y un acceso no se borra, se suspende.
+
 ## Alternativas consideradas
 
 | # | Alternativa | Por qué no |
@@ -102,6 +132,10 @@ cliente, suspenderlo o cambiarle el plan exigía un script contra la base. F1.9 
 | D82 | Soporte sin vencimiento | Una sesión olvidada seguiría viendo datos del suscriptor. |
 | D83 | Solo auditoría | El suscriptor tendría que ir a buscarlo. |
 | D84 | «Cuentas de cliente» | Se confunde con las cuentas de usuario. |
+| D85 | Apagar el usuario desde la consola, sin marca | Cualquiera con permiso sobre «Usuarios» lo volvería a encender. |
+| D86 | Copiar la persona desde otro suscriptor | Mezclaría datos de un cliente en otro. |
+| D87 | Corregir usuarios y personas desde la consola | Duplicaría pantallas y escribiría datos de un suscriptor sin soporte ni su aviso. |
+| D88 | Permitirlo con un aviso | El suscriptor quedaría sin nadie que lo administre. |
 
 ## Cómo se verifica
 
@@ -113,4 +147,7 @@ cliente, suspenderlo o cambiarle el plan exigía un script contra la base. F1.9 
 - F1.9c: `Paginas/SoporteTests` (motivo, duración, auditoría, aviso y salidas), `Services/Tenancy/SoporteVencidoTests` y
   `TenantDeSoporteTests` (el vencimiento), `Services/Plataforma/AvisoDeSoporteTests` y `SqlServer/Rls/SoporteConRlsSqlServerTests` (con la
   política encendida: el aviso encuentra a quien administra y el soporte vencido ya no entrega datos).
+- F1.9d: `Services/Plataforma/ServicioDeAccesosTests` (motivos, suspensión que sobrevive a guardar el usuario, último administrador,
+  quitar la suspensión, dar acceso, rechazos sin dejar nada y tope de usuarios), `SqlServer/Rls/AccesosConRlsSqlServerTests` (con la
+  política encendida) y el ensayo del script 050 en una copia local.
 - Recorrido en navegador sobre SQL Server con la política de aislamiento encendida (ver `1 - Documetacion/Operacion/F1/LEEME_F19.md`).

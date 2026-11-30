@@ -186,7 +186,8 @@ namespace eGestion360Web.Services.Identidad
             }
             else
             {
-                var estado = puedeEntrar ? EstadoMembresia.Activa : EstadoMembresia.Suspendida;
+                // Lo que suspendió la consola del operador no lo reactiva un cambio del usuario (F1.9d, D85): solo la consola lo quita.
+                var estado = puedeEntrar && membresia.SuspendidaPlataformaEn == null ? EstadoMembresia.Activa : EstadoMembresia.Suspendida;
                 if (membresia.Estado != estado) { membresia.Estado = estado; membresia.FechaEstado = ahora; }
                 membresia.IdPersona = user.PersonaId;
                 membresia.ModificadoPor = user.Username;

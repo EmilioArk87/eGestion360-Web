@@ -1,0 +1,176 @@
+@page
+@using eGestion360Web.Models.Plataforma
+@using eGestion360Web.Services.Plataforma
+@model eGestion360Web.Pages.Admin.Suscriptores.AccesosModel
+@{
+    var l = Model.Lista;
+    ViewData["Title"] = "Accesos de " + l.Codigo;
+    var zona = eGestion360Web.Services.ZonaHorariaHonduras.Obtener();
+    string Fecha(DateTime utc) => TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(utc, DateTimeKind.Utc), zona).ToString("dd/MM/yyyy HH:mm");
+    var cancelado = l.Estado == EstadoTenant.Cancelado;
+}
+
+<div class="container">
+    <nav aria-label="breadcrumb">
+        <ol class="breadcrumb">
+            <li class="breadcrumb-item"><a asp-page="/MainMenu">Menú Principal</a></li>
+            <li class="breadcrumb-item"><a asp-page="/Admin/Suscriptores/Index">Suscriptores</a></li>
+            <li class="breadcrumb-item"><a asp-page="/Admin/Suscriptores/Detalle" asp-route-id="@l.IdTenant">@l.Codigo</a></li>
+            <li class="breadcrumb-item active" aria-current="page">Accesos</li>
+        </ol>
+    </nav>
+
+    <div class="d-flex align-items-start justify-content-between mb-4 flex-wrap gap-2">
+        <div>
+            <h2 class="mb-0">Accesos de las personas</h2>
+            <p class="text-muted mb-0">
+                @l.Nombre · <code>@l.Codigo</code> · @l.Estado ·
+                <span id="uso-de-usuarios">Usuarios activos: @l.Usuarios / @(l.TopeDeUsuarios?.ToString() ?? "sin tope")</span>
+            </p>
+        </div>
+        <div class="d-flex gap-2">
+            @if (l.Estado == EstadoTenant.Activo)
+            {
+                <a asp-page="/Admin/Suscriptores/DarAcceso" asp-route-id="@l.IdTenant" class="btn btn-primary">
+                    <i class="fas fa-user-plus me-2"></i>Dar acceso
+                </a>
+            }
+            <a asp-page="/Admin/Suscriptores/Detalle" asp-route-id="@l.IdTenant" class="btn btn-outline-secondary">
+                <i class="fas fa-arrow-left me-2"></i>Volver
+            </a>
+        </div>
+    </div>
+
+    @if (TempData["AccesosMensaje"] != null)
+    {
+        <div class="alert alert-success alert-dismissible fade show">
+            <i class="fas fa-check-circle me-2"></i>@TempData["AccesosMensaje"]
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+    }
+    @if (TempData["AccesosAviso"] != null)
+    {
+        <div class="alert alert-warning">
+            <i class="fas fa-triangle-exclamation me-2"></i>@TempData["AccesosAviso"]
+        </div>
+    }
+    @if (Model.Error != null)
+    {
+        <div class="alert alert-danger" role="alert">@Model.Error</div>
+    }
+    @if (cancelado)
+    {
+        <div class="alert alert-info"><i class="fas fa-info-circle me-2"></i>Está cancelado: nadie puede entrar y sus accesos no se cambian.</div>
+    }
+
+    <div class="card border-0 shadow-sm">
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table align-middle mb-0">
+                    <thead class="table-light">
+                        <tr><th>Persona y cuenta</th><th>Empresas y rol</th><th>¿Puede entrar?</th><th class="text-end">Acciones</th></tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var a in l.Accesos)
+                        {
+                            var conError = Model.MembresiaConError == a.IdMembresia;
+                            <tr data-acceso="@a.Cuenta">
+                                <td>
+                                    <div class="fw-semibold">@(a.Persona ?? "Sin persona")</div>
+                                    <div class="small text-muted">@a.Cuenta@(string.Equals(a.Cuenta, a.Correo, StringComparison.OrdinalIgnoreCase) ? "" : " · " + a.Correo)</div>
+                                    @if (a.EsOperador)
+                                    {
+                                        <span class="badge bg-info text-dark">operador</span>
+                                    }
+                                    <div class="small text-muted">@(a.UltimoIngreso == null ? "Nunca ha entrado" : "Último ingreso de la cuenta: " + Fecha(a.UltimoIngreso.Value))</div>
+                                </td>
+                                <td class="small">
+                                    @foreach (var e in a.Empresas)
+                                    {
+                                        <div class="@(e.Activo && e.EmpresaActiva ? "" : "text-muted")">
+                                            @e.Empresa · @e.Rol@(!e.Activo ? " (apagado)" : !e.EmpresaActiva ? " (empresa inactiva)" : "")
+                                        </div>
+                                    }
+                                    @if (a.Empresas.Count == 0)
+                                    {
+                                        <span class="text-muted">Sin empresas</span>
+                                    }
+                                </td>
+                                <td>
+                                    <span class="badge @(a.PuedeEntrar ? "bg-success" : "bg-warning text-dark")">@(a.PuedeEntrar ? "Sí" : "No")</span>
+                                    @if (!a.PuedeEntrar)
+                                    {
+                                        <ul class="small mb-0 mt-1">
+                                            @foreach (var motivo in a.Impedimentos)
+                                            {
+                                                <li>@motivo</li>
+                                            }
+                                        </ul>
+                                    }
+                                    @if (a.SuspendidaPorLaConsola != null)
+                                    {
+                                        <div class="small text-muted">Desde @Fecha(a.SuspendidaPorLaConsola.Value). Motivo: @a.MotivoDeLaSuspension</div>
+                                    }
+                                </td>
+                                <td class="text-end">
+                                    @if (!cancelado && a.SuspendidaPorLaConsola != null)
+                                    {
+                                        <details open="@conError">
+                                            <summary class="btn btn-sm btn-outline-success">Quitar la suspensión</summary>
+                                            <form method="post" asp-page-handler="Reactivar" asp-route-id="@Model.Id" class="text-start border rounded p-2 mt-2">
+                                                <input type="hidden" name="idMembresia" value="@a.IdMembresia" />
+                                                <label class="form-label small" for="motivo-r-@a.IdMembresia">Motivo</label>
+                                                <textarea class="form-control form-control-sm mb-2" id="motivo-r-@a.IdMembresia" name="motivo" rows="2" maxlength="@ReglasDeSuscriptor.LargoMaximoDelMotivo" required>@(conError ? Model.MotivoEscrito : "")</textarea>
+                                                <label class="form-label small" for="confirmar-r-@a.IdMembresia">Escribe <code>@l.Codigo</code> para confirmar</label>
+                                                <input class="form-control form-control-sm mb-2" id="confirmar-r-@a.IdMembresia" name="confirmacion" autocomplete="off" required />
+                                                <button type="submit" class="btn btn-sm btn-success">Quitar la suspensión</button>
+                                            </form>
+                                        </details>
+                                    }
+                                    else if (!cancelado && a.Estado == EstadoMembresia.Activa && !a.UltimoAdministrador)
+                                    {
+                                        <details open="@conError">
+                                            <summary class="btn btn-sm btn-outline-danger">Suspender</summary>
+                                            <form method="post" asp-page-handler="Suspender" asp-route-id="@Model.Id" class="text-start border rounded p-2 mt-2">
+                                                <input type="hidden" name="idMembresia" value="@a.IdMembresia" />
+                                                <label class="form-label small" for="motivo-s-@a.IdMembresia">Motivo</label>
+                                                <textarea class="form-control form-control-sm mb-2" id="motivo-s-@a.IdMembresia" name="motivo" rows="2" maxlength="@ReglasDeSuscriptor.LargoMaximoDelMotivo" required>@(conError ? Model.MotivoEscrito : "")</textarea>
+                                                <div class="form-text mb-2">Queda en la auditoría, también la del suscriptor. No escribas datos personales.</div>
+                                                <label class="form-label small" for="confirmar-s-@a.IdMembresia">Escribe <code>@l.Codigo</code> para confirmar</label>
+                                                <input class="form-control form-control-sm mb-2" id="confirmar-s-@a.IdMembresia" name="confirmacion" autocomplete="off" required />
+                                                <button type="submit" class="btn btn-sm btn-danger">Suspender el acceso</button>
+                                            </form>
+                                        </details>
+                                    }
+                                    else if (!cancelado && a.UltimoAdministrador)
+                                    {
+                                        <div class="small text-muted">Única persona que administra: no se puede suspender.</div>
+                                    }
+
+                                    @if (!cancelado && !a.PuedeEntrar && a.IdUsuario != null)
+                                    {
+                                        <div class="mt-2">
+                                            @if (Model.TenantDeSoporte == l.IdTenant)
+                                            {
+                                                <a asp-page="/Admin/Usuarios/Edit" asp-route-id="@a.IdUsuario" class="small">Corregir en Usuarios</a>
+                                            }
+                                            else
+                                            {
+                                                <a asp-page="/Admin/Soporte/Index" asp-route-elegir="@l.IdTenant"
+                                                   asp-route-volver="@Url.Page("/Admin/Usuarios/Edit", new { id = a.IdUsuario })" class="small">Entrar a soporte y corregir en Usuarios</a>
+                                            }
+                                        </div>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                        @if (l.Accesos.Count == 0)
+                        {
+                            <tr><td colspan="4" class="text-muted">Nadie tiene acceso todavía.</td></tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>

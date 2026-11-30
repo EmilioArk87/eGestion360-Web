@@ -73,6 +73,11 @@ namespace eGestion360Web.Services.Auditoria
         public const string TenantEstado = "tenant.estado";
         public const string TenantPlanCambiado = "tenant.plan";
 
+        // Accesos de las personas desde la consola (F1.9d, ADR-032): los pide el servicio de accesos, en las dos tablas.
+        public const string AccesoSuspendido = "acceso.suspendido";
+        public const string AccesoReactivado = "acceso.reactivado";
+        public const string AccesoConcedido = "acceso.concedido";
+
         // Acciones del operador sobre la plataforma
         public const string CorreoConfigurado = "correo.configurado";
         public const string TasasConfigurada = "tasas.configurada";
@@ -122,6 +127,10 @@ namespace eGestion360Web.Services.Auditoria
             [TenantCreado] = DestinoDeEvento.Ambos,
             [TenantEstado] = DestinoDeEvento.Ambos,
             [TenantPlanCambiado] = DestinoDeEvento.Ambos,
+
+            [AccesoSuspendido] = DestinoDeEvento.Ambos,
+            [AccesoReactivado] = DestinoDeEvento.Ambos,
+            [AccesoConcedido] = DestinoDeEvento.Ambos,
 
             [CorreoConfigurado] = DestinoDeEvento.Plataforma,
             [TasasConfigurada] = DestinoDeEvento.Plataforma,

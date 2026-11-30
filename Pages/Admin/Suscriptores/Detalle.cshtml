@@ -29,9 +29,14 @@
             <h2 class="mb-0">@s.Nombre</h2>
             <p class="text-muted mb-0"><code>@s.Codigo</code> · @s.Tipo</p>
         </div>
-        <a asp-page="/Admin/Suscriptores/Index" class="btn btn-outline-secondary">
-            <i class="fas fa-arrow-left me-2"></i>Volver
-        </a>
+        <div class="d-flex gap-2">
+            <a asp-page="/Admin/Suscriptores/Accesos" asp-route-id="@s.IdTenant" class="btn btn-outline-primary">
+                <i class="fas fa-users-gear me-2"></i>Accesos
+            </a>
+            <a asp-page="/Admin/Suscriptores/Index" class="btn btn-outline-secondary">
+                <i class="fas fa-arrow-left me-2"></i>Volver
+            </a>
+        </div>
     </div>
 
     @if (TempData["SuscriptoresMensaje"] != null)

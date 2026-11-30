@@ -1,7 +1,53 @@
 # Verificación y operación de F1.9 (consola del operador)
 
 Complemento de [`LEEME.md`](LEEME.md). Decisiones en [ADR-032](../../Arquitectura/ADR-032-consola-del-operador.md) (D77 a D84, aceptadas el
-2026-11-25).
+2026-11-25; D85 a D88, el 2026-11-29).
+
+## F1.9d: accesos de las personas
+
+| Pantalla | Ruta | Quién la abre |
+|---|---|---|
+| Accesos de un suscriptor | `/Admin/Suscriptores/Accesos?id=N` | El operador (`plataforma.accesos.ver`; suspender y quitar la suspensión piden `.editar`) |
+| Dar acceso | `/Admin/Suscriptores/DarAcceso?id=N` | El operador (`plataforma.accesos.editar`) |
+
+**Lleva el script 050**, y va **antes** que el código.
+
+### Script 050 (con `/alerta-bd`)
+
+- Agrega a `saas.membresias` las columnas `suspendida_plataforma_en` y `motivo_suspension_plataforma` y su restricción. No modifica filas.
+- Sin el script, **nadie podría iniciar sesión** con el código nuevo: la aplicación lee esas columnas.
+- Reversa: el bloque `ROLLBACK` del script, después de publicar el código anterior. Se detiene si alguien está suspendido por la consola.
+
+### Orden de publicación
+
+1. Aprobar la alerta y aplicar el 050 en producción.
+2. `verificar_despues_f15.sql`: la comprobación 170 espera 2 columnas más; no deben aparecer fallas nuevas.
+3. Publicar el código desde `dev` (el sitio entra en mantenimiento).
+4. Verificar sin sesión: las dos pantallas nuevas piden iniciar sesión.
+
+### Cómo se usa
+
+1. Suscriptores → un suscriptor → **Accesos**. Cada persona dice si puede entrar y, si no, por qué.
+2. **Suspender:** motivo y código del suscriptor. Deja de entrar en menos de un minuto y guardar su usuario no la vuelve a encender. A la
+   única persona que administra no se la puede suspender.
+3. **Quitar la suspensión:** igual, con motivo y código.
+4. **Dar acceso:** la cuenta (correo o usuario), la empresa, si administra o con qué rol, y quién es esa persona ahí (una ya registrada o
+   sus datos). El acceso así dado no aparece en «Usuarios» del suscriptor: se maneja desde aquí.
+
+**El motivo lo lee el suscriptor** en su auditoría. No escribas en él datos personales ni nada que no le dirías.
+
+### Qué verificar después de publicar
+
+1. Como operador, abrir los accesos del suscriptor de **demostración**: la lista coincide con sus usuarios.
+2. Suspender y quitar la suspensión de un acceso de ese suscriptor que no sea su única administración, y ver `acceso.suspendido` y
+   `acceso.reactivado` en las dos auditorías.
+3. No suspender a nadie de un cliente real solo para probar.
+
+### Si algo sale mal
+
+- Un acceso suspendido por error: «Quitar la suspensión».
+- La aplicación da error al iniciar sesión: comprobar que el 050 está aplicado; si no se puede, `REVERTIR.bat` vuelve al código anterior,
+  que ignora las columnas.
 
 ## F1.9c: soporte con motivo, vencimiento y aviso
 

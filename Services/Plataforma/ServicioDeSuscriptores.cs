@@ -181,6 +181,13 @@ namespace eGestion360Web.Services.Plataforma
                                   select new { IdTenant = g.Key, Cantidad = g.Count() })
                 .ToDictionaryAsync(g => g.IdTenant, g => g.Cantidad, ct);
 
+            // Y los accesos que dio la consola, que no están en Users (F1.9d).
+            var deLaConsola = await UsuariosDeLaConsola.Activas(_db)
+                .Where(m => ids.Contains(m.IdTenant))
+                .GroupBy(m => m.IdTenant)
+                .Select(g => new { IdTenant = g.Key, Cantidad = g.Count() })
+                .ToDictionaryAsync(g => g.IdTenant, g => g.Cantidad, ct);
+
             var versiones = await VersionesAsync(ct);
             var vigentes = await _db.TenantPlanes.AsNoTracking()
                 .Where(p => p.VigenteHasta == null && ids.Contains(p.IdTenant))
@@ -193,7 +200,8 @@ namespace eGestion360Web.Services.Plataforma
                 var plan = vigente == null ? null : versiones.Todas.FirstOrDefault(v => v.IdPlanVersion == vigente.IdPlanVersion);
                 return new ResumenDeSuscriptor(t.IdTenant, t.Codigo, t.Nombre, t.Tipo, t.Estado, t.ModoSuspension, t.FechaEstado, plan?.Etiqueta,
                     empresas.GetValueOrDefault(t.IdTenant), plan?.Derechos.FirstOrDefault(d => d.Codigo == CodigosDeDerecho.LimiteEmpresas)?.Tope,
-                    usuarios.GetValueOrDefault(t.IdTenant), plan?.Derechos.FirstOrDefault(d => d.Codigo == CodigosDeDerecho.LimiteUsuarios)?.Tope);
+                    usuarios.GetValueOrDefault(t.IdTenant) + deLaConsola.GetValueOrDefault(t.IdTenant),
+                    plan?.Derechos.FirstOrDefault(d => d.Codigo == CodigosDeDerecho.LimiteUsuarios)?.Tope);
             }).ToList();
         }
 
@@ -247,7 +255,7 @@ namespace eGestion360Web.Services.Plataforma
             if (!ReglasDeSuscriptor.AccionesDesde(tenant.Estado).Contains(cambio.Accion))
                 return ResultadoDeSuscriptor.Fallo($"Esa acción no cabe: el suscriptor está {tenant.Estado}.");
 
-            var error = Revisar(cambio.Motivo, cambio.CodigoDeConfirmacion, tenant.Codigo, out var motivo);
+            var error = ReglasDeSuscriptor.RevisarConfirmacion(cambio.Motivo, cambio.CodigoDeConfirmacion, tenant.Codigo, out var motivo);
             if (error != null) return ResultadoDeSuscriptor.Fallo(error);
 
             if (ReglasDeSuscriptor.PideModo(cambio.Accion))
@@ -295,7 +303,7 @@ namespace eGestion360Web.Services.Plataforma
             if (versiones.Disponibles.All(v => v.IdPlanVersion != cambio.IdPlanVersion))
                 return ResultadoDeSuscriptor.Fallo("Ese plan no está disponible para asignar.");
 
-            var error = Revisar(cambio.Motivo, cambio.CodigoDeConfirmacion, tenant.Codigo, out var motivo);
+            var error = ReglasDeSuscriptor.RevisarConfirmacion(cambio.Motivo, cambio.CodigoDeConfirmacion, tenant.Codigo, out var motivo);
             if (error != null) return ResultadoDeSuscriptor.Fallo(error);
 
             // El contexto del suscriptor se fija ANTES de abrir la transacción: la conexión toma de él su tenant al abrirse.
@@ -337,18 +345,6 @@ namespace eGestion360Web.Services.Plataforma
 
             _derechos?.Invalidar(tenant.IdTenant);
             return ResultadoDeSuscriptor.Exito();
-        }
-
-        /// <summary>Motivo obligatorio y confirmación escribiendo el código del suscriptor (D80).</summary>
-        private static string? Revisar(string? motivo, string? confirmacion, string codigo, out string limpio)
-        {
-            limpio = (motivo ?? string.Empty).Trim();
-            if (limpio.Length == 0) return "Escribe el motivo del cambio.";
-            if (limpio.Length > ReglasDeSuscriptor.LargoMaximoDelMotivo)
-                return $"El motivo admite hasta {ReglasDeSuscriptor.LargoMaximoDelMotivo} caracteres.";
-            return string.Equals((confirmacion ?? string.Empty).Trim(), codigo, StringComparison.OrdinalIgnoreCase)
-                ? null
-                : $"Para confirmar, escribe el código del suscriptor: {codigo}.";
         }
 
         private static string? Cortar(string? texto) => string.IsNullOrEmpty(texto) ? null : texto.Length <= 100 ? texto : texto[..100];

@@ -116,6 +116,17 @@ namespace eGestion360Web.Tests.Infra
         }
 
         /// <summary>
+        /// Un contexto como el de la aplicación para un servicio que cambia de tenant a mitad: el filtro y el guardado siguen al contexto
+        /// dado, el mismo objeto que usa el servicio.
+        /// </summary>
+        public ApplicationDbContext CrearConContexto(ITenantContext tenant, params Microsoft.EntityFrameworkCore.Diagnostics.IInterceptor[] interceptores)
+        {
+            var todos = interceptores.Append(new TenantAlGuardarInterceptor(tenant, Resolvedor)).ToArray();
+            var opciones = new DbContextOptionsBuilder<ApplicationDbContext>().UseSqlite(_conexion).AddInterceptors(todos).Options;
+            return new ContextoDePrueba(opciones, tenant);
+        }
+
+        /// <summary>
         /// Un proveedor de servicios como el de la aplicación para quien abre ámbitos nuevos (la auditoría de seguridad, F1.8): cada ámbito
         /// trae su propio <see cref="TenantContext"/> y su propio contexto de EF, todos sobre esta misma base. Quien llama es dueño del
         /// proveedor y lo desecha; la base sigue siendo de esta clase.

@@ -5,11 +5,11 @@ Complementa el [ADR-029](ADR-029-permisos-por-accion.md). Lista, pantalla por pa
 vigila el código: si una pantalla nueva no declara su permiso, o declara uno que no está en el catálogo, falla. Esa prueba no revisa esta tabla,
 así que se rehace desde el código cuando se agregan o cambian pantallas. Para cambiar un permiso se cambia el atributo de la clase o del handler.
 
-**Actualizado el 2026-11-25** desde el código de la etapa F1.9a. El 2026-11-28 se retiró `/DebugUsers` (mostraba los hashes de las
+**Actualizado el 2026-11-29** desde el código de la etapa F1.9d. El 2026-11-28 se retiró `/DebugUsers` (mostraba los hashes de las
 contraseñas).
 
-**105 pantallas piden un permiso y 27 no piden ninguno** (públicas, de la propia cuenta, centros de navegación y el aviso de Flota sin empresa).
-En total, 132 pantallas.
+**108 pantallas piden un permiso y 26 no piden ninguno** (públicas, de la propia cuenta, centros de navegación y el aviso de Flota sin empresa).
+En total, 134 pantallas.
 
 `administracion.auditoria.ver` no se puede dar a un rol: la tiene el administrador de la empresa ([ADR-030](ADR-030-auditoria-de-seguridad.md)).
 
@@ -44,6 +44,8 @@ En total, 132 pantallas.
 | `/Admin/ResetPassword` | `plataforma.usuarios.restablecer_clave` |  |
 | `/Admin/RolesPermisos/Index` | `administracion.roles.ver` | `OnPostCrearAsync` → `administracion.roles.crear`<br>`OnPostEditarAsync` → `administracion.roles.editar`<br>`OnPostToggleAsync` → `administracion.roles.editar` |
 | `/Admin/Soporte/Index` | `plataforma.soporte.ver` | `OnPostEntrarAsync` → `plataforma.soporte.entrar`<br>`OnPostEntrarEnEmpresaAsync` → `plataforma.soporte.entrar` |
+| `/Admin/Suscriptores/Accesos` | `plataforma.accesos.ver` | `OnPostSuspenderAsync` → `plataforma.accesos.editar`<br>`OnPostReactivarAsync` → `plataforma.accesos.editar` |
+| `/Admin/Suscriptores/DarAcceso` | `plataforma.accesos.editar` | `OnPostBuscarAsync` → `plataforma.accesos.editar`<br>`OnPostDarAsync` → `plataforma.accesos.editar` |
 | `/Admin/Suscriptores/Detalle` | `plataforma.suscriptores.ver` | `OnPostEstadoAsync` → `plataforma.suscriptores.estado`<br>`OnPostPlanAsync` → `plataforma.suscriptores.plan` |
 | `/Admin/Suscriptores/Index` | `plataforma.suscriptores.ver` |  |
 | `/Admin/Suscriptores/Nuevo` | `plataforma.suscriptores.crear` | `OnPostRevisarAsync` → `plataforma.suscriptores.crear`<br>`OnPostCrearAsync` → `plataforma.suscriptores.crear` |

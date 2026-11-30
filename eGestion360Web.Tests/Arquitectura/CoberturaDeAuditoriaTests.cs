@@ -32,7 +32,10 @@ namespace eGestion360Web.Tests.Arquitectura
             /// <summary>La pantalla llama a <see cref="IAuditoriaDeSeguridad"/> (el archivo de la pantalla lo menciona).</summary>
             Pantalla,
 
-            /// <summary>Un servicio que usa la pantalla llama a <see cref="IAuditoriaDeSeguridad"/> (el archivo del servicio lo menciona).</summary>
+            /// <summary>
+            /// Un servicio que usa la pantalla llama a <see cref="IAuditoriaDeSeguridad"/>, o arma sus eventos y los guarda en la misma
+            /// transacción que el cambio con <c>ConstructorDeEventosDeAdministracion</c> (el archivo del servicio lo menciona).
+            /// </summary>
             Servicio,
 
             /// <summary>La bitácora de cambios por campo, que ya existía, cubre lo que la pantalla escribe.</summary>
@@ -65,6 +68,9 @@ namespace eGestion360Web.Tests.Arquitectura
             // Consola del operador (F1.9a)
             ["eGestion360Web.Pages.Admin.Suscriptores.DetalleModel"] = new(Como.Interceptor, "tenant.estado y tenant.plan, con el motivo, en las dos tablas"),
             ["eGestion360Web.Pages.Admin.Suscriptores.NuevoModel"] = new(Como.Interceptor, "tenant.plan, empresa.creada, roles, módulos y usuario.creado; tenant.creado lo agrega el servicio de alta en la misma transacción; invitacion.enviada al enviar"),
+            // Accesos desde la consola (F1.9d): los pide el servicio, en la misma transacción que el cambio
+            ["eGestion360Web.Pages.Admin.Suscriptores.AccesosModel"] = new(Como.Servicio, "acceso.suspendido y acceso.reactivado, con el motivo, en las dos tablas", "Services/Plataforma/ServicioDeAccesos.cs"),
+            ["eGestion360Web.Pages.Admin.Suscriptores.DarAccesoModel"] = new(Como.Servicio, "acceso.concedido en las dos tablas y acceso.cambiado por el interceptor; «Buscar» no cambia nada", "Services/Plataforma/ServicioDeAccesos.cs"),
 
             // Invitaciones: las manda y las anula el servicio
             ["eGestion360Web.Pages.Admin.Invitaciones.CreateModel"] = new(Como.Servicio, "invitacion.enviada (y usuario.creado por el interceptor)", "Services/Identidad/ServicioDeInvitaciones.cs"),
@@ -198,7 +204,8 @@ namespace eGestion360Web.Tests.Arquitectura
 
                 Assert.True(File.Exists(archivo), $"No existe {archivo} ({nombre}).");
                 var texto = File.ReadAllText(archivo);
-                Assert.True(texto.Contains("IAuditoriaDeSeguridad", StringComparison.Ordinal) || texto.Contains("RegistrarAccionDeLaPlataformaAsync", StringComparison.Ordinal),
+                Assert.True(texto.Contains("IAuditoriaDeSeguridad", StringComparison.Ordinal) || texto.Contains("RegistrarAccionDeLaPlataformaAsync", StringComparison.Ordinal)
+                            || (cobertura.Como == Como.Servicio && texto.Contains("ConstructorDeEventosDeAdministracion", StringComparison.Ordinal)),
                     $"{nombre} dice que deja su rastro llamando a la auditoría, pero {Path.GetFileName(archivo)} no la menciona.");
             }
         }

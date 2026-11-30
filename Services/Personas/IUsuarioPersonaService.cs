@@ -32,6 +32,14 @@ namespace eGestion360Web.Services.Personas
             QuienOperaUsuarios quien, int idUsuario, PersonaDatosInput datos, bool confirmarQueEsOtraPersona, CancellationToken ct = default);
 
         /// <summary>
+        /// La persona con la que una cuenta va a entrar a una empresa (F1.9d, D86): una ya registrada en este tenant o una nueva con los datos
+        /// escritos, sin copiar nada de otro tenant. La deja con vínculo en la empresa. Solo el operador de la plataforma, dentro del tenant de
+        /// la empresa y de la transacción de quien llama. No toca ningún usuario.
+        /// </summary>
+        Task<ResultadoUsuarioPersona> RegistrarPersonaParaAccesoAsync(QuienOperaUsuarios quien, int idEmpresa, int? idPersona,
+            PersonaDatosInput? datos, bool confirmarQueEsOtraPersona, CancellationToken ct = default);
+
+        /// <summary>
         /// Quita la persona del usuario: desde ese momento no puede iniciar sesión. Nadie puede quitar la suya. Si era su
         /// único usuario en esa empresa y la relación con la empresa era solo la de «usuario», esa relación se cierra (no
         /// se borra nada).

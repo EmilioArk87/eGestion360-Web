@@ -65,5 +65,19 @@ namespace eGestion360Web.Services.Plataforma
         };
 
         public static string NombreDelModo(string modo) => modo == ModoDeSuspension.Bloqueo ? "Bloqueo total" : "Solo lectura";
+
+        /// <summary>
+        /// Motivo obligatorio y confirmación escribiendo el código del suscriptor (D80), para todo cambio que la consola hace sobre él. Deja el
+        /// motivo sin espacios sobrantes; devuelve el error que hay que mostrar, o nulo.
+        /// </summary>
+        public static string? RevisarConfirmacion(string? motivo, string? confirmacion, string codigo, out string limpio)
+        {
+            limpio = (motivo ?? string.Empty).Trim();
+            if (limpio.Length == 0) return "Escribe el motivo del cambio.";
+            if (limpio.Length > LargoMaximoDelMotivo) return $"El motivo admite hasta {LargoMaximoDelMotivo} caracteres.";
+            return string.Equals((confirmacion ?? string.Empty).Trim(), codigo, StringComparison.OrdinalIgnoreCase)
+                ? null
+                : $"Para confirmar, escribe el código del suscriptor: {codigo}.";
+        }
     }
 }

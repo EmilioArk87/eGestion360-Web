@@ -329,6 +329,26 @@ namespace eGestion360Web.Services.Auditoria
             return Crear(TiposDeEvento.ModuloCambiado, "modulo", m.IdModulo.ToString(), null, null, detalle);
         }
 
+        // ── Accesos de las personas desde la consola (F1.9d, ADR-032) ───────
+
+        /// <summary>
+        /// Lo que el operador hizo con el acceso de una persona a un suscriptor (suspender, quitar la suspensión o concederlo), con su motivo y
+        /// los correos enmascarados. Lo pide el servicio de accesos y lo guarda en la misma transacción que el cambio (D73).
+        /// </summary>
+        public IReadOnlyList<object> AccesoDesdeLaConsola(string tipo, Membresia m, string suscriptor, string? usuarioAfectado, string motivo,
+            int? idEmpresa = null, IReadOnlyDictionary<string, object?>? mas = null)
+        {
+            var detalle = new Dictionary<string, object?>
+            {
+                ["suscriptor"] = suscriptor, ["cuenta"] = m.IdCuenta,
+                ["usuarioAfectado"] = ConsultaDeAuditoria.EnmascararCorreos(usuarioAfectado), ["estado"] = m.Estado,
+            };
+            if (mas != null)
+                foreach (var (clave, valor) in mas) detalle[clave] = valor;
+            detalle["motivo"] = ConsultaDeAuditoria.EnmascararCorreos(motivo);
+            return Crear(tipo, "membresia", m.IdMembresia.ToString(), m.IdTenant, idEmpresa, detalle);
+        }
+
         // ── Accesos a una empresa ───────────────────────────────────────────
 
         private static readonly Dictionary<string, string> CamposDeAcceso = new()

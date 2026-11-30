@@ -145,6 +145,18 @@ namespace eGestion360Web.Models.Plataforma
         [Column("fecha_estado")]
         public DateTime FechaEstado { get; set; }
 
+        /// <summary>
+        /// Cuándo la suspendió la consola del operador (UTC; script 050, ADR-032, D85); nulo si no lo hizo. Mientras tenga valor la
+        /// membresía está suspendida y nada que recalcule su estado desde <c>dbo.Users</c> la reactiva.
+        /// </summary>
+        [Column("suspendida_plataforma_en")]
+        public DateTime? SuspendidaPlataformaEn { get; set; }
+
+        /// <summary>El motivo que escribió el operador; va junto con <see cref="SuspendidaPlataformaEn"/>.</summary>
+        [StringLength(300)]
+        [Column("motivo_suspension_plataforma")]
+        public string? MotivoSuspensionPlataforma { get; set; }
+
         [Required, StringLength(100)]
         [Column("creado_por")]
         public string CreadoPor { get; set; } = string.Empty;
