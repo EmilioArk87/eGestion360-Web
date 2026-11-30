@@ -6,10 +6,10 @@ vigila el código: si una pantalla nueva no declara su permiso, o declara uno qu
 así que se rehace desde el código cuando se agregan o cambian pantallas. Para cambiar un permiso se cambia el atributo de la clase o del handler.
 
 **Actualizado el 2026-11-25** desde el código de la etapa F1.9a. El 2026-11-28 se retiró `/DebugUsers` (mostraba los hashes de las
-contraseñas).
+contraseñas) y el 2026-11-29 `/ResetCodesHistory` (mostraba completos los códigos para restablecer la clave).
 
-**105 pantallas piden un permiso y 27 no piden ninguno** (públicas, de la propia cuenta, centros de navegación y el aviso de Flota sin empresa).
-En total, 132 pantallas.
+**104 pantallas piden un permiso y 27 no piden ninguno** (públicas, de la propia cuenta, centros de navegación y el aviso de Flota sin empresa).
+En total, 131 pantallas.
 
 `administracion.auditoria.ver` no se puede dar a un rol: la tiene el administrador de la empresa ([ADR-030](ADR-030-auditoria-de-seguridad.md)).
 
@@ -17,7 +17,6 @@ En total, 132 pantallas.
 
 | Pantalla | Permiso de la pantalla | Handlers que piden otro permiso |
 |---|---|---|
-| `/ResetCodesHistory` | `plataforma.diagnostico.ver` |  |
 | `/UserManagement` | `plataforma.usuarios.ver` | `OnPostAsync` → `plataforma.usuarios.restablecer_clave` |
 | `/ValidarEmails` | `plataforma.diagnostico.ver` |  |
 
@@ -171,7 +170,7 @@ En total, 132 pantallas.
 | `/Mfa` | Segundo factor del inicio de sesión |
 | `/MfaAlta` | Alta del segundo factor de la propia cuenta |
 | `/Products` | Información pública (hoy oculta: sin ruta) |
-| `/Register` | Registro, antes de tener sesión |
+| `/Register` | Aviso de que no hay registro público, antes de tener sesión |
 | `/ResetPassword` | Restablecer la clave con un código, antes de tener sesión |
 | `/SeleccionarContexto` | Elegir con qué empresa se trabaja |
 | `/SinAcceso` | Explica por qué no se puede entrar |

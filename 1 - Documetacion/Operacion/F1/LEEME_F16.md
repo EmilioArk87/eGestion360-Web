@@ -81,7 +81,7 @@ Las cuentas `transgar.admin` y `transgar.flota` están inactivas (membresía sus
 
 ## F1.6c · Plataforma y administración en modo Aplicar
 
-**No toca la base** (ni script ni `/alerta-bd`) y no cambia quién puede entrar con los permisos de hoy. Las carpetas `/Admin`, `/Empresas`, `/UserManagement`, `/DebugUsers`, `/ResetCodesHistory` y `/ValidarEmails` ya **bloquean**: quien no tiene el permiso de la pantalla recibe la página «Sin permiso» (403) en lugar de volver al menú. Las guardas por rol de esas pantallas se retiraron (ADR-029, sección F1.6c).
+**No toca la base** (ni script ni `/alerta-bd`) y no cambia quién puede entrar con los permisos de hoy. Las carpetas `/Admin`, `/Empresas`, `/UserManagement`, `/DebugUsers`, `/ResetCodesHistory` y `/ValidarEmails` ya **bloquean**: quien no tiene el permiso de la pantalla recibe la página «Sin permiso» (403) en lugar de volver al menú. Las guardas por rol de esas pantallas se retiraron (ADR-029, sección F1.6c). (`/DebugUsers` se retiró el 2026-11-28 y `/ResetCodesHistory` el 2026-11-29.)
 
 | Qué | Cómo |
 |---|---|
