@@ -49,6 +49,31 @@ Complemento de [`LEEME.md`](LEEME.md). Decisiones en [ADR-032](../../Arquitectur
 - La aplicación da error al iniciar sesión: comprobar que el 050 está aplicado; si no se puede, `REVERTIR.bat` vuelve al código anterior,
   que ignora las columnas.
 
+### En producción (hora de Honduras)
+
+- **2026-11-29, 23:24**, aplicado el script 050 (detalle en el índice de scripts).
+- **2026-11-30, 14:34 a 14:41**, publicado `7264713` con el kit `eGestion360-publish-20261129c-f19d` (reversa: su `REVERTIR.bat`, a
+  `973bc83`, que ignora las columnas del 050). El sitio estuvo en mantenimiento de 14:38 a 14:41 y volvió poco después de que el publicador
+  terminara: conviene esperar un minuto y volver a leer antes de darlo por fallido. Suite desde el código del paquete: 1928 de 1928.
+- **Sin sesión:** las dos pantallas nuevas pasaron de «no existe» a pedir iniciar sesión. Comprobación diaria solo con las 4 FALLA ya
+  conocidas.
+- **17:26 a 17:29, con sesiones reales en el suscriptor de demostración** (17 de 17):
+  - La lista mostraba un acceso y 1 de 10 usuarios.
+  - Se suspendió el acceso de la cuenta de demostración: su sesión abierta lo perdió en 1 segundo y, con la clave correcta, no pudo entrar
+    («no tiene acceso a ninguna empresa»). Al quitar la suspensión volvió a entrar.
+  - Se dio acceso a la cuenta de prueba de F1.9b (no administra, rol de empresa «Flota», una persona ya registrada): apareció en la lista,
+    el conteo pasó a 2 de 10 y, al suspenderlo, volvió a 1 de 10.
+  - La comprobación diaria posterior siguió solo con las 4 FALLA ya conocidas.
+- **Auditoría:** `acceso.suspendido` (dos), `acceso.reactivado`, `acceso.concedido` y `acceso.cambiado` en las filas 168, 169 y 172 a 174 de
+  `saas.auditoria_plataforma` y 72, 73 y 75 a 77 de `dbo.auditoria_seguridad` del suscriptor de demostración. Ningún otro suscriptor tuvo
+  filas.
+- **Queda así:** la cuenta de prueba conserva un acceso suspendido en el suscriptor de demostración (los accesos no se borran).
+- **Pendiente encontrado:** entrar con la clave correcta y sin ningún acceso no deja fila en la auditoría de seguridad, solo una línea en el
+  registro del servidor. Es anterior a F1.9d.
+- **Sin comprobar en producción:** que no se pueda suspender a la única persona que administra (el suscriptor de demostración no tiene
+  ninguna), dar acceso como administrador o con una persona nueva, y entrar con la cuenta que recibió el acceso. Están cubiertos por las
+  pruebas y el recorrido local.
+
 ## F1.9c: soporte con motivo, vencimiento y aviso
 
 | Pantalla | Ruta | Quién la abre |
