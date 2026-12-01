@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.DataProtection;
+using Microsoft.EntityFrameworkCore;
 using OtpNet;
 using eGestion360Web.Data;
 using eGestion360Web.Services.Identidad;
@@ -21,16 +22,23 @@ namespace eGestion360Web.Tests.Services.Identidad
             return (db, new BloqueoDeCuentas(db, IdentidadDePrueba.Opciones(ajustar), _reloj), cuenta.IdCuenta);
         }
 
+        /// <summary>Un intento que falla, como lo hace quien comprueba una clave o un código: lo toma y lo resuelve.</summary>
+        private static async Task<DateTime?> FallarAsync(BloqueoDeCuentas servicio, int idCuenta)
+        {
+            Assert.True(await servicio.TomarIntentoAsync(idCuenta));
+            return await servicio.RegistrarFalloAsync(idCuenta);
+        }
+
         [Fact]
         public async Task Cuatro_fallos_no_bloquean_y_el_quinto_si()
         {
             var (db, servicio, id) = Preparar();
             using var _ = db;
 
-            for (var i = 1; i <= 4; i++) Assert.Null(await servicio.RegistrarFalloAsync(id));
+            for (var i = 1; i <= 4; i++) Assert.Null(await FallarAsync(servicio, id));
             Assert.Null(await servicio.BloqueadaHastaAsync(id));
 
-            var hasta = await servicio.RegistrarFalloAsync(id);
+            var hasta = await FallarAsync(servicio, id);
 
             Assert.Equal(_reloj.GetUtcNow().UtcDateTime.AddMinutes(15), hasta);
             Assert.Equal(hasta, await servicio.BloqueadaHastaAsync(id));
@@ -41,7 +49,7 @@ namespace eGestion360Web.Tests.Services.Identidad
         {
             var (db, servicio, id) = Preparar();
             using var _ = db;
-            for (var i = 0; i < 5; i++) await servicio.RegistrarFalloAsync(id);
+            for (var i = 0; i < 5; i++) await FallarAsync(servicio, id);
             Assert.NotNull(await servicio.BloqueadaHastaAsync(id));
 
             _reloj.Avanzar(TimeSpan.FromMinutes(14));
@@ -56,12 +64,12 @@ namespace eGestion360Web.Tests.Services.Identidad
         {
             var (db, servicio, id) = Preparar();
             using var _ = db;
-            for (var i = 0; i < 5; i++) await servicio.RegistrarFalloAsync(id);
+            for (var i = 0; i < 5; i++) await FallarAsync(servicio, id);
             _reloj.Avanzar(TimeSpan.FromMinutes(16));
 
             // Cuatro fallos nuevos no vuelven a bloquear: los cinco primeros ya se pagaron.
-            for (var i = 0; i < 4; i++) Assert.Null(await servicio.RegistrarFalloAsync(id));
-            Assert.NotNull(await servicio.RegistrarFalloAsync(id));
+            for (var i = 0; i < 4; i++) Assert.Null(await FallarAsync(servicio, id));
+            Assert.NotNull(await FallarAsync(servicio, id));
         }
 
         [Fact]
@@ -69,11 +77,11 @@ namespace eGestion360Web.Tests.Services.Identidad
         {
             var (db, servicio, id) = Preparar();
             using var _ = db;
-            for (var i = 0; i < 4; i++) await servicio.RegistrarFalloAsync(id);
+            for (var i = 0; i < 4; i++) await FallarAsync(servicio, id);
 
             await servicio.LimpiarAsync(id);
 
-            for (var i = 0; i < 4; i++) Assert.Null(await servicio.RegistrarFalloAsync(id));
+            for (var i = 0; i < 4; i++) Assert.Null(await FallarAsync(servicio, id));
         }
 
         [Fact]
@@ -81,7 +89,7 @@ namespace eGestion360Web.Tests.Services.Identidad
         {
             var (db, servicio, id) = Preparar();
             using var _ = db;
-            for (var i = 0; i < 5; i++) await servicio.RegistrarFalloAsync(id);
+            for (var i = 0; i < 5; i++) await FallarAsync(servicio, id);
 
             await servicio.LimpiarAsync(id);
 
@@ -94,10 +102,68 @@ namespace eGestion360Web.Tests.Services.Identidad
             var (db, servicio, id) = Preparar(o => { o.IntentosParaBloquear = 2; o.MinutosDeBloqueo = 1; });
             using var _ = db;
 
-            Assert.Null(await servicio.RegistrarFalloAsync(id));
-            var hasta = await servicio.RegistrarFalloAsync(id);
+            Assert.Null(await FallarAsync(servicio, id));
+            var hasta = await FallarAsync(servicio, id);
 
             Assert.Equal(_reloj.GetUtcNow().UtcDateTime.AddMinutes(1), hasta);
+        }
+
+        [Fact]
+        public async Task No_se_pueden_tomar_mas_intentos_de_los_permitidos_aunque_ninguno_se_haya_resuelto()
+        {
+            var (db, servicio, id) = Preparar();
+            using var _ = db;
+
+            for (var i = 0; i < 5; i++) Assert.True(await servicio.TomarIntentoAsync(id));
+
+            Assert.False(await servicio.TomarIntentoAsync(id));
+        }
+
+        [Fact]
+        public async Task Con_la_cuenta_bloqueada_no_se_toma_ningun_intento_ni_se_alarga_el_bloqueo()
+        {
+            var (db, servicio, id) = Preparar();
+            using var _ = db;
+            for (var i = 0; i < 5; i++) await FallarAsync(servicio, id);
+            var hasta = await servicio.BloqueadaHastaAsync(id);
+            _reloj.Avanzar(TimeSpan.FromMinutes(5));
+
+            Assert.False(await servicio.TomarIntentoAsync(id));
+            Assert.Null(await servicio.RegistrarFalloAsync(id));
+
+            Assert.Equal(hasta, await servicio.BloqueadaHastaAsync(id));
+        }
+
+        [Fact]
+        public async Task Los_intentos_que_nadie_resolvio_se_liberan_al_pasar_lo_que_dura_un_bloqueo()
+        {
+            var (db, servicio, id) = Preparar();
+            using var _ = db;
+            for (var i = 0; i < 5; i++) await servicio.TomarIntentoAsync(id);
+
+            _reloj.Avanzar(TimeSpan.FromMinutes(14));
+            Assert.False(await servicio.TomarIntentoAsync(id));
+
+            _reloj.Avanzar(TimeSpan.FromMinutes(1));
+            Assert.True(await servicio.TomarIntentoAsync(id));
+            Assert.Equal(1, db.CuentaIntentos.AsNoTracking().Single().IntentosFallidos);
+        }
+
+        [Fact]
+        public async Task Un_intento_devuelto_no_cuenta_ni_borra_los_fallos_anteriores()
+        {
+            var (db, servicio, id) = Preparar();
+            using var _ = db;
+            for (var i = 0; i < 4; i++) await FallarAsync(servicio, id);
+
+            for (var i = 0; i < 3; i++)
+            {
+                Assert.True(await servicio.TomarIntentoAsync(id));
+                await servicio.DevolverIntentoAsync(id);
+            }
+
+            Assert.Equal(4, db.CuentaIntentos.AsNoTracking().Single().IntentosFallidos);
+            Assert.NotNull(await FallarAsync(servicio, id));
         }
 
         [Fact]

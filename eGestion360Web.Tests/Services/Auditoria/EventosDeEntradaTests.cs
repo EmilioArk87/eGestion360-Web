@@ -166,10 +166,16 @@ namespace eGestion360Web.Tests.Services.Auditoria
             var cuenta = IdentidadDePrueba.NuevaCuenta(_db, "ana@prueba.local");
             var bloqueo = ArmarBloqueo();
 
-            for (var i = 0; i < 4; i++) await bloqueo.RegistrarFalloAsync(cuenta.IdCuenta);
+            async Task FallarAsync()
+            {
+                await bloqueo.TomarIntentoAsync(cuenta.IdCuenta);
+                await bloqueo.RegistrarFalloAsync(cuenta.IdCuenta);
+            }
+
+            for (var i = 0; i < 4; i++) await FallarAsync();
             Assert.Empty(_espia.Eventos);
 
-            await bloqueo.RegistrarFalloAsync(cuenta.IdCuenta);
+            await FallarAsync();
 
             var e = Assert.Single(_espia.Eventos);
             Assert.Equal(TiposDeEvento.SesionBloqueo, e.Tipo);

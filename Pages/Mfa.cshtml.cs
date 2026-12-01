@@ -37,22 +37,29 @@ namespace eGestion360Web.Pages
             if (desvio != null || entrada == null) return desvio!;
             if (!ModelState.IsValid) return Page();
 
+            // El intento se toma antes de comprobar el código: con la cuenta bloqueada, o sin intentos libres, no se comprueba ninguno.
+            if (!await _bloqueo.TomarIntentoAsync(entrada.IdCuenta, HttpContext.RequestAborted)) return CuentaBloqueada();
+
             if (await _mfa.VerificarAsync(entrada.IdCuenta, Codigo, HttpContext.RequestAborted))
             {
+                await _bloqueo.LimpiarAsync(entrada.IdCuenta, HttpContext.RequestAborted);
                 var siguiente = entrada with { MfaVerificada = true };
                 siguiente.Guardar(HttpContext.Session, _tiempo.GetUtcNow().UtcDateTime);
                 return RedirectToPage(siguiente.SiguientePagina);
             }
 
-            if (await _bloqueo.RegistrarFalloAsync(entrada.IdCuenta, HttpContext.RequestAborted) != null)
-            {
-                EntradaEnCurso.Limpiar(HttpContext.Session);
-                TempData["ErrorMessage"] = "Demasiados intentos fallidos. La cuenta quedó bloqueada unos minutos.";
-                return RedirectToPage("/Login");
-            }
+            if (await _bloqueo.RegistrarFalloAsync(entrada.IdCuenta, HttpContext.RequestAborted) != null) return CuentaBloqueada();
 
             ModelState.AddModelError(nameof(Codigo), "El código no es válido o ya se usó. Espera al siguiente código de tu aplicación e inténtalo de nuevo.");
             return Page();
+        }
+
+        /// <summary>La entrada se termina: hay que esperar a que venza el bloqueo y empezar otra vez por la clave.</summary>
+        private IActionResult CuentaBloqueada()
+        {
+            EntradaEnCurso.Limpiar(HttpContext.Session);
+            TempData["ErrorMessage"] = "Demasiados intentos fallidos. La cuenta quedó bloqueada unos minutos.";
+            return RedirectToPage("/Login");
         }
 
         /// <summary>Solo se llega aquí con la clave ya aceptada y el segundo factor pendiente; si no, se devuelve a donde toca.</summary>
