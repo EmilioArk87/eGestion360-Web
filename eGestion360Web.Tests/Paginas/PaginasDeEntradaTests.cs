@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using Microsoft.AspNetCore.Mvc.ViewFeatures;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using OtpNet;
@@ -267,6 +268,104 @@ namespace eGestion360Web.Tests.Paginas
             Assert.Equal("/Login", Pagina(ultimo!));
             Assert.Null(EntradaEnCurso.Leer(http.Session, Ahora));
             Assert.NotNull(await Bloqueo().BloqueadaHastaAsync(cuenta.IdCuenta));
+        }
+
+        /// <summary>Escribe la clave y deja la petición en la pantalla del código.</summary>
+        private async Task<HttpContext> EntrarHastaElCodigoAsync(string usuario, string clave)
+        {
+            var http = NuevoHttp();
+            Assert.Equal("/Mfa", Pagina(await Login(http, usuario, clave).OnPostAsync()));
+            return http;
+        }
+
+        private async Task<IActionResult> EscribirCodigoAsync(HttpContext http, string codigo)
+        {
+            var pagina = PaginaMfa(http);
+            pagina.Codigo = codigo;
+            return await pagina.OnPostAsync();
+        }
+
+        private int Contados(int idCuenta)
+        {
+            using var db = _bd.Crear();
+            return db.CuentaIntentos.Where(i => i.IdCuenta == idCuenta).Select(i => i.IntentosFallidos).FirstOrDefault();
+        }
+
+        [Fact]
+        public async Task Los_fallos_se_acumulan_hasta_completar_el_segundo_factor()
+        {
+            var cuenta = IdentidadDePrueba.NuevaCuenta(_db, "op@prueba.local", "Clave-Segura-1", usuario: "op", operador: true);
+            await ActivarMfaAsync(cuenta.IdCuenta);
+
+            var primera = await EntrarHastaElCodigoAsync("op", "Clave-Segura-1");
+            for (var i = 0; i < 4; i++) Assert.IsType<PageResult>(await EscribirCodigoAsync(primera, $"00000{i}"));
+
+            var segunda = await EntrarHastaElCodigoAsync("op", "Clave-Segura-1");
+            Assert.Equal(4, Contados(cuenta.IdCuenta));
+
+            Assert.Equal("/Login", Pagina(await EscribirCodigoAsync(segunda, "000009")));
+            Assert.NotNull(await Bloqueo().BloqueadaHastaAsync(cuenta.IdCuenta));
+
+            var tercera = Login(NuevoHttp(), "op", "Clave-Segura-1");
+            Assert.IsType<PageResult>(await tercera.OnPostAsync());
+            Assert.Equal(LoginModel.MensajeIncorrectas, Mensaje(tercera));
+        }
+
+        [Fact]
+        public async Task Las_claves_equivocadas_y_los_codigos_equivocados_cuentan_juntos()
+        {
+            var cuenta = IdentidadDePrueba.NuevaCuenta(_db, "op@prueba.local", "Clave-Segura-1", usuario: "op", operador: true);
+            await ActivarMfaAsync(cuenta.IdCuenta);
+            for (var i = 0; i < 3; i++) await Login(NuevoHttp(), "op", "mala").OnPostAsync();
+
+            var http = await EntrarHastaElCodigoAsync("op", "Clave-Segura-1");
+            Assert.IsType<PageResult>(await EscribirCodigoAsync(http, "000000"));
+
+            Assert.Equal("/Login", Pagina(await EscribirCodigoAsync(http, "000001")));
+        }
+
+        [Fact]
+        public async Task Un_codigo_correcto_limpia_los_fallos()
+        {
+            var cuenta = IdentidadDePrueba.NuevaCuenta(_db, "op@prueba.local", "Clave-Segura-1", usuario: "op", operador: true);
+            var secreto = await ActivarMfaAsync(cuenta.IdCuenta);
+            var http = await EntrarHastaElCodigoAsync("op", "Clave-Segura-1");
+            for (var i = 0; i < 4; i++) await EscribirCodigoAsync(http, $"00000{i}");
+
+            var resultado = await EscribirCodigoAsync(http, CodigoTotp(secreto, Ahora.AddSeconds(30)));
+
+            Assert.Equal("/SeleccionarContexto", Pagina(resultado));
+            Assert.Equal(0, Contados(cuenta.IdCuenta));
+        }
+
+        [Fact]
+        public async Task Con_la_cuenta_bloqueada_una_entrada_a_medias_no_comprueba_el_codigo()
+        {
+            var cuenta = IdentidadDePrueba.NuevaCuenta(_db, "op@prueba.local", "Clave-Segura-1", usuario: "op", operador: true);
+            var secreto = await ActivarMfaAsync(cuenta.IdCuenta);
+            var aMedias = await EntrarHastaElCodigoAsync("op", "Clave-Segura-1");
+            for (var i = 0; i < 5; i++) await Login(NuevoHttp(), "op", "mala").OnPostAsync();
+            var pasoUsado = _db.CuentaMfa.AsNoTracking().Single().UltimoPasoUsado;
+
+            var resultado = await EscribirCodigoAsync(aMedias, CodigoTotp(secreto, Ahora.AddSeconds(30)));
+
+            Assert.Equal("/Login", Pagina(resultado));
+            Assert.Null(EntradaEnCurso.Leer(aMedias.Session, Ahora));
+            Assert.Equal(pasoUsado, _db.CuentaMfa.AsNoTracking().Single().UltimoPasoUsado);   // el código ni se miró
+        }
+
+        [Fact]
+        public async Task Una_cuenta_inactiva_con_la_clave_buena_no_suma_ni_borra_fallos()
+        {
+            var cuenta = IdentidadDePrueba.NuevaCuenta(_db, "ana@prueba.local", "Clave-Segura-1", usuario: "ana");
+            for (var i = 0; i < 4; i++) await Login(NuevoHttp(), "ana", "mala").OnPostAsync();
+            cuenta.Estado = EstadoCuenta.Inactiva;
+            _db.SaveChanges();
+
+            for (var i = 0; i < 6; i++) await Login(NuevoHttp(), "ana", "Clave-Segura-1").OnPostAsync();
+
+            Assert.Equal(4, Contados(cuenta.IdCuenta));
+            Assert.Null(await Bloqueo().BloqueadaHastaAsync(cuenta.IdCuenta));
         }
 
         [Fact]

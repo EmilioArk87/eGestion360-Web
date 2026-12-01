@@ -106,9 +106,11 @@ namespace eGestion360Web.Services.Identidad
                 return new ResultadoDeCredenciales(FalloDeCredenciales.Incorrectas);
             }
 
-            if (await _bloqueo.BloqueadaHastaAsync(cuenta.IdCuenta, ct) is { } hasta)
+            // El intento se toma antes de comprobar la clave: sin intentos libres no se comprueba (ver IBloqueoDeCuentas).
+            if (!await _bloqueo.TomarIntentoAsync(cuenta.IdCuenta, ct))
             {
-                _log.LogWarning("Inicio de sesión rechazado: la cuenta {IdCuenta} está bloqueada hasta {Hasta:u}.", cuenta.IdCuenta, hasta);
+                var hasta = await _bloqueo.BloqueadaHastaAsync(cuenta.IdCuenta, ct);
+                _log.LogWarning("Inicio de sesión rechazado: la cuenta {IdCuenta} no tiene intentos libres (bloqueada hasta {Hasta:u}).", cuenta.IdCuenta, hasta);
                 // Quien insiste sobre una cuenta bloqueada no llena la tabla: una fila por dirección y por hora.
                 await RegistrarFalloAsync(cuenta, null, "bloqueada", agregable: true, ct: ct);
                 return new ResultadoDeCredenciales(FalloDeCredenciales.Bloqueada, BloqueadaHasta: hasta);
@@ -133,10 +135,15 @@ namespace eGestion360Web.Services.Identidad
             {
                 _log.LogWarning("Inicio de sesión rechazado: la cuenta {IdCuenta} está {Estado}.", cuenta.IdCuenta, cuenta.Estado);
                 await RegistrarFalloAsync(cuenta, null, "cuenta_" + cuenta.Estado, agregable: false, ct: ct);
+                await _bloqueo.DevolverIntentoAsync(cuenta.IdCuenta, ct);
                 return new ResultadoDeCredenciales(FalloDeCredenciales.Incorrectas);
             }
 
-            await _bloqueo.LimpiarAsync(cuenta.IdCuenta, ct);
+            // Con segundo factor la entrada todavía no termina: el contador se limpia cuando el código es correcto.
+            if (await _mfa.EstaActivaAsync(cuenta.IdCuenta, ct))
+                await _bloqueo.DevolverIntentoAsync(cuenta.IdCuenta, ct);
+            else
+                await _bloqueo.LimpiarAsync(cuenta.IdCuenta, ct);
 
             // Con qué nombre queda en la auditoría: el usuario con el que entró, o el nombre de usuario de la cuenta si entró con el correo.
             var escrito = (identificador ?? string.Empty).Trim();

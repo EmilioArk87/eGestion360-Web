@@ -231,7 +231,10 @@ namespace eGestion360Web.Models.Plataforma
         public byte[] TokenConcurrencia { get; set; } = Array.Empty<byte>();
     }
 
-    /// <summary>Fallos de clave seguidos de una cuenta y hasta cuándo está bloqueada (D46).</summary>
+    /// <summary>
+    /// Intentos seguidos que cuentan contra una cuenta (los que fallaron y los que se están comprobando) y hasta cuándo está bloqueada
+    /// (D46). <see cref="UltimoFallo"/> es la fecha del último intento tomado o del bloqueo.
+    /// </summary>
     [Table("cuenta_intentos", Schema = "saas")]
     public class CuentaIntentos
     {
