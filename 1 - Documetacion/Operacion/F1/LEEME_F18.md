@@ -60,13 +60,26 @@ Los eventos de entrada en sí son de **mejor esfuerzo** (D73): si la tabla no ex
 
 | Tipo | Cuándo | Va a |
 |---|---|---|
-| `sesion.entrada` | Entrada correcta; y cada intento fallido (clave incorrecta, cuenta bloqueada, cuenta inactiva) | Plataforma |
+| `sesion.entrada` | Entrada correcta; cada intento fallido; y la entrada con la clave correcta que se queda sin sitio donde trabajar (motivos abajo) | Plataforma |
 | `sesion.salida` | Cierre de sesión | Plataforma |
 | `sesion.bloqueo` | Una cuenta queda bloqueada por fallos seguidos | Plataforma |
 | `mfa.alta`, `mfa.verificada`, `mfa.recuperacion`, `mfa.desactivada` | Alta, código correcto o equivocado, uso de un código de recuperación (con cuántos quedan) y desactivación | Plataforma |
 | `clave.cambiada`, `clave.restablecida` | Cambio de clave en la pantalla y restablecimiento con código | Plataforma |
 | `invitacion.aceptada` | Una persona acepta su invitación | Plataforma |
 | `contexto.elegido` | Entrada a un sitio o cambio de sitio | Tenant (o plataforma si el operador entra sin empresa) |
+
+Un `sesion.entrada` con resultado `fallo` dice por qué en el campo `motivo` del detalle:
+
+| `motivo` | Qué pasó | Cuántas filas deja |
+|---|---|---|
+| `cuenta_inexistente` | Nadie tiene ese usuario o correo | Una por dirección y hora |
+| `bloqueada` | La cuenta está bloqueada por fallos seguidos | Una por dirección y hora |
+| `clave_incorrecta`, `clave_sin_bcrypt` | La cuenta existe y la clave no sirve | Una por intento |
+| `cuenta_inactiva`, `cuenta_invitada` | Clave correcta, cuenta que no está activa | Una por intento al probar la clave; si deja de estar activa antes de elegir el sitio, una por cuenta, dirección y hora |
+| `sin_acceso` | Clave correcta y ningún sitio donde trabajar: no tiene accesos, o están suspendidos (el acceso o la membresía), el suscriptor está cancelado o la empresa inactiva | Una por cuenta, dirección y hora |
+| `sin_persona` | Clave correcta, hay accesos activos, pero quedan fuera porque la membresía no tiene una persona vigente | Una por cuenta, dirección y hora |
+
+`sin_acceso` y `sin_persona` salen al probar la clave y, si el sitio se pierde a mitad de la entrada (durante el segundo factor o con la lista a la vista), al elegir dónde trabajar. La persona ve lo mismo que veía antes y, como en los demás eventos de entrada, un fallo de la auditoría no cambia nada. La cuenta forma parte de lo que se agrega, para que dos personas detrás de la misma dirección no se tapen. **No dejan fila** una entrada abandonada o vencida (10 minutos) ni una sesión ya iniciada que el sistema cierra porque se perdió el acceso: el cambio que lo causó se audita donde se hace.
 
 Los intentos con **una cuenta que no existe** dejan una sola fila por dirección y por hora, con el nombre enmascarado (`ma***@e***.hn`) y, en la siguiente fila, cuántos se omitieron; un tope por hora protege la tabla de un ataque desde muchas direcciones. **Nunca** se guardan contraseñas ni su hash, códigos de segundo factor o de recuperación, tokens de invitación, cadenas de conexión ni documentos completos (D72).
 

@@ -47,6 +47,7 @@ namespace eGestion360Web.Tests.Paginas
         {
             public Task<ResultadoDeCredenciales> VerificarCredencialesAsync(string identificador, string clave, CancellationToken ct = default) => throw new NotSupportedException();
             public Task<ExigenciaDeMfa> ExigenciaDeMfaAsync(Cuenta cuenta, ContextosDeLaCuenta contextos, CancellationToken ct = default) => throw new NotSupportedException();
+            public Task RegistrarEntradaSinSitioAsync(Cuenta cuenta, ContextosDeLaCuenta? contextos, CancellationToken ct = default) => throw new NotSupportedException();
             public DatosDeIdentidad ConstruirIdentidad(Cuenta cuenta, ContextoDeAcceso contexto, string nombreEscrito, bool mfaVerificada) => throw new NotSupportedException();
             public Task EntrarAsync(HttpContext http, Cuenta cuenta, DatosDeIdentidad datos, CancellationToken ct = default) => throw new NotSupportedException();
             public Task SalirAsync(HttpContext http) => Task.CompletedTask;

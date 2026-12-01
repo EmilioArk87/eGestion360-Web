@@ -48,6 +48,13 @@ namespace eGestion360Web.Services.Identidad
         /// <summary>Qué le toca a esta cuenta sobre la verificación en dos pasos, según dónde puede trabajar.</summary>
         Task<ExigenciaDeMfa> ExigenciaDeMfaAsync(Cuenta cuenta, ContextosDeLaCuenta contextos, CancellationToken ct = default);
 
+        /// <summary>
+        /// Deja en la auditoría una entrada que ya había pasado la clave y se queda sin sitio donde trabajar, al probar la clave o al elegir
+        /// el sitio. El motivo sale de la cuenta (dejó de estar activa) o de sus sitios (<c>sin_persona</c> o <c>sin_acceso</c>); con una
+        /// cuenta que ya no está activa, <paramref name="contextos"/> puede ir nulo. Solo registra: quien llama decide qué ve la persona.
+        /// </summary>
+        Task RegistrarEntradaSinSitioAsync(Cuenta cuenta, ContextosDeLaCuenta? contextos, CancellationToken ct = default);
+
         /// <summary>Arma los datos de la cookie para entrar a un sitio. La sello es la huella que luego usa el validador.</summary>
         DatosDeIdentidad ConstruirIdentidad(Cuenta cuenta, ContextoDeAcceso contexto, string nombreEscrito, bool mfaVerificada);
 
@@ -137,8 +144,20 @@ namespace eGestion360Web.Services.Identidad
             return new ResultadoDeCredenciales(FalloDeCredenciales.Ninguno, cuenta, nombre);
         }
 
+        public Task RegistrarEntradaSinSitioAsync(Cuenta cuenta, ContextosDeLaCuenta? contextos, CancellationToken ct = default)
+        {
+            var motivo = cuenta.Estado != EstadoCuenta.Activa ? "cuenta_" + cuenta.Estado
+                : contextos?.ExcluidosPorFaltaDePersona > 0 ? "sin_persona"
+                : "sin_acceso";
+
+            // Aquí la clave ya fue correcta, así que nada frena los reintentos: una fila por cuenta, dirección y hora. La cuenta va en la
+            // clave para que dos personas tras la misma dirección no se tapen entre sí.
+            return RegistrarFalloAsync(cuenta, null, motivo, agregable: true, ct: ct, claveDeAgregado: $"{motivo}:{cuenta.IdCuenta}");
+        }
+
         /// <summary>Un inicio de sesión que no entra, con el motivo. La auditoría es de mejor esfuerzo: nunca cambia lo que la persona ve.</summary>
-        private Task RegistrarFalloAsync(Cuenta? cuenta, string? usuarioEnmascarado, string motivo, bool agregable, CancellationToken ct)
+        private Task RegistrarFalloAsync(Cuenta? cuenta, string? usuarioEnmascarado, string motivo, bool agregable, CancellationToken ct,
+            string? claveDeAgregado = null)
             => _auditoria == null ? Task.CompletedTask : _auditoria.RegistrarAsync(new EventoDeSeguridad(TiposDeEvento.SesionEntrada)
             {
                 Resultado = ResultadosDeEvento.Fallo,
@@ -146,7 +165,7 @@ namespace eGestion360Web.Services.Identidad
                 Usuario = cuenta != null ? (cuenta.NombreUsuario ?? EnmascaradoDeAuditoria.Identificador(cuenta.Correo)) : usuarioEnmascarado,
                 EsOperador = cuenta?.EsOperador ?? false,
                 Agregable = agregable,
-                ClaveDeAgregado = motivo,
+                ClaveDeAgregado = claveDeAgregado ?? motivo,
                 Detalle = new { motivo },
             }, ct);
 

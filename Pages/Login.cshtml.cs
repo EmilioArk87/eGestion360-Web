@@ -74,6 +74,7 @@ namespace eGestion360Web.Pages
                 // El mensaje solo aparece después de una clave correcta.
                 _logger.LogWarning("Inicio de sesión rechazado: la cuenta {IdCuenta} no tiene ningún sitio donde trabajar ({SinPersona} sin persona).",
                     cuenta.IdCuenta, contextos.ExcluidosPorFaltaDePersona);
+                await _autenticador.RegistrarEntradaSinSitioAsync(cuenta, contextos, HttpContext.RequestAborted);
                 ModelState.AddModelError("", contextos.ExcluidosPorFaltaDePersona > 0 ? MensajeSinPersona : MensajeSinAcceso);
                 return Page();
             }

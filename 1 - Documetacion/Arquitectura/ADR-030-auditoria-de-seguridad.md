@@ -57,6 +57,17 @@ Las dos tablas tienen las mismas columnas y se diferencian en `id_tenant` (oblig
 4. **Mejor esfuerzo** (D73): captura cualquier excepción menos la cancelación, la anota en el log y sigue.
 5. **Agregación** (D71): los fallos con cuenta inexistente guardan una fila por dirección y hora; el servicio lleva en memoria cuántos omitió y lo anota en el detalle de la siguiente. Un tope por hora protege la tabla de un ataque desde muchas direcciones.
 
+### La clave correcta sin sitio donde trabajar (corrección del 2026-11-30, solo código)
+
+La prueba en producción de F1.9d mostró un hueco: una cuenta con la contraseña **correcta** pero sin ningún sitio donde trabajar (acceso suspendido, o accesos sin persona vinculada) no dejaba fila; solo un aviso en el log. La verificación de la clave no registra nada cuando acierta, porque la entrada se registra al emitir la cookie, y a eso no se llegaba.
+
+- Se registra como `sesion.entrada` con resultado `fallo`, la cuenta y el motivo `sin_acceso` o `sin_persona` (el mismo criterio con el que se elige el mensaje que ve la persona). No hay tipo nuevo ni script.
+- Se registra en los dos puntos donde una entrada con la clave aceptada puede quedarse sin sitio: al probar la clave (`/Login`) y al elegir dónde trabajar (`/SeleccionarContexto`), si entre ambos pasos la cuenta deja de estar activa (`cuenta_<estado>`) o pierde todos sus sitios. Lo hace `IAutenticador.RegistrarEntradaSinSitioAsync`.
+- **Es agregable: una fila por cuenta, dirección y hora** (y por motivo). El bloqueo cuenta fallos, así que no frena a quien insiste con la clave correcta, y la tabla no se puede borrar. La cuenta va en la clave de agregación para no perder a la segunda persona rechazada desde la misma oficina. Comparte el tope por hora de las demás filas agregables, así que un ataque que lo agote también dejaría fuera estas filas durante esa hora.
+- **No se registra** la sesión ya iniciada que se corta porque se perdió el acceso (el validador de identidad y el cambio de sitio): no es una entrada y el cambio que la causa se audita donde se hace. Tampoco la entrada abandonada o vencida.
+
+Decisión de Emilio del 2026-11-30 sobre el alcance: `/Login` y `/SeleccionarContexto`.
+
 ## F1.8b: administración, soporte y plataforma
 
 F1.8b es **solo código**: usa las tablas del 045, no hay script ni `/alerta-bd`. Aplica las decisiones D70 a D73 así:
