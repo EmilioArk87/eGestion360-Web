@@ -1,4 +1,7 @@
+using System.Globalization;
+using System.Security.Cryptography;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Caching.Memory;
 using eGestion360Web.Data;
 using eGestion360Web.Models;
 
@@ -18,14 +21,19 @@ namespace eGestion360Web.Services
     {
         private readonly ApplicationDbContext _context;
         private readonly ILogger<PasswordResetService> _logger;
-        private readonly Random _random;
+        private readonly TimeProvider _tiempo;
+        private readonly FrenoDeRestablecimiento _freno;
 
-        public PasswordResetService(ApplicationDbContext context, ILogger<PasswordResetService> logger)
+        public PasswordResetService(ApplicationDbContext context, ILogger<PasswordResetService> logger, IMemoryCache memoria,
+            TimeProvider? tiempo = null)
         {
             _context = context;
             _logger = logger;
-            _random = new Random();
+            _tiempo = tiempo ?? TimeProvider.System;
+            _freno = new FrenoDeRestablecimiento(memoria, _tiempo);
         }
+
+        private DateTime Ahora => _tiempo.GetUtcNow().UtcDateTime;
 
         public async Task<string> GenerateResetCodeAsync(string email, string ipAddress)
         {
@@ -41,6 +49,14 @@ namespace eGestion360Web.Services
                     return string.Empty;
                 }
 
+                if (!_freno.TomarEmision(user.Id))
+                {
+                    // La misma respuesta que un correo desconocido: quien pide no distingue. El código que ya tenga sigue valiendo.
+                    _logger.LogWarning("No se emitió otro código para el usuario {UserId} desde IP {IpAddress}: límite de solicitudes o de intentos.",
+                        user.Id, ipAddress);
+                    return string.Empty;
+                }
+
                 // Invalidar códigos anteriores no usados del mismo usuario
                 var previousCodes = await _context.PasswordResetCodes
                     .Where(c => c.UserId == user.Id && !c.IsUsed)
@@ -49,7 +65,7 @@ namespace eGestion360Web.Services
                 foreach (var oldCode in previousCodes)
                 {
                     oldCode.IsUsed = true;
-                    oldCode.UsedAt = DateTime.UtcNow;
+                    oldCode.UsedAt = Ahora;
                 }
 
                 // Generar nuevo código
@@ -59,8 +75,8 @@ namespace eGestion360Web.Services
                     UserId = user.Id,
                     Code = newCode,
                     Email = email.ToLower(),
-                    CreatedAt = DateTime.UtcNow,
-                    ExpiresAt = DateTime.UtcNow.AddMinutes(15),
+                    CreatedAt = Ahora,
+                    ExpiresAt = Ahora.AddMinutes(15),
                     IsUsed = false,
                     IpAddress = ipAddress
                 };
@@ -84,15 +100,33 @@ namespace eGestion360Web.Services
         {
             try
             {
-                var resetCode = await _context.PasswordResetCodes
-                    .Include(rc => rc.User)
-                    .FirstOrDefaultAsync(rc => 
-                        rc.Email.ToLower() == email.ToLower() &&
-                        rc.Code == code &&
-                        !rc.IsUsed &&
-                        rc.ExpiresAt > DateTime.UtcNow);
+                var ahora = Ahora;
+                var correo = email.ToLower();
+                var vigentes = await _context.PasswordResetCodes.AsNoTracking()
+                    .Where(rc => rc.Email.ToLower() == correo && !rc.IsUsed && rc.ExpiresAt > ahora)
+                    .OrderByDescending(rc => rc.CreatedAt)
+                    .Select(rc => new { rc.UserId, rc.Code })
+                    .ToListAsync();
+                if (vigentes.Count == 0) return false;   // no hay ningún código que adivinar
 
-                return resetCode != null;
+                // El intento se reserva antes de comparar: muchas peticiones a la vez no dan más intentos.
+                var idUsuario = vigentes[0].UserId;
+                if (!_freno.TomarIntento(idUsuario)) return false;
+
+                if (vigentes.Any(v => v.UserId == idUsuario && v.Code == code))
+                {
+                    _freno.RegistrarAcierto(idUsuario);
+                    return true;
+                }
+
+                if (_freno.RegistrarFallo(idUsuario))
+                {
+                    await AnularCodigosAsync(idUsuario);
+                    _logger.LogWarning("Códigos de reset anulados para el usuario {UserId}: {Intentos} intentos fallidos.",
+                        idUsuario, FrenoDeRestablecimiento.IntentosPermitidos);
+                }
+
+                return false;
             }
             catch (Exception ex)
             {
@@ -101,17 +135,33 @@ namespace eGestion360Web.Services
             }
         }
 
+        private async Task AnularCodigosAsync(int idUsuario)
+        {
+            var pendientes = await _context.PasswordResetCodes
+                .Where(c => c.UserId == idUsuario && !c.IsUsed)
+                .ToListAsync();
+
+            foreach (var codigo in pendientes)
+            {
+                codigo.IsUsed = true;
+                codigo.UsedAt = Ahora;
+            }
+
+            await _context.SaveChangesAsync();
+        }
+
         public async Task<User?> GetUserByResetCodeAsync(string email, string code)
         {
             try
             {
+                var ahora = Ahora;
                 var resetCode = await _context.PasswordResetCodes
                     .Include(rc => rc.User)
-                    .FirstOrDefaultAsync(rc => 
+                    .FirstOrDefaultAsync(rc =>
                         rc.Email.ToLower() == email.ToLower() &&
                         rc.Code == code &&
                         !rc.IsUsed &&
-                        rc.ExpiresAt > DateTime.UtcNow);
+                        rc.ExpiresAt > ahora);
 
                 return resetCode?.User;
             }
@@ -135,7 +185,7 @@ namespace eGestion360Web.Services
                 if (resetCode != null)
                 {
                     resetCode.IsUsed = true;
-                    resetCode.UsedAt = DateTime.UtcNow;
+                    resetCode.UsedAt = Ahora;
                     await _context.SaveChangesAsync();
 
                     _logger.LogInformation("Código de reset marcado como usado para {Email}", email);
@@ -155,8 +205,10 @@ namespace eGestion360Web.Services
         {
             try
             {
+                var ahora = Ahora;
+                var semanaAtras = ahora.AddDays(-7);
                 var expiredCodes = await _context.PasswordResetCodes
-                    .Where(rc => rc.ExpiresAt <= DateTime.UtcNow || rc.CreatedAt <= DateTime.UtcNow.AddDays(-7))
+                    .Where(rc => rc.ExpiresAt <= ahora || rc.CreatedAt <= semanaAtras)
                     .ToListAsync();
 
                 if (expiredCodes.Any())
@@ -175,8 +227,8 @@ namespace eGestion360Web.Services
 
         public string GenerateNumericCode()
         {
-            // Generar código de 6 dígitos
-            return _random.Next(100000, 999999).ToString();
+            // Código de 6 dígitos con el generador criptográfico: no se puede predecir a partir de otros.
+            return RandomNumberGenerator.GetInt32(100000, 1000000).ToString(CultureInfo.InvariantCulture);
         }
     }
 }

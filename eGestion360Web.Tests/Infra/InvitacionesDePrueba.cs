@@ -30,7 +30,12 @@ namespace eGestion360Web.Tests.Infra
     {
         public bool Responde { get; set; } = true;
         public List<(string Para, string Asunto, string Html)> Enviados { get; } = new();
-        public Task<bool> SendPasswordResetCodeAsync(string email, string username, string code) => Task.FromResult(true);
+        public List<(string Para, string Codigo)> CodigosEnviados { get; } = new();
+        public Task<bool> SendPasswordResetCodeAsync(string email, string username, string code)
+        {
+            CodigosEnviados.Add((email, code));
+            return Task.FromResult(Responde);
+        }
         public Task<bool> SendPasswordResetConfirmationAsync(string email, string username) => Task.FromResult(true);
         public Task<bool> SendTestEmailAsync(string toEmail, string subject, string message) => Task.FromResult(true);
         public List<(int IdPerfil, string Para)> PruebasPorPerfil { get; } = new();

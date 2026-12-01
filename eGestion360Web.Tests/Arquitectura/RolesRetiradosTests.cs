@@ -62,6 +62,8 @@ namespace eGestion360Web.Tests.Arquitectura
         [InlineData("Services/Identidad/CargadorDePermisos.cs")]
         [InlineData("Pages/DebugUsers.cshtml")]      // mostraba los hashes de las contraseñas; retirada el 2026-11-28
         [InlineData("Pages/DebugUsers.cshtml.cs")]
+        [InlineData("Pages/ResetCodesHistory.cshtml")]      // mostraba completos los códigos para restablecer la clave; retirada el 2026-11-29
+        [InlineData("Pages/ResetCodesHistory.cshtml.cs")]
         public void Los_archivos_retirados_no_existen(string relativa)
             => Assert.False(File.Exists(Path.Combine(Raiz, relativa.Replace('/', Path.DirectorySeparatorChar))), relativa + " se retiró y no debe volver");
 
@@ -71,7 +73,6 @@ namespace eGestion360Web.Tests.Arquitectura
             // Sin sesión las cierra PermisosPageFilter (una pantalla que exige permiso exige sesión): por eso cada una tiene que declarar uno.
             foreach (var (archivo, permiso) in new[]
                      {
-                         ("Pages/ResetCodesHistory.cshtml.cs", "plataforma.diagnostico.ver"),
                          ("Pages/ValidarEmails.cshtml.cs", "plataforma.diagnostico.ver"), ("Pages/Admin/EmailConfig.cshtml.cs", "plataforma.correo.ver"),
                      })
             {

@@ -32,6 +32,9 @@
     <!-- ClosedXML 0.102.2 trae System.IO.Packaging 6.0.0 (vía DocumentFormat.OpenXml), vulnerable a CVE-2024-43483 y
          CVE-2024-43484. Se fija una versión corregida hasta actualizar ClosedXML. -->
     <PackageReference Include="System.IO.Packaging" Version="10.0.12" />
+    <!-- MailKit (vía MimeKit) y Microsoft.Data.SqlClient traen System.Security.Cryptography.Pkcs 10.0.0, vulnerable a
+         CVE-2026-84008 y CVE-2026-70162. Se fija una versión corregida (10.0.13 o posterior) hasta actualizarlos. -->
+    <PackageReference Include="System.Security.Cryptography.Pkcs" Version="10.0.15" />
   </ItemGroup>
 
 </Project>

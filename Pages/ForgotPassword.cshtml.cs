@@ -71,24 +71,23 @@ namespace eGestion360Web.Pages
 
                         if (emailSent)
                         {
-                            EmailSent = true;
                             _logger.LogInformation("Código de reset enviado exitosamente a {Email} desde {IP}", Email, clientIp);
                         }
                         else
                         {
-                            ModelState.AddModelError("", "Error enviando el email. Intenta nuevamente.");
+                            _logger.LogError("No se pudo enviar el código de reset a {Email} desde {IP}", Email, clientIp);
                         }
                     }
                     else
                     {
-                        // Por seguridad, siempre mostramos el mismo mensaje
-                        // No revelamos si el email existe o no
-                        EmailSent = true;
-                        _logger.LogWarning("Intento de reset para email inexistente {Email} desde {IP}", Email, clientIp);
+                        _logger.LogWarning("No se emitió código de reset (correo desconocido o límite alcanzado) para {Email} desde {IP}", Email, clientIp);
                     }
 
-                    // Limpiar códigos expirados en background
-                    _ = Task.Run(async () => await _passwordResetService.CleanupExpiredCodesAsync());
+                    // La respuesta es la misma exista o no el correo y salga o no el envío: así no revela qué cuentas existen.
+                    EmailSent = true;
+
+                    // Con el mismo contexto de la petición: en segundo plano podía quedarse sin él y no limpiar nada.
+                    await _passwordResetService.CleanupExpiredCodesAsync();
                 }
                 catch (Exception ex)
                 {

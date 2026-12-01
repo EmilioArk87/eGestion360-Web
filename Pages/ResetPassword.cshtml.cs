@@ -94,7 +94,10 @@ namespace eGestion360Web.Pages
 
                     if (!isValidCode)
                     {
-                        ModelState.AddModelError("VerificationCode", "Código inválido, expirado o ya utilizado.");
+                        // El mismo texto siempre (exista o no la cuenta, esté o no frenada).
+                        ModelState.AddModelError("VerificationCode",
+                            $"Código inválido, expirado o ya utilizado. Tras {FrenoDeRestablecimiento.IntentosPermitidos} intentos fallidos se anula: " +
+                            $"espera {FrenoDeRestablecimiento.Ventana.TotalMinutes:0} minutos y pide uno nuevo.");
                         return Page();
                     }
 

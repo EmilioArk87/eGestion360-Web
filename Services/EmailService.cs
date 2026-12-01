@@ -1,3 +1,5 @@
+using System.Text.Encodings.Web;
+using System.Text.Unicode;
 using MailKit.Net.Smtp;
 using MailKit.Security;
 using MimeKit;
@@ -6,6 +8,9 @@ namespace eGestion360Web.Services
 {
     public class EmailService : IEmailService
     {
+        // El nombre de usuario entra en el HTML de los correos: se escapa para que se lea como texto (las tildes se conservan).
+        private static readonly HtmlEncoder Codificador = HtmlEncoder.Create(UnicodeRanges.All);
+
         private readonly ILogger<EmailService> _logger;
         private readonly IConfiguration _configuration;
         private readonly IEmailConfigurationService _emailConfigService;
@@ -291,7 +296,7 @@ namespace eGestion360Web.Services
         private string GeneratePasswordResetEmail(string username, string code)
         {
             return $@"
-<h3>Hola {username},</h3>
+<h3>Hola {Codificador.Encode(username)},</h3>
 
 <p>Has solicitado restablecer tu contraseña en <strong>eGestion360</strong>.</p>
 
@@ -320,7 +325,7 @@ SIP Tecnología</p>";
         private string GeneratePasswordResetConfirmationEmail(string username)
         {
             return $@"
-<h3>Hola {username},</h3>
+<h3>Hola {Codificador.Encode(username)},</h3>
 
 <p>Tu contraseña ha sido <strong>actualizada exitosamente</strong> en eGestion360.</p>
 

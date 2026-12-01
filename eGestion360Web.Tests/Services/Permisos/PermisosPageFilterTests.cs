@@ -679,7 +679,7 @@ namespace eGestion360Web.Tests.Services.Permisos
             return configuracion.GetSection(OpcionesDePermisos.Seccion).Get<OpcionesDePermisos>() ?? new OpcionesDePermisos();
         }
 
-        private static readonly string[] CarpetasQueAplican = { "/Admin", "/Empresas", "/UserManagement", "/ResetCodesHistory", "/ValidarEmails" };
+        private static readonly string[] CarpetasQueAplican = { "/Admin", "/Empresas", "/UserManagement", "/ValidarEmails" };
 
         private static Type PaginaDe(string ruta) => PaginasReales().Single(p => p.Ruta == ruta).Tipo;
 
@@ -846,7 +846,7 @@ namespace eGestion360Web.Tests.Services.Permisos
             SeNiega(await CorrerConConfiguracionReal("/Admin/Invitaciones/Create", "OnGetBuscarPersonasAsync", Rol()), "Invitaciones buscar personas");
             SeNiega(await CorrerConConfiguracionReal("/Empresas/Index", "OnGetAsync", Rol()), "Empresas/Index");
             SeNiega(await CorrerConConfiguracionReal("/UserManagement", "OnPostAsync", Rol(), "POST"), "UserManagement restablecer clave");
-            SeNiega(await CorrerConConfiguracionReal("/ResetCodesHistory", "OnGetAsync", Rol()), "ResetCodesHistory");
+            SeNiega(await CorrerConConfiguracionReal("/ValidarEmails", "OnGetAsync", Rol()), "ValidarEmails");
 
             // Desde F1.6d también Flota: un rol sin permisos ya no abre «Nuevo vehículo».
             SeNiega(await CorrerConConfiguracionReal("/Flota/Catalogos/Vehiculos/Create", "OnGetAsync", Rol()), "Flota/Vehiculos/Create");
@@ -900,7 +900,7 @@ namespace eGestion360Web.Tests.Services.Permisos
             var pantallas = new[]
             {
                 ("/Admin/Usuarios/Create", "OnGetAsync"), ("/Empresas/Index", "OnGetAsync"),
-                ("/ResetCodesHistory", "OnGetAsync"), ("/ValidarEmails", "OnGetAsync"),
+                ("/ValidarEmails", "OnGetAsync"),
                 ("/Admin/EmailConfig", "OnGetAsync"),
             };
             foreach (var (ruta, handler) in pantallas)
