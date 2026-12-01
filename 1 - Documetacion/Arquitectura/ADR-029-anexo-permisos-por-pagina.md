@@ -194,4 +194,4 @@ Un centro de navegación no pide permiso porque solo ofrece enlaces: cada pantal
 
 - **Eliminar un peaje** (`OnPostDeleteAsync` de `/Flota/Operacion/Peajes/Edit`) no tiene permiso propio en el catálogo: cuelga de `flota.peajes.editar`. Si se quiere separar, hace falta un permiso nuevo y un script.
 - **Ver los usuarios de la empresa** (`administracion.usuarios.ver`) no lo pide ninguna pantalla. El directorio con todas las cuentas es `/UserManagement`, que es de la plataforma.
-- **Consola del operador:** `plataforma.accesos.ver` y `plataforma.accesos.editar` esperan sus pantallas (F1.9d). Con el anterior, son los 3 permisos de los 99 del catálogo que hoy ninguna pantalla pide.
+- **Consola del operador:** desde F1.9d todos sus permisos los pide alguna pantalla. Por eso el anterior es el único de los 99 permisos del catálogo que ninguna pantalla pide (comprobado el 2026-11-30).

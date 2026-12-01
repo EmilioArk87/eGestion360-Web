@@ -2,7 +2,7 @@
 
 - **Estado:** Aceptada (Emilio: D77 a D84 el 2026-11-25 y D85 a D88 el 2026-11-29, las recomendaciones del plan de F1.9)
 - **Fecha:** 2026-11-25
-- **Decidió:** Emilio (D77 a D88); Claude (detalles de implementación, marcados como tales)
+- **Decidió:** Emilio (D77 a D88); Claude (detalles de implementación, marcados como tales y confirmados por Emilio el 2026-11-30)
 - **Fase:** F1.9
 - **Completa:** [ADR-025](ADR-025-tenant-de-soporte.md) (soporte), [ADR-026](ADR-026-derechos-de-uso-y-estado-del-tenant.md) (derechos y estado) y
   [ADR-030](ADR-030-auditoria-de-seguridad.md) (auditoría)
@@ -41,7 +41,7 @@ cliente, suspenderlo o cambiarle el plan exigía un script contra la base. F1.9 
 - **Auditoría:** `tenant.estado` y `tenant.plan`, en las dos tablas y en la misma transacción que el cambio (ADR-030).
 - **Efecto inmediato:** al guardar se olvida lo recordado del suscriptor (D55); en otras instancias, 30 segundos como máximo.
 
-### Detalles de implementación decididos por Claude (publicados el 2026-11-27)
+### Detalles de implementación decididos por Claude (publicados el 2026-11-27; confirmados el 2026-11-30)
 
 - El plan del suscriptor **interno** tampoco se cambia desde la consola: es el que sostiene al operador.
 - Un suscriptor **cancelado** no cambia de plan hasta recuperarlo.
@@ -59,7 +59,7 @@ cliente, suspenderlo o cambiarle el plan exigía un script contra la base. F1.9 
   `ContextoDeSesionInterceptor.FijarTenantNuevoAsync`; queda de solo lectura, como siempre (ADR-024).
 - **Auditoría:** `tenant.creado` en las dos tablas, en la misma transacción (ADR-030).
 
-### Detalles de implementación decididos por Claude (publicados el 2026-11-28)
+### Detalles de implementación decididos por Claude (publicados el 2026-11-28; confirmados el 2026-11-30)
 
 - **Roles:** se llaman «Módulo - Plantilla» (por ejemplo «Control de Flota - Operador»), porque las tres plantillas se repiten por módulo.
 - **Catálogos:** con Flota, los cinco cargos del script 015 y las 17 categorías de repuesto; sin Flota, solo «Supervisor» y «Otro».
@@ -81,7 +81,7 @@ cliente, suspenderlo o cambiarle el plan exigía un script contra la base. F1.9 
 - **Aviso (D83):** después de entrar, un correo a quienes administran el suscriptor con la fecha, la duración y el motivo. De mejor
   esfuerzo: la pantalla dice cuántos salieron. El interno y el de demostración no lo reciben.
 
-### Detalles de implementación decididos por Claude (publicados el 2026-11-29)
+### Detalles de implementación decididos por Claude (publicados el 2026-11-29; confirmados el 2026-11-30)
 
 - **El vencimiento se mira al empezar cada petición:** la que empezó a tiempo termina con su soporte, así no se corta un guardado a la
   mitad. Un formulario enviado después de vencer no se guarda: lleva a Soporte y hay que escribirlo otra vez.
@@ -106,7 +106,7 @@ cliente, suspenderlo o cambiarle el plan exigía un script contra la base. F1.9 
 - **Auditoría:** `acceso.suspendido`, `acceso.reactivado` y `acceso.concedido`, en las dos tablas y en la misma transacción (ADR-030).
 - **Efecto inmediato:** al guardar se olvida lo recordado de la identidad; en otras instancias, 30 segundos como máximo.
 
-### Detalles de implementación decididos por Claude (por confirmar)
+### Detalles de implementación decididos por Claude (publicados el 2026-11-30; confirmados ese día)
 
 - **La suspensión es por suscriptor:** la cuenta y los accesos de la persona en otros suscriptores no cambian. La consola muestra el estado
   de la cuenta, pero no lo cambia.
@@ -119,6 +119,14 @@ cliente, suspenderlo o cambiarle el plan exigía un script contra la base. F1.9 
 - **Tope de usuarios:** los accesos que da la consola cuentan para el plan (los del operador no), y quitar una suspensión también lo revisa.
 - **Lo que no hace:** un acceso dado desde la consola no crea un usuario, así que no aparece en la pantalla «Usuarios» del suscriptor (sí en
   su auditoría); no se manda correo a la persona, y un acceso no se borra, se suspende.
+
+## Cierre de la etapa (2026-11-30)
+
+- Los seis criterios de salida de F1.9 se cumplen. La evidencia, y lo que no se probó en producción, está en
+  `1 - Documetacion/Operacion/F1/LEEME_F19.md`.
+- **Aislamiento (criterio 6):** la base separa las tablas de trabajo de cada suscriptor. `dbo.empresas` rechaza escrituras ajenas pero se
+  lee; `dbo.domain_events` y las tablas de `saas` con `id_tenant` (suscriptores, planes asignados, membresías, invitaciones y auditoría de
+  plataforma) no tienen política y las protege la aplicación. Emilio dio el criterio por cumplido y pidió revisar esas tablas en F1.10.
 
 ## Alternativas consideradas
 

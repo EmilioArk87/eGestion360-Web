@@ -3,6 +3,28 @@
 Complemento de [`LEEME.md`](LEEME.md). Decisiones en [ADR-032](../../Arquitectura/ADR-032-consola-del-operador.md) (D77 a D84, aceptadas el
 2026-11-25; D85 a D88, el 2026-11-29).
 
+## Cierre de F1.9 (2026-11-30)
+
+Los seis criterios de salida se cumplen. Se revisaron sobre `db4146e` (el código publicado de F1.9d más el login nuevo y documentación):
+suite de **1928 de 1928** pruebas, sin omitidas, y un recorrido local en navegador y por SQL con dos suscriptores nuevos y la política de
+aislamiento encendida. En producción solo se consultó la auditoría; lo probado allí es de las publicaciones de cada entrega.
+
+| Criterio | En local (2026-11-30) | En producción |
+|---|---|---|
+| 1. La consola crea un suscriptor sin SQL y su primer administrador entra | Dos altas; cada administrador acepta su invitación, activa su segundo factor y ve Flota | Probado el 29 |
+| 2. Suspender, reactivar, cancelar y cambiar de plan desde la pantalla, con motivo, en menos de un minuto | Solo lectura (se nota en 4 s), bloqueo, reactivación, cambio de plan y vuelta, cancelar y recuperar (1 s), sin perder datos | Suspender, reactivar y cancelar. **Sin probar:** cambiar el plan de un suscriptor existente y recuperar un cancelado |
+| 3. Cada acción queda en la auditoría de la plataforma, con quién y por qué | 7 filas de estado y 3 de plan (una es la del alta), iguales en las dos auditorías, todas con operador, usuario y motivo | Cumple en las filas de la versión actual |
+| 4. El soporte exige motivo, vence solo y el suscriptor lo ve | Sin motivo no se entra; su administrador ve la entrada y el motivo, y otro suscriptor no. El vencimiento real de 30 minutos se probó el 29 | Entrada y salida el 29. **Sin probar:** el vencimiento y la pantalla vista por el suscriptor |
+| 5. Solo el operador abre la consola; los demás reciben 403 | 7 pantallas y 6 envíos de formulario, con un administrador de suscriptor y con una cuenta sin administración: todo 403 y nada cambió; sin sesión pide entrar | El administrador del suscriptor de prueba no pudo abrirla |
+| 6. Lo creado en un suscriptor no aparece en otro, por la aplicación y por SQL directo | Por la aplicación, ni en la lista ni pidiéndolo por su número (404). Por SQL, en las 58 tablas con filtro: nada se lee, modifica ni borra desde el otro ni sin contexto, y escribir a nombre del otro se rechaza | No se probó |
+
+- **Alcance del criterio 6:** `dbo.empresas` se lee desde cualquier contexto y rechaza escrituras ajenas; `dbo.domain_events` y las tablas
+  de `saas` con `id_tenant` (suscriptores, planes asignados, membresías, invitaciones y auditoría de plataforma) no tienen política, y las
+  protege la aplicación (la auditoría, además, no se cambia ni se borra). Se dio por cumplido; **esas tablas se revisan en F1.10**.
+- **Detalles de implementación** de las cuatro entregas ([ADR-032](../../Arquitectura/ADR-032-consola-del-operador.md)): confirmados por
+  Emilio ese día, sin cambios.
+- **Pendiente fuera de F1.9:** entrar con la clave correcta y sin ningún acceso no queda en la auditoría de seguridad.
+
 ## F1.9d: accesos de las personas
 
 | Pantalla | Ruta | Quién la abre |
