@@ -68,6 +68,8 @@ La prueba en producción de F1.9d mostró un hueco: una cuenta con la contraseñ
 
 Decisión de Emilio del 2026-11-30 sobre el alcance: `/Login` y `/SeleccionarContexto`.
 
+Publicada el 2026-11-30 (commit `295d546`). Ese día se comprobó en producción que un acceso suspendido y una cuenta sin ningún sitio, con la clave correcta, dejan `sesion.entrada` fallido con motivo `sin_acceso`. El motivo `sin_persona` y los cortes al elegir el sitio no se probaron en producción.
+
 ## F1.8b: administración, soporte y plataforma
 
 F1.8b es **solo código**: usa las tablas del 045, no hay script ni `/alerta-bd`. Aplica las decisiones D70 a D73 así:
