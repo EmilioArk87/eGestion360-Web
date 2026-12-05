@@ -46,15 +46,37 @@
                         <input type="hidden" asp-for="Id" />
                         <div asp-validation-summary="ModelOnly" class="alert alert-danger small" role="alert"></div>
 
+                        @if (Model.CuentaProtegida)
+                        {
+                            <div class="alert alert-info small" role="note" id="cuenta-compartida">
+                                <i class="fas fa-lock me-2"></i>Esta cuenta entra a más de un sitio. Aquí puedes cambiar su tipo, su rol y si está
+                                activa en tu empresa. Su usuario, su correo y su contraseña no se cambian desde aquí.
+                            </div>
+                        }
+
                         <div class="mb-3">
                             <label asp-for="Username" class="form-label fw-semibold"></label>
-                            <input asp-for="Username" class="form-control" autocomplete="username" />
+                            @if (Model.CuentaProtegida)
+                            {
+                                <input asp-for="Username" class="form-control" readonly />
+                            }
+                            else
+                            {
+                                <input asp-for="Username" class="form-control" autocomplete="username" />
+                            }
                             <span asp-validation-for="Username" class="text-danger small"></span>
                         </div>
 
                         <div class="mb-3">
                             <label asp-for="Email" class="form-label fw-semibold"></label>
-                            <input asp-for="Email" class="form-control" autocomplete="email" />
+                            @if (Model.CuentaProtegida)
+                            {
+                                <input asp-for="Email" class="form-control" readonly />
+                            }
+                            else
+                            {
+                                <input asp-for="Email" class="form-control" autocomplete="email" />
+                            }
                             <span asp-validation-for="Email" class="text-danger small"></span>
                         </div>
 
@@ -99,7 +121,15 @@
 
                         <div class="mb-4">
                             <div class="form-check form-switch">
-                                <input asp-for="RequirePasswordChange" class="form-check-input" />
+                                @if (Model.CuentaProtegida)
+                                {
+                                    <input type="hidden" asp-for="RequirePasswordChange" />
+                                    <input type="checkbox" class="form-check-input" disabled checked="@Model.RequirePasswordChange" />
+                                }
+                                else
+                                {
+                                    <input asp-for="RequirePasswordChange" class="form-check-input" />
+                                }
                                 <label asp-for="RequirePasswordChange" class="form-check-label">
                                     Solicitar cambio de contraseña al ingresar
                                 </label>

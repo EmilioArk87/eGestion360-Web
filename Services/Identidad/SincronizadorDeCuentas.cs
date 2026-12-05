@@ -147,7 +147,11 @@ namespace eGestion360Web.Services.Identidad
                     cuenta.DebeCambiarClave = user.RequirePasswordChange;
                     cuenta.Correo = correo;
                     cuenta.NombreUsuario = user.Username;
-                    cuenta.Estado = puedeEntrar ? EstadoCuenta.Activa : EstadoCuenta.Inactiva;
+                    // La fila de un solo tenant no apaga una cuenta que también entra a otro: ahí su «Activo» decide solo la membresía y el
+                    // acceso de su empresa (F1.10a).
+                    if (puedeEntrar || user.EmpresaId == null
+                        || !await CuentasCompartidas.EntraAOtroTenantAsync(_db, cuenta.IdCuenta, user.EmpresaId, ct))
+                        cuenta.Estado = puedeEntrar ? EstadoCuenta.Activa : EstadoCuenta.Inactiva;
                     if (user.Role == AuthHelper.AdminRole && user.EmpresaId == null) cuenta.EsOperador = true;
                 }
                 cuenta.ModificadoPor = quien;

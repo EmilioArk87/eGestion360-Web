@@ -6,6 +6,7 @@ using System.ComponentModel.DataAnnotations;
 using eGestion360Web.Data;
 using eGestion360Web.Models;
 using eGestion360Web.Services;
+using eGestion360Web.Services.Identidad;
 using eGestion360Web.Services.Personas;
 using eGestion360Web.Services.Permisos;
 
@@ -34,6 +35,13 @@ namespace eGestion360Web.Pages.Admin.Usuarios
 
         public const string MensajeRolDeOtraEmpresa =
             "El rol elegido no es de esa empresa. Deja «Sin rol específico», guarda y luego elige uno de los roles de la empresa.";
+
+        public const string MensajeCuentaCompartida =
+            "Esta cuenta entra a más de un sitio: su usuario, su correo y el cambio de contraseña los maneja la propia persona o el " +
+            "operador de la plataforma. No se guardó ningún cambio.";
+
+        /// <summary>Verdadero cuando quien edita no puede cambiar los datos de entrada de esta cuenta: la pantalla los muestra bloqueados.</summary>
+        public bool CuentaProtegida { get; private set; }
 
         public const string MensajeCuentaNoSincronizada =
             "No se pudo actualizar el acceso de la cuenta de este usuario, así que no se guardó ningún cambio. " +
@@ -109,6 +117,23 @@ namespace eGestion360Web.Pages.Admin.Usuarios
                 return RedirectToPage("/MainMenu");
             if (await EsDeOtroTenantAsync(user.EmpresaId)) return AElegirTenantDelUsuario();
 
+            // Los datos de entrada de una cuenta compartida no se cambian desde una sola de sus empresas: con otro correo, recuperar la
+            // contraseña entregaría la cuenta entera (F1.10a).
+            var protegida = await EsCuentaProtegidaAsync(user);
+            if (protegida && (!string.Equals(Username?.Trim(), user.Username, StringComparison.Ordinal)
+                              || !string.Equals(Email?.Trim(), user.Email, StringComparison.OrdinalIgnoreCase)
+                              || RequirePasswordChange != user.RequirePasswordChange))
+            {
+                ModelState.AddModelError(string.Empty, MensajeCuentaCompartida);
+                ModelState.Remove(nameof(Username));
+                ModelState.Remove(nameof(Email));
+                ModelState.Remove(nameof(RequirePasswordChange));
+                (Username, Email, RequirePasswordChange) = (user.Username, user.Email, user.RequirePasswordChange);
+                await CargarListasAsync();
+                await CargarPersonaAsync(buscar: false);
+                return Page();
+            }
+
             if (await _context.Users.AnyAsync(u => u.Id != Id && u.Username == Username))
             {
                 ModelState.AddModelError(nameof(Username), "Ese nombre de usuario ya está en uso.");
@@ -169,7 +194,9 @@ namespace eGestion360Web.Pages.Admin.Usuarios
             if (user.PersonaId is { } idPersona && empresaAnterior != user.EmpresaId)
                 await _usuarioPersona.VincularAsync(PersonaDeUsuarioPagina.Quien(HttpContext), user.Id, idPersona);
 
-            TempData["SuccessMessage"] = $"Usuario '{user.Username}' actualizado correctamente.";
+            TempData["SuccessMessage"] = protegida && !user.IsActive
+                ? $"Se quitó el acceso de '{user.Username}' en esta empresa. Su cuenta sigue igual en los demás sitios."
+                : $"Usuario '{user.Username}' actualizado correctamente.";
             return RedirectToPage("/UserManagement");
         }
 
@@ -368,8 +395,19 @@ namespace eGestion360Web.Pages.Admin.Usuarios
                 .ToListAsync();
         }
 
+        /// <summary>El operador maneja cualquier cuenta y cada persona la suya; los demás no tocan los datos de entrada de una compartida.</summary>
+        private async Task<bool> EsCuentaProtegidaAsync(User user)
+        {
+            if (AuthHelper.EsOperador(HttpContext)) return false;
+            var cuenta = await CuentasCompartidas.DeUsuarioAsync(_context, user);
+            return cuenta is { Compartida: true } && cuenta.IdCuenta != AuthHelper.GetCuentaId(HttpContext);
+        }
+
         private async Task CargarListasAsync()
         {
+            var mirado = await _context.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Id == Id);
+            CuentaProtegida = mirado != null && await EsCuentaProtegidaAsync(mirado);
+
             if (AuthHelper.EsOperador(HttpContext))
             {
                 // Solo las empresas del tenant del usuario: desde aquí no se lo pasa a otro (ver ErrorDeEmpresaYRolAsync).
