@@ -1,4 +1,3 @@
-using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using eGestion360Web.Data;
 using eGestion360Web.Models.Facturacion;
@@ -78,9 +77,12 @@ namespace eGestion360Web.Services.Facturacion
 
             if (errs.Count > 0) return new RegistrarPagoResult(false, null, null, null, 0, errs);
 
-            // Reservar correlativo del recibo
-            var (numero, _, errSec) = await ReservarNumeroAsync(input.IdEmpresa, "recibo", input.Serie, input.Usuario, ct);
-            if (errSec is not null) return new RegistrarPagoResult(false, null, null, null, 0, new[] { errSec });
+            // Una sola transacción: número, recibo, aplicaciones, saldos de las facturas y eventos se guardan juntos o no se guarda nada
+            await using var transaccion = await _db.Database.BeginTransactionAsync(ct);
+
+            // Reservar correlativo del recibo (si algo falla más abajo, se deshace con la transacción y no se consume)
+            var reserva = await ReservaDeCorrelativo.ReservarAsync(_db, input.IdEmpresa, "recibo", input.Serie, input.Usuario, ct);
+            if (reserva.Error is not null) return new RegistrarPagoResult(false, null, null, null, 0, new[] { reserva.Error });
 
             var now = DateTime.UtcNow;
             var saldoFavor = input.Monto - totalAplicar;
@@ -93,7 +95,7 @@ namespace eGestion360Web.Services.Facturacion
                 IdEmpresa     = input.IdEmpresa,
                 Estado        = estado,
                 Serie         = input.Serie,
-                Numero        = numero,
+                Numero        = reserva.Numero,
                 IdCliente     = input.IdCliente,
                 Fecha         = input.Fecha == default ? now : input.Fecha,
                 IdFormaPago   = input.IdFormaPago,
@@ -188,6 +190,7 @@ namespace eGestion360Web.Services.Facturacion
             }
 
             await _db.SaveChangesAsync(ct);
+            await transaccion.CommitAsync(ct);
 
             _log.LogInformation("Pago {Serie}-{Numero} (id {Id}) registrado por {Monto} {Moneda}, saldo favor {SF}",
                 pago.Serie, pago.Numero, pago.IdPago, pago.Monto, pago.Moneda, pago.SaldoFavor);
@@ -371,53 +374,5 @@ namespace eGestion360Web.Services.Facturacion
             _log.LogInformation("Pago {Id} anulado", pago.IdPago);
             return new AnularPagoResult(true, Array.Empty<string>());
         }
-
-        // ──────────────────────────────────────────────────────────────────
-        //  Reserva atómica de correlativo (compartida con notas)
-        // ──────────────────────────────────────────────────────────────────
-
-        private async Task<(int Numero, string? Cai, string? Error)> ReservarNumeroAsync(
-            int idEmpresa, string tipoDocumento, string serie, string usuario, CancellationToken ct)
-        {
-            var existe = await _db.FacturaSecuencias
-                .AnyAsync(s => s.IdEmpresa == idEmpresa && s.TipoDocumento == tipoDocumento && s.Serie == serie, ct);
-
-            if (!existe)
-            {
-                _db.FacturaSecuencias.Add(new FacturaSecuencia
-                {
-                    IdEmpresa     = idEmpresa,
-                    TipoDocumento = tipoDocumento,
-                    Serie         = serie,
-                    ProximoNumero = 1,
-                    Activo        = true,
-                    CreadoPor     = usuario,
-                    FechaCreacion = DateTime.UtcNow
-                });
-                try { await _db.SaveChangesAsync(ct); }
-                catch (DbUpdateException) { /* carrera tolerable */ }
-            }
-
-            var sql = @"
-UPDATE factura_secuencias
-SET proximo_numero = proximo_numero + 1
-OUTPUT INSERTED.proximo_numero - 1 AS Numero,
-       INSERTED.cai_numero         AS Cai
-WHERE id_empresa = @IdEmpresa
-  AND tipo_documento = @TipoDocumento
-  AND serie = @Serie
-  AND activo = 1;";
-
-            var r = await _db.Database.SqlQueryRaw<ResNum>(
-                sql,
-                new SqlParameter("@IdEmpresa", idEmpresa),
-                new SqlParameter("@TipoDocumento", tipoDocumento),
-                new SqlParameter("@Serie", serie)).FirstOrDefaultAsync(ct);
-
-            if (r is null) return (0, null, $"No hay secuencia activa para {tipoDocumento}/{serie}.");
-            return (r.Numero, r.Cai, null);
-        }
-
-        private sealed class ResNum { public int Numero { get; set; } public string? Cai { get; set; } }
     }
 }

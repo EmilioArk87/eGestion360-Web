@@ -66,7 +66,7 @@
                     </div>
                     <div class="col-md-2">
                         <label asp-for="Input.TipoCambio" class="form-label">Tipo cambio</label>
-                        <input asp-for="Input.TipoCambio" type="number" step="0.00000001" min="0" class="form-control" />
+                        <input asp-for="Input.TipoCambio" type="number" step="any" min="0" class="form-control" />
                     </div>
                     <div class="col-md-6">
                         <label asp-for="Input.Observaciones" class="form-label">Observaciones</label>
@@ -177,7 +177,7 @@
         let lineaIdx = 0;
         function productosOptions() {
             return '<option value="">— manual —</option>' +
-                PRODUCTOS.map(p => `<option value="${p.id}" data-precio="${p.precio}" data-imp="${p.idImpuestoDefault || ''}">${p.codigo} · ${p.descripcion}</option>`).join('');
+                PRODUCTOS.map(p => `<option value="${p.Id}" data-precio="${p.Precio}" data-imp="${p.IdImpuestoDefault || ''}">${p.Codigo} · ${p.Descripcion}</option>`).join('');
         }
         function impuestosOptions() {
             return '<option value="">— Sin impuesto —</option>' +

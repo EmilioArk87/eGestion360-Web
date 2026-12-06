@@ -1,4 +1,3 @@
-using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using eGestion360Web.Data;
 using eGestion360Web.Models.Facturacion;
@@ -41,10 +40,13 @@ namespace eGestion360Web.Services.Facturacion
                 return new EmitirNotaResult(false, null, null, null,
                     new[] { $"Monto de NC ({input.Monto:N2}) supera saldo de factura ({factura.SaldoPendiente:N2})." });
 
-            // Reservar correlativo
+            // Una sola transacción: número, nota, saldo de la factura y evento se guardan juntos o no se guarda nada
+            await using var transaccion = await _db.Database.BeginTransactionAsync(ct);
+
+            // Reservar correlativo (si algo falla más abajo, se deshace con la transacción y no se consume)
             var tipoDoc = tipo == NotaTipo.Credito ? "nota_credito" : "nota_debito";
-            var (numero, _, errSec) = await ReservarNumeroAsync(input.IdEmpresa, tipoDoc, input.Serie, input.Usuario, ct);
-            if (errSec is not null) return new EmitirNotaResult(false, null, null, null, new[] { errSec });
+            var reserva = await ReservaDeCorrelativo.ReservarAsync(_db, input.IdEmpresa, tipoDoc, input.Serie, input.Usuario, ct);
+            if (reserva.Error is not null) return new EmitirNotaResult(false, null, null, null, new[] { reserva.Error });
 
             var now = DateTime.UtcNow;
             var nota = new Nota
@@ -53,7 +55,7 @@ namespace eGestion360Web.Services.Facturacion
                 Tipo            = tipo,
                 Estado          = "emitida",
                 Serie           = input.Serie,
-                Numero          = numero,
+                Numero          = reserva.Numero,
                 IdCliente       = factura.IdCliente,
                 IdFacturaOrigen = factura.IdFactura,
                 FechaEmision    = input.FechaEmision == default ? now : input.FechaEmision,
@@ -108,45 +110,12 @@ namespace eGestion360Web.Services.Facturacion
             );
 
             await _db.SaveChangesAsync(ct);
+            await transaccion.CommitAsync(ct);
 
             _log.LogInformation("Nota {Tipo} {Serie}-{Numero} emitida sobre factura {Fac}, monto {M}",
                 tipo, nota.Serie, nota.Numero, factura.IdFactura, nota.Monto);
 
             return new EmitirNotaResult(true, nota.IdNota, nota.Serie, nota.Numero, Array.Empty<string>());
         }
-
-        private async Task<(int Numero, string? Cai, string? Error)> ReservarNumeroAsync(
-            int idEmpresa, string tipoDocumento, string serie, string usuario, CancellationToken ct)
-        {
-            var existe = await _db.FacturaSecuencias
-                .AnyAsync(s => s.IdEmpresa == idEmpresa && s.TipoDocumento == tipoDocumento && s.Serie == serie, ct);
-
-            if (!existe)
-            {
-                _db.FacturaSecuencias.Add(new FacturaSecuencia
-                {
-                    IdEmpresa = idEmpresa, TipoDocumento = tipoDocumento, Serie = serie,
-                    ProximoNumero = 1, Activo = true, CreadoPor = usuario, FechaCreacion = DateTime.UtcNow
-                });
-                try { await _db.SaveChangesAsync(ct); } catch (DbUpdateException) { }
-            }
-
-            var sql = @"
-UPDATE factura_secuencias
-SET proximo_numero = proximo_numero + 1
-OUTPUT INSERTED.proximo_numero - 1 AS Numero,
-       INSERTED.cai_numero         AS Cai
-WHERE id_empresa = @IdEmpresa AND tipo_documento = @TipoDocumento AND serie = @Serie AND activo = 1;";
-
-            var r = await _db.Database.SqlQueryRaw<ResNum>(
-                sql,
-                new SqlParameter("@IdEmpresa", idEmpresa),
-                new SqlParameter("@TipoDocumento", tipoDocumento),
-                new SqlParameter("@Serie", serie)).FirstOrDefaultAsync(ct);
-            if (r is null) return (0, null, $"Sin secuencia activa para {tipoDocumento}/{serie}.");
-            return (r.Numero, r.Cai, null);
-        }
-
-        private sealed class ResNum { public int Numero { get; set; } public string? Cai { get; set; } }
     }
 }

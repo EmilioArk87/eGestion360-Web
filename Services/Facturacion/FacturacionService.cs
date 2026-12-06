@@ -1,4 +1,3 @@
-using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using eGestion360Web.Data;
 using eGestion360Web.Models.Catalogos;
@@ -134,9 +133,12 @@ namespace eGestion360Web.Services.Facturacion
             var baseFinal       = Math.Max(0m, subtotal - descuentoGlobal);
             var total           = baseFinal + isv15 + isv18 - retencion;
 
-            // ── Reservar número atómicamente ──
-            var (numero, caiNumero, errSec) = await ReservarNumeroAsync(input.IdEmpresa, "factura", input.Serie!, input.Usuario, ct);
-            if (errSec is not null) return new EmitirFacturaResult(false, null, null, null, new[] { errSec });
+            // ── Una sola transacción: número, factura y evento se guardan juntos o no se guarda nada ──
+            await using var transaccion = await _db.Database.BeginTransactionAsync(ct);
+
+            // ── Reservar número atómicamente (si algo falla más abajo, se deshace con la transacción y no se consume) ──
+            var reserva = await ReservaDeCorrelativo.ReservarAsync(_db, input.IdEmpresa, "factura", input.Serie!, input.Usuario, ct);
+            if (reserva.Error is not null) return new EmitirFacturaResult(false, null, null, null, new[] { reserva.Error });
 
             // ── Calcular fecha de vencimiento ──
             DateTime? fechaVenc = null;
@@ -151,8 +153,8 @@ namespace eGestion360Web.Services.Facturacion
                 Estado           = FacturaEstado.Emitida,
                 TipoVenta        = tipoVenta,
                 Serie            = input.Serie!,
-                Numero           = numero,
-                CaiNumero        = caiNumero,
+                Numero           = reserva.Numero,
+                CaiNumero        = reserva.Cai,
                 IdCliente        = input.IdCliente,
                 FechaEmision     = input.FechaEmision,
                 FechaVencimiento = fechaVenc,
@@ -231,6 +233,7 @@ namespace eGestion360Web.Services.Facturacion
             );
 
             await _db.SaveChangesAsync(ct);
+            await transaccion.CommitAsync(ct);
 
             _log.LogInformation("Factura emitida {Serie}-{Numero} (id {Id}) empresa {Emp} total {Total}",
                 factura.Serie, factura.Numero, factura.IdFactura, factura.IdEmpresa, factura.Total);
@@ -290,74 +293,6 @@ namespace eGestion360Web.Services.Facturacion
 
             _log.LogInformation("Factura {Serie}-{Numero} (id {Id}) anulada", factura.Serie, factura.Numero, factura.IdFactura);
             return new AnularFacturaResult(true, Array.Empty<string>());
-        }
-
-        // ──────────────────────────────────────────────────────────────────
-        //  RESERVA ATÓMICA DE CORRELATIVO
-        // ──────────────────────────────────────────────────────────────────
-
-        private async Task<(int Numero, string? Cai, string? Error)> ReservarNumeroAsync(
-            int idEmpresa, string tipoDocumento, string serie, string usuario, CancellationToken ct)
-        {
-            // Crear secuencia si no existe (race tolerable: la unique constraint protege)
-            var existe = await _db.Set<FacturaSecuencia>()
-                .AnyAsync(s => s.IdEmpresa == idEmpresa && s.TipoDocumento == tipoDocumento && s.Serie == serie, ct);
-
-            if (!existe)
-            {
-                _db.Set<FacturaSecuencia>().Add(new FacturaSecuencia
-                {
-                    IdEmpresa     = idEmpresa,
-                    TipoDocumento = tipoDocumento,
-                    Serie         = serie,
-                    ProximoNumero = 1,
-                    Activo        = true,
-                    CreadoPor     = usuario,
-                    FechaCreacion = DateTime.UtcNow
-                });
-                try { await _db.SaveChangesAsync(ct); }
-                catch (DbUpdateException) { /* ignorar carrera */ }
-            }
-
-            // UPDATE atómico devolviendo el número reservado y el CAI vigente
-            var sql = @"
-UPDATE factura_secuencias
-SET proximo_numero = proximo_numero + 1
-OUTPUT INSERTED.proximo_numero - 1 AS Numero,
-       INSERTED.cai_numero         AS Cai,
-       INSERTED.rango_final        AS RangoFinal,
-       INSERTED.fecha_limite_emision AS FechaLimite
-WHERE id_empresa     = @IdEmpresa
-  AND tipo_documento = @TipoDocumento
-  AND serie          = @Serie
-  AND activo         = 1;";
-
-            var result = await _db.Database
-                .SqlQueryRaw<ReservaSec>(
-                    sql,
-                    new SqlParameter("@IdEmpresa", idEmpresa),
-                    new SqlParameter("@TipoDocumento", tipoDocumento),
-                    new SqlParameter("@Serie", serie))
-                .FirstOrDefaultAsync(ct);
-
-            if (result is null)
-                return (0, null, $"No hay secuencia activa para {tipoDocumento}/{serie} en la empresa.");
-
-            if (result.RangoFinal.HasValue && result.Numero > result.RangoFinal.Value)
-                return (0, null, $"Rango CAI agotado para serie {serie} ({result.RangoFinal}). Configure una nueva secuencia.");
-
-            if (result.FechaLimite.HasValue && DateTime.UtcNow > result.FechaLimite.Value)
-                return (0, null, $"CAI vencido para serie {serie} (fecha límite {result.FechaLimite:yyyy-MM-dd}).");
-
-            return (result.Numero, result.Cai, null);
-        }
-
-        private sealed class ReservaSec
-        {
-            public int Numero { get; set; }
-            public string? Cai { get; set; }
-            public int? RangoFinal { get; set; }
-            public DateTime? FechaLimite { get; set; }
         }
     }
 }
