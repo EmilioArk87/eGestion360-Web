@@ -94,6 +94,28 @@ namespace eGestion360Web.Tests.Services.Reportes
         }
 
         [Fact]
+        public void La_version_2_del_script_056_baja_la_fecha_y_las_pruebas_medio_milimetro_con_punto_decimal()
+        {
+            // El 056 copia la plantilla y cambia solo estas dos medidas con JSON_MODIFY; aquí se hace el mismo cambio sobre la semilla.
+            var configuracion = LiteralDelScript("@configuracion");
+            var v2 = configuracion.Replace("\"base_mm\": 35,", "\"base_mm\": 35.5,").Replace("\"pruebas\": { \"arriba_mm\": 204,", "\"pruebas\": { \"arriba_mm\": 204.5,");
+            Assert.NotEqual(configuracion, v2);
+
+            var anterior = System.Globalization.CultureInfo.CurrentCulture;
+            try
+            {
+                System.Globalization.CultureInfo.CurrentCulture = new System.Globalization.CultureInfo("es-ES");   // coma decimal: no debe colarse
+                var html = ScribanReporteRenderer.Renderizar(ScribanReporteRenderer.Compilar(LiteralDelScript("@plantilla"), v2),
+                    ConstanciaPsicologiaDataSource.Modelo(new DateOnly(2026, 12, 7), "Ana López", "F", null, "apto", Pruebas, modoGuia: false));
+
+                Assert.Contains("--fecha-base: 35.5mm;", html);
+                Assert.Contains("--pruebas-arriba: 204.5mm;", html);
+                Assert.Contains("--cuerpo-arriba: 74mm;", html);   // lo demás no cambia
+            }
+            finally { System.Globalization.CultureInfo.CurrentCulture = anterior; }
+        }
+
+        [Fact]
         public void Los_datos_de_la_persona_se_escapan()
         {
             var html = ScribanReporteRenderer.Renderizar(SemillaCompilada(),
