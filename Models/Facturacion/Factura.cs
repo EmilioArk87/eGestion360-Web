@@ -37,7 +37,7 @@ namespace eGestion360Web.Models.Facturacion
         [Column("numero")]
         public int? Numero { get; set; }
 
-        /// <summary>CAI (Constancia de Asignación Numérica) hondureño. Opcional en v1.</summary>
+        /// <summary>CAI (Clave de Autorización de Impresión) que asigna el SAR. Todavía opcional: ver el plan de cumplimiento fiscal.</summary>
         [StringLength(50)]
         [Column("cai_numero")]
         public string? CaiNumero { get; set; }

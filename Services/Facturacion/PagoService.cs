@@ -10,12 +10,14 @@ namespace eGestion360Web.Services.Facturacion
         private readonly ApplicationDbContext _db;
         private readonly IDomainEventPublisher _events;
         private readonly ILogger<PagoService> _log;
+        private readonly TimeProvider _reloj;
 
-        public PagoService(ApplicationDbContext db, IDomainEventPublisher events, ILogger<PagoService> log)
+        public PagoService(ApplicationDbContext db, IDomainEventPublisher events, ILogger<PagoService> log, TimeProvider reloj)
         {
             _db = db;
             _events = events;
             _log = log;
+            _reloj = reloj;
         }
 
         // ──────────────────────────────────────────────────────────────────
@@ -81,7 +83,8 @@ namespace eGestion360Web.Services.Facturacion
             await using var transaccion = await _db.Database.BeginTransactionAsync(ct);
 
             // Reservar correlativo del recibo (si algo falla más abajo, se deshace con la transacción y no se consume)
-            var reserva = await ReservaDeCorrelativo.ReservarAsync(_db, input.IdEmpresa, "recibo", input.Serie, input.Usuario, ct);
+            var reserva = await ReservaDeCorrelativo.ReservarAsync(
+                _db, input.IdEmpresa, "recibo", input.Serie, input.Usuario, input.Fecha, _reloj, ct);
             if (reserva.Error is not null) return new RegistrarPagoResult(false, null, null, null, 0, new[] { reserva.Error });
 
             var now = DateTime.UtcNow;

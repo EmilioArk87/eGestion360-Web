@@ -26,7 +26,7 @@ namespace eGestion360Web.Pages.Facturacion.Pagos
         public class PagoInput
         {
             public int IdCliente { get; set; }
-            public DateTime Fecha { get; set; } = DateTime.Today;
+            public DateTime Fecha { get; set; } = ZonaHorariaHonduras.Hoy().ToDateTime(TimeOnly.MinValue);
             public int IdFormaPago { get; set; }
             public decimal Monto { get; set; }
             public string Moneda { get; set; } = "HNL";

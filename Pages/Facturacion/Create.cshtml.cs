@@ -27,7 +27,7 @@ namespace eGestion360Web.Pages.Facturacion
         {
             public int IdCliente { get; set; }
             public string TipoVenta { get; set; } = "contado";
-            public DateTime FechaEmision { get; set; } = DateTime.Today;
+            public DateTime FechaEmision { get; set; } = ZonaHorariaHonduras.Hoy().ToDateTime(TimeOnly.MinValue);
             public int? IdFormaPago { get; set; }
             public int? IdCondicionPago { get; set; }
             public string Moneda { get; set; } = "HNL";

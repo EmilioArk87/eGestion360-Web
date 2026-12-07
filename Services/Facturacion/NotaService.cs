@@ -10,12 +10,14 @@ namespace eGestion360Web.Services.Facturacion
         private readonly ApplicationDbContext _db;
         private readonly IDomainEventPublisher _events;
         private readonly ILogger<NotaService> _log;
+        private readonly TimeProvider _reloj;
 
-        public NotaService(ApplicationDbContext db, IDomainEventPublisher events, ILogger<NotaService> log)
+        public NotaService(ApplicationDbContext db, IDomainEventPublisher events, ILogger<NotaService> log, TimeProvider reloj)
         {
             _db = db;
             _events = events;
             _log = log;
+            _reloj = reloj;
         }
 
         public async Task<EmitirNotaResult> EmitirAsync(EmitirNotaInput input, CancellationToken ct = default)
@@ -45,7 +47,8 @@ namespace eGestion360Web.Services.Facturacion
 
             // Reservar correlativo (si algo falla más abajo, se deshace con la transacción y no se consume)
             var tipoDoc = tipo == NotaTipo.Credito ? "nota_credito" : "nota_debito";
-            var reserva = await ReservaDeCorrelativo.ReservarAsync(_db, input.IdEmpresa, tipoDoc, input.Serie, input.Usuario, ct);
+            var reserva = await ReservaDeCorrelativo.ReservarAsync(
+                _db, input.IdEmpresa, tipoDoc, input.Serie, input.Usuario, input.FechaEmision, _reloj, ct);
             if (reserva.Error is not null) return new EmitirNotaResult(false, null, null, null, new[] { reserva.Error });
 
             var now = DateTime.UtcNow;

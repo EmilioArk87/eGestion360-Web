@@ -18,6 +18,8 @@
         <a asp-page="Index" class="btn btn-outline-secondary"><i class="fas fa-arrow-left me-2"></i>Volver</a>
     </div>
 
+    <partial name="_AvisoNoFiscal" />
+
     <form method="post" id="frm-factura">
         <div asp-validation-summary="All" class="alert alert-danger" style="display: @(ViewData.ModelState.ErrorCount > 0 ? "block" : "none")"></div>
 
@@ -140,6 +142,8 @@
                             <dt class="col-7 text-end fs-5 border-top pt-2 mt-1">TOTAL</dt>
                             <dd class="col-5 text-end fs-5 fw-bold border-top pt-2 mt-1" id="t-total">0.00</dd>
                         </dl>
+                        <p class="small text-muted text-end mb-0 d-none" id="t-nota-descuento">La base de cada línea ya incluye su parte del descuento global.</p>
+                        <p class="small text-danger text-end mb-0" id="t-aviso" role="alert"></p>
                     </div>
                 </div>
             </div>
@@ -203,6 +207,7 @@
             `;
             document.getElementById('tbody-lineas').appendChild(tr);
             tr.querySelector('.btn-del').addEventListener('click', () => { tr.remove(); recalcAll(); });
+            // Cualquier cambio recalcula toda la factura: el descuento global se reparte entre las líneas
             tr.querySelector('.fld-producto').addEventListener('change', (ev) => {
                 const opt = ev.target.options[ev.target.selectedIndex];
                 const precio = parseFloat(opt.dataset.precio || '0');
@@ -213,13 +218,13 @@
                     const sel = tr.querySelector('.fld-imp');
                     if (idImp) sel.value = idImp;
                 }
-                recalcLinea(tr);
+                recalcAll();
             });
             tr.querySelectorAll('.fld-cant, .fld-precio, .fld-desc-porc, .fld-imp').forEach(el => {
-                el.addEventListener('input', () => recalcLinea(tr));
-                el.addEventListener('change', () => recalcLinea(tr));
+                el.addEventListener('input', recalcAll);
+                el.addEventListener('change', recalcAll);
             });
-            recalcLinea(tr);
+            recalcAll();
         }
         document.getElementById('btn-add-linea').addEventListener('click', addLinea);
         addLinea(); // primera línea por defecto
@@ -232,46 +237,71 @@
             return m ? parseFloat(m[1]) : 0;
         }
 
-        function recalcLinea(tr) {
-            const cant   = parseFloat(tr.querySelector('.fld-cant').value || '0');
-            const precio = parseFloat(tr.querySelector('.fld-precio').value || '0');
-            const dporc  = parseFloat(tr.querySelector('.fld-desc-porc').value || '0');
-            const tasa   = parseImpuestoTasa(tr.querySelector('.fld-imp'));
-
-            const bruto  = cant * precio;
-            const base_  = bruto * (1 - dporc/100);
-            const imp_   = base_ * tasa/100;
-            const tot    = base_ + imp_;
-            tr.querySelector('.fld-out-base').textContent  = base_.toFixed(2);
-            tr.querySelector('.fld-out-imp').textContent   = imp_.toFixed(2);
-            tr.querySelector('.fld-out-total').textContent = tot.toFixed(2);
-            recalcAll();
+        // ── Vista previa: las mismas reglas que Services/Facturacion/CalculoDeFactura.cs (si cambian allá, cambian aquí) ──
+        // Se calcula con enteros (BigInt) para redondear igual que el servidor. Son declaraciones "function" porque la
+        // primera línea se añade antes de llegar aquí.
+        function enDiezmilesimas(valor) { return BigInt(Math.round((Number(valor) || 0) * 10000)); }
+        function dividir(a, b) { return a >= 0n ? (a + b / 2n) / b : -((-a + b / 2n) / b); }   // redondeo lejos de cero
+        function enCentavos(valor) { const c = dividir(enDiezmilesimas(valor), 100n); return c > 0n ? c : 0n; }
+        function formatear(centavos) {
+            const a = centavos < 0n ? -centavos : centavos;
+            return (centavos < 0n ? '-' : '') + (a / 100n) + '.' + String(a % 100n).padStart(2, '0');
+        }
+        function baseDeLinea(cantidad, precio, descPorc) {
+            const bruto4 = dividir(enDiezmilesimas(cantidad) * enDiezmilesimas(precio), 10000n);
+            return dividir(bruto4 * (1000000n - enDiezmilesimas(descPorc)), 100000000n);
+        }
+        function prorratear(bases, descuento) {
+            const subtotal = bases.reduce((s, b) => s + b, 0n);
+            const cuotas = bases.map(b => subtotal > 0n ? descuento * b / subtotal : 0n);
+            if (subtotal <= 0n) return cuotas;
+            const restos = bases.map(b => descuento * b % subtotal);
+            let sobrantes = descuento - cuotas.reduce((s, c) => s + c, 0n);
+            const orden = bases.map((_, i) => i).sort((x, y) => restos[x] === restos[y] ? x - y : (restos[x] > restos[y] ? -1 : 1));
+            for (let k = 0; sobrantes > 0n; k++, sobrantes--) cuotas[orden[k]] += 1n;
+            return cuotas;
         }
 
         function recalcAll() {
-            let sub = 0, isv15 = 0, isv18 = 0, exento = 0;
-            document.querySelectorAll('#tbody-lineas tr').forEach(tr => {
-                const base_ = parseFloat(tr.querySelector('.fld-out-base').textContent || '0');
-                const imp_  = parseFloat(tr.querySelector('.fld-out-imp').textContent  || '0');
-                const tasa  = parseImpuestoTasa(tr.querySelector('.fld-imp'));
-                sub += base_;
-                if (tasa === 15) isv15 += imp_;
-                else if (tasa === 18) isv18 += imp_;
-                else if (tasa === 0) exento += base_;
-            });
-            const dglob = parseFloat(document.getElementById('descuentoGlobal').value || '0');
-            const ret   = parseFloat(document.getElementById('retencion').value || '0');
-            const base_ = Math.max(0, sub - dglob);
-            const total = base_ + isv15 + isv18 - ret;
+            const filas = Array.from(document.querySelectorAll('#tbody-lineas tr'));
+            const bases = filas.map(tr => baseDeLinea(
+                tr.querySelector('.fld-cant').value, tr.querySelector('.fld-precio').value, tr.querySelector('.fld-desc-porc').value));
+            const subtotal = bases.reduce((s, b) => s + b, 0n);
+            const descuento = enCentavos(document.getElementById('descuentoGlobal').value);
+            const excede = descuento > subtotal;
+            const cuotas = prorratear(bases, excede ? subtotal : descuento);
 
-            document.getElementById('t-subtotal').textContent = sub.toFixed(2);
-            document.getElementById('t-dglobal').textContent  = dglob.toFixed(2);
-            document.getElementById('t-base').textContent     = base_.toFixed(2);
-            document.getElementById('t-isv15').textContent    = isv15.toFixed(2);
-            document.getElementById('t-isv18').textContent    = isv18.toFixed(2);
-            document.getElementById('t-exento').textContent   = exento.toFixed(2);
-            document.getElementById('t-ret').textContent      = ret.toFixed(2);
-            document.getElementById('t-total').textContent    = total.toFixed(2);
+            let base = 0n, isv15 = 0n, isv18 = 0n, exento = 0n;
+            const tasasNoAdmitidas = new Set();
+            filas.forEach((tr, i) => {
+                const tasa = parseImpuestoTasa(tr.querySelector('.fld-imp'));
+                const neta = bases[i] - cuotas[i];
+                const impuesto = dividir(neta * enDiezmilesimas(tasa), 1000000n);
+                tr.querySelector('.fld-out-base').textContent  = formatear(neta);
+                tr.querySelector('.fld-out-imp').textContent   = formatear(impuesto);
+                tr.querySelector('.fld-out-total').textContent = formatear(neta + impuesto);
+                base += neta;
+                if (tasa === 15) isv15 += impuesto;
+                else if (tasa === 18) isv18 += impuesto;
+                else if (tasa === 0) exento += neta;
+                else tasasNoAdmitidas.add(tasa);
+            });
+            const retencion = enCentavos(document.getElementById('retencion').value);
+
+            document.getElementById('t-subtotal').textContent = formatear(subtotal);
+            document.getElementById('t-dglobal').textContent  = formatear(descuento);
+            document.getElementById('t-base').textContent     = formatear(base);
+            document.getElementById('t-isv15').textContent    = formatear(isv15);
+            document.getElementById('t-isv18').textContent    = formatear(isv18);
+            document.getElementById('t-exento').textContent   = formatear(exento);
+            document.getElementById('t-ret').textContent      = formatear(retencion);
+            document.getElementById('t-total').textContent    = formatear(base + isv15 + isv18 - retencion);
+
+            document.getElementById('t-nota-descuento').classList.toggle('d-none', descuento === 0n || excede);
+            const avisos = [];
+            if (excede) avisos.push('El descuento global no puede superar el subtotal.');
+            tasasNoAdmitidas.forEach(t => avisos.push(`La tasa de ${t} % no está admitida; use exento, 15 % o 18 %.`));
+            document.getElementById('t-aviso').textContent = avisos.join(' ');
         }
         document.getElementById('descuentoGlobal').addEventListener('input', recalcAll);
         document.getElementById('retencion').addEventListener('input', recalcAll);

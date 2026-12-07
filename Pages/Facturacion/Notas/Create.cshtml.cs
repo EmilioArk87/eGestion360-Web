@@ -25,7 +25,7 @@ namespace eGestion360Web.Pages.Facturacion.Notas
         public class NotaInput
         {
             public int IdFacturaOrigen { get; set; }
-            public DateTime FechaEmision { get; set; } = DateTime.Today;
+            public DateTime FechaEmision { get; set; } = ZonaHorariaHonduras.Hoy().ToDateTime(TimeOnly.MinValue);
             public decimal Monto { get; set; }
             public string Motivo { get; set; } = string.Empty;
             public string? Observaciones { get; set; }

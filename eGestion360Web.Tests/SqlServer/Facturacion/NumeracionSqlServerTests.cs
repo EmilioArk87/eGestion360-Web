@@ -150,9 +150,10 @@ namespace eGestion360Web.Tests.SqlServer.Facturacion
 
             public FalloAlGuardarEventos Falla { get; } = new();
 
-            public Banco(string cadena)
+            public Banco(string cadena, TimeProvider? reloj = null)
             {
                 var s = new ServiceCollection();
+                s.AddSingleton(reloj ?? TimeProvider.System);
                 s.AddLogging();
                 s.AddHttpContextAccessor();
                 s.AddMemoryCache();
@@ -266,7 +267,7 @@ namespace eGestion360Web.Tests.SqlServer.Facturacion
             await using var p = banco.Abrir(TenantA, EmpresaA);
 
             var error = await Assert.ThrowsAsync<InvalidOperationException>(
-                () => ReservaDeCorrelativo.ReservarAsync(p.Db, EmpresaA, "factura", "F-SINTX", "pruebas"));
+                () => ReservaDeCorrelativo.ReservarAsync(p.Db, EmpresaA, "factura", "F-SINTX", "pruebas", DateTime.UtcNow.Date, TimeProvider.System));
 
             Assert.Contains("transacción", error.Message);
             Assert.Equal(0, await Series(TenantA, EmpresaA, "factura", "F-SINTX"));
@@ -460,7 +461,7 @@ namespace eGestion360Web.Tests.SqlServer.Facturacion
                 await using var transaccion = await p.Db.Database.BeginTransactionAsync();
 
                 // La base no le muestra la serie ajena: intenta crearla, el índice único lo rechaza, y el UPDATE no encuentra fila
-                var r = await ReservaDeCorrelativo.ReservarAsync(p.Db, EmpresaA, "factura", "F-AJENA", "intruso");
+                var r = await ReservaDeCorrelativo.ReservarAsync(p.Db, EmpresaA, "factura", "F-AJENA", "intruso", DateTime.UtcNow.Date, TimeProvider.System);
 
                 Assert.Equal(0, r.Numero);
                 Assert.Null(r.Cai);
@@ -471,6 +472,121 @@ namespace eGestion360Web.Tests.SqlServer.Facturacion
             Assert.Equal(2, await Proximo(TenantA, EmpresaA, "factura", "F-AJENA"));
             Assert.Equal(1, await Series(TenantA, EmpresaA, "factura", "F-AJENA"));
             Assert.Equal(0, await Contar(TenantB, "SELECT COUNT(*) FROM dbo.factura_secuencias WHERE serie = 'F-AJENA'"));
+        }
+
+        [FactSqlServer]
+        public async Task El_cai_se_usa_todo_su_ultimo_dia_en_hora_de_Honduras()
+        {
+            // 10 de diciembre a las 17:59 en Honduras
+            var reloj = new RelojFijo(new DateTimeOffset(2026, 12, 10, 23, 59, 0, TimeSpan.Zero));
+            await using var banco = new Banco(Entorno.Cadena, reloj);
+            var ultimoDia = new DateTime(2026, 12, 10);
+            await CrearSecuenciaAsync(banco, TenantA, EmpresaA, "factura", "F-LIMITE", cai: "CAI-LIMITE", limite: ultimoDia);
+
+            EmitirFacturaInput Factura(DateTime fecha)
+            {
+                var input = FacturaContado(EmpresaA, "F-LIMITE");
+                input.FechaEmision = fecha;
+                return input;
+            }
+
+            async Task<string> Rechazo(DateTime fecha)
+            {
+                await using var p = banco.Abrir(TenantA, EmpresaA);
+                var r = await p.Facturas.EmitirAsync(Factura(fecha));
+                Assert.False(r.Ok);
+                return Assert.Single(r.Errores);
+            }
+
+            Assert.Equal(1, await EmitirAsync(banco, TenantA, EmpresaA, Factura(ultimoDia)));
+            reloj.Avanzar(TimeSpan.FromMinutes(2));          // 18:01: en UTC ya es día 11
+            Assert.Equal(2, await EmitirAsync(banco, TenantA, EmpresaA, Factura(ultimoDia)));
+
+            // Un documento fechado después del límite no sale, aunque hoy el CAI siga vigente
+            Assert.Contains("posterior a la fecha límite", await Rechazo(ultimoDia.AddDays(1)));
+
+            reloj.Avanzar(new TimeSpan(5, 58, 0));           // 23:59 del último día
+            Assert.Equal(3, await EmitirAsync(banco, TenantA, EmpresaA, Factura(ultimoDia)));
+
+            reloj.Avanzar(TimeSpan.FromMinutes(1));          // medianoche en Honduras: vencido, ni con fecha atrasada
+            Assert.Contains("CAI vencido", await Rechazo(ultimoDia));
+
+            Assert.Equal(4, await Proximo(TenantA, EmpresaA, "factura", "F-LIMITE"));
+            Assert.Equal(3, await Contar(TenantA, "SELECT COUNT(*) FROM dbo.facturas WHERE serie = 'F-LIMITE'"));
+        }
+
+        private async Task<int> CrearImpuestoAsync(Banco banco, string codigo, decimal tasa)
+        {
+            await using var p = banco.Abrir(TenantA, EmpresaA);
+            var impuesto = new Impuesto
+            {
+                IdEmpresa = EmpresaA, Codigo = codigo, Nombre = codigo, Tipo = "isv", Tasa = tasa,
+                VigenteDesde = new DateTime(2026, 1, 1), CreadoPor = "pruebas", FechaCreacion = DateTime.UtcNow
+            };
+            p.Db.Impuestos.Add(impuesto);
+            await p.Db.SaveChangesAsync();
+            return impuesto.IdImpuesto;
+        }
+
+        [FactSqlServer]
+        public async Task Con_descuento_global_se_guardan_lineas_y_cabecera_que_cuadran()
+        {
+            await using var banco = new Banco(Entorno.Cadena);
+            var isv15 = await CrearImpuestoAsync(banco, "CALC15", 15m);
+            var isv18 = await CrearImpuestoAsync(banco, "CALC18", 18m);
+
+            var input = FacturaCredito(EmpresaA, "F-CALC");
+            input.DescuentoGlobal = 100m;
+            input.Lineas.Clear();
+            input.Lineas.Add(new EmitirFacturaLinea { Descripcion = "Al 15", Cantidad = 2, PrecioUnitario = 300m, IdImpuesto = isv15 });
+            input.Lineas.Add(new EmitirFacturaLinea { Descripcion = "Al 18", Cantidad = 1, PrecioUnitario = 400m, IdImpuesto = isv18 });
+            input.Lineas.Add(new EmitirFacturaLinea { Descripcion = "Exenta", Cantidad = 1, PrecioUnitario = 100m });
+            await EmitirAsync(banco, TenantA, EmpresaA, input);
+
+            Task<decimal> Cabecera(string columna) => Monto(TenantA, $"SELECT {columna} FROM dbo.facturas WHERE serie = 'F-CALC'");
+            Task<decimal> Lineas(string columna) => Monto(TenantA,
+                $"SELECT SUM(d.{columna}) FROM dbo.factura_detalle d JOIN dbo.facturas f ON f.id_factura = d.id_factura WHERE f.serie = 'F-CALC'");
+
+            Assert.Equal(1100m, await Cabecera("subtotal"));
+            Assert.Equal(100m, await Cabecera("descuento_global"));
+            Assert.Equal(1000m, await Cabecera("base_imponible"));
+            Assert.Equal(81.82m, await Cabecera("isv_15"));
+            Assert.Equal(65.46m, await Cabecera("isv_18"));
+            Assert.Equal(90.91m, await Cabecera("exento"));
+            Assert.Equal(1147.28m, await Cabecera("total"));
+            Assert.Equal(1147.28m, await Cabecera("saldo_pendiente"));
+
+            Assert.Equal(1000m, await Lineas("base_imponible"));
+            Assert.Equal(147.28m, await Lineas("monto_impuesto"));
+            Assert.Equal(1147.28m, await Lineas("total_linea"));
+        }
+
+        [FactSqlServer]
+        public async Task Un_descuento_mayor_que_el_subtotal_o_una_tasa_no_admitida_no_emiten_ni_consumen_numero()
+        {
+            await using var banco = new Banco(Entorno.Cadena);
+            var cuatro = await CrearImpuestoAsync(banco, "CALC04", 4m);
+
+            var conDescuento = FacturaContado(EmpresaA, "F-RECHAZO");
+            conDescuento.DescuentoGlobal = 100.01m;
+            await using (var p = banco.Abrir(TenantA, EmpresaA))
+            {
+                var r = await p.Facturas.EmitirAsync(conDescuento);
+                Assert.False(r.Ok);
+                Assert.Contains("no puede superar el subtotal", Assert.Single(r.Errores));
+            }
+
+            var conTasa = FacturaContado(EmpresaA, "F-RECHAZO");
+            conTasa.Lineas[0].IdImpuesto = cuatro;
+            await using (var p = banco.Abrir(TenantA, EmpresaA))
+            {
+                var r = await p.Facturas.EmitirAsync(conTasa);
+                Assert.False(r.Ok);
+                Assert.Contains("no está admitida", Assert.Single(r.Errores));
+            }
+
+            Assert.Equal(0, await Series(TenantA, EmpresaA, "factura", "F-RECHAZO"));
+            Assert.Equal(0, await Contar(TenantA, "SELECT COUNT(*) FROM dbo.facturas WHERE serie = 'F-RECHAZO'"));
         }
 
         [FactSqlServer]
@@ -491,8 +607,8 @@ namespace eGestion360Web.Tests.SqlServer.Facturacion
             Assert.Equal(3, await Proximo(TenantA, EmpresaA, "factura", "F-RANGO"));
             Assert.Equal(2, await Contar(TenantA, "SELECT COUNT(*) FROM dbo.facturas WHERE serie = 'F-RANGO' AND cai_numero = 'CAI-PRUEBA-001'"));
 
-            // CAI vencido
-            await CrearSecuenciaAsync(banco, TenantA, EmpresaA, "factura", "F-VENCIDA", cai: "CAI-VIEJO", limite: DateTime.UtcNow.AddDays(-1));
+            // CAI vencido (dos días atrás: con uno solo, de noche en Honduras todavía sería el último día)
+            await CrearSecuenciaAsync(banco, TenantA, EmpresaA, "factura", "F-VENCIDA", cai: "CAI-VIEJO", limite: DateTime.UtcNow.AddDays(-2));
             await using (var p = banco.Abrir(TenantA, EmpresaA))
             {
                 var r = await p.Facturas.EmitirAsync(FacturaContado(EmpresaA, "F-VENCIDA"));

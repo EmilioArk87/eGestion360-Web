@@ -11,15 +11,18 @@ namespace eGestion360Web.Services.Facturacion
         private readonly ApplicationDbContext _db;
         private readonly IDomainEventPublisher _events;
         private readonly ILogger<FacturacionService> _log;
+        private readonly TimeProvider _reloj;
 
         public FacturacionService(
             ApplicationDbContext db,
             IDomainEventPublisher events,
-            ILogger<FacturacionService> log)
+            ILogger<FacturacionService> log,
+            TimeProvider reloj)
         {
             _db = db;
             _events = events;
             _log = log;
+            _reloj = reloj;
         }
 
         // ──────────────────────────────────────────────────────────────────
@@ -78,7 +81,6 @@ namespace eGestion360Web.Services.Facturacion
 
             // ── Construir detalle + totales server-side ──
             var detalle = new List<FacturaDetalle>();
-            decimal subtotal = 0m, isv15 = 0m, isv18 = 0m, exento = 0m;
             int linea = 0;
 
             foreach (var l in input.Lineas)
@@ -99,11 +101,10 @@ namespace eGestion360Web.Services.Facturacion
                         tasa = imp.Tasa;
                 }
 
-                var bruto = Math.Round(l.Cantidad * l.PrecioUnitario, 4, MidpointRounding.AwayFromZero);
-                var baseImponible = Math.Round(bruto * (1m - l.DescuentoPorc / 100m), 2, MidpointRounding.AwayFromZero);
-                var montoImpuesto = Math.Round(baseImponible * tasa / 100m, 2, MidpointRounding.AwayFromZero);
-                var totalLinea = baseImponible + montoImpuesto;
+                if (!CalculoDeFactura.TasaAdmitida(tasa))
+                    errores.Add($"Línea {linea}: la tasa de {tasa:0.##} % no está admitida; use exento, 15 % o 18 %.");
 
+                // Los importes se ponen después, cuando se conocen todas las líneas (el descuento global se reparte entre ellas)
                 detalle.Add(new FacturaDetalle
                 {
                     NumeroLinea     = linea,
@@ -113,31 +114,38 @@ namespace eGestion360Web.Services.Facturacion
                     PrecioUnitario  = l.PrecioUnitario,
                     DescuentoPorc   = l.DescuentoPorc,
                     IdImpuesto      = l.IdImpuesto,
-                    ImpuestoTasa    = tasa,
-                    BaseImponible   = baseImponible,
-                    MontoImpuesto   = montoImpuesto,
-                    TotalLinea      = totalLinea
+                    ImpuestoTasa    = tasa
                 });
-
-                subtotal += baseImponible;
-                if      (tasa == 15m) isv15 += montoImpuesto;
-                else if (tasa == 18m) isv18 += montoImpuesto;
-                else if (tasa == 0m)  exento += baseImponible;
             }
 
             if (errores.Count > 0) return new EmitirFacturaResult(false, null, null, null, errores);
 
-            // ── Totales de cabecera ──
-            var descuentoGlobal = Math.Max(0m, input.DescuentoGlobal);
+            // ── Totales de líneas y cabecera (ver CalculoDeFactura) ──
+            var descuentoGlobal = Math.Round(Math.Max(0m, input.DescuentoGlobal), 2, MidpointRounding.AwayFromZero);
             var retencion       = Math.Max(0m, input.Retencion);
-            var baseFinal       = Math.Max(0m, subtotal - descuentoGlobal);
-            var total           = baseFinal + isv15 + isv18 - retencion;
+
+            var subtotal = detalle.Sum(d => CalculoDeFactura.BaseDeLinea(d.Cantidad, d.PrecioUnitario, d.DescuentoPorc));
+            if (descuentoGlobal > subtotal)
+                return new EmitirFacturaResult(false, null, null, null,
+                    new[] { $"El descuento global ({descuentoGlobal:N2}) no puede superar el subtotal ({subtotal:N2})." });
+
+            var totales = CalculoDeFactura.Calcular(
+                detalle.Select(d => new LineaACalcular(d.Cantidad, d.PrecioUnitario, d.DescuentoPorc, d.ImpuestoTasa)).ToList(),
+                descuentoGlobal, retencion);
+
+            for (var i = 0; i < detalle.Count; i++)
+            {
+                detalle[i].BaseImponible = totales.Lineas[i].BaseImponible;
+                detalle[i].MontoImpuesto = totales.Lineas[i].MontoImpuesto;
+                detalle[i].TotalLinea    = totales.Lineas[i].TotalLinea;
+            }
 
             // ── Una sola transacción: número, factura y evento se guardan juntos o no se guarda nada ──
             await using var transaccion = await _db.Database.BeginTransactionAsync(ct);
 
             // ── Reservar número atómicamente (si algo falla más abajo, se deshace con la transacción y no se consume) ──
-            var reserva = await ReservaDeCorrelativo.ReservarAsync(_db, input.IdEmpresa, "factura", input.Serie!, input.Usuario, ct);
+            var reserva = await ReservaDeCorrelativo.ReservarAsync(
+                _db, input.IdEmpresa, "factura", input.Serie!, input.Usuario, input.FechaEmision, _reloj, ct);
             if (reserva.Error is not null) return new EmitirFacturaResult(false, null, null, null, new[] { reserva.Error });
 
             // ── Calcular fecha de vencimiento ──
@@ -162,15 +170,15 @@ namespace eGestion360Web.Services.Facturacion
                 IdCondicionPago  = input.IdCondicionPago,
                 Moneda           = input.Moneda?.ToUpperInvariant() ?? "HNL",
                 TipoCambio       = input.TipoCambio > 0 ? input.TipoCambio : 1m,
-                Subtotal         = subtotal,
-                DescuentoGlobal  = descuentoGlobal,
-                BaseImponible    = baseFinal,
-                Isv15            = isv15,
-                Isv18            = isv18,
-                Exento           = exento,
-                Retencion        = retencion,
-                Total            = total,
-                SaldoPendiente   = tipoVenta == FacturaTipoVenta.Credito ? total : 0m,
+                Subtotal         = totales.Subtotal,
+                DescuentoGlobal  = totales.DescuentoGlobal,
+                BaseImponible    = totales.BaseImponible,
+                Isv15            = totales.Isv15,
+                Isv18            = totales.Isv18,
+                Exento           = totales.Exento,
+                Retencion        = totales.Retencion,
+                Total            = totales.Total,
+                SaldoPendiente   = tipoVenta == FacturaTipoVenta.Credito ? totales.Total : 0m,
                 Observaciones    = input.Observaciones,
                 CreadoPor        = input.Usuario,
                 FechaCreacion    = now,

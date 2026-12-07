@@ -41,8 +41,11 @@ WHERE id_empresa     = @IdEmpresa
   AND serie          = @Serie
   AND activo         = 1;";
 
+        /// <param name="fechaDocumento">La fecha de emisión que lleva el documento.</param>
+        /// <param name="reloj">Da la fecha de hoy en Honduras: con el CAI vencido no se emite ni con fecha atrasada.</param>
         public static async Task<CorrelativoReservado> ReservarAsync(
-            ApplicationDbContext db, int idEmpresa, string tipoDocumento, string serie, string usuario, CancellationToken ct = default)
+            ApplicationDbContext db, int idEmpresa, string tipoDocumento, string serie, string usuario,
+            DateTime fechaDocumento, TimeProvider reloj, CancellationToken ct = default)
         {
             ArgumentNullException.ThrowIfNull(db);
             if (db.Database.CurrentTransaction is null)
@@ -66,8 +69,16 @@ WHERE id_empresa     = @IdEmpresa
             if (reservada.RangoFinal.HasValue && reservada.Numero > reservada.RangoFinal.Value)
                 return new CorrelativoReservado(0, null, $"Rango CAI agotado para serie {serie} ({reservada.RangoFinal}). Configure una nueva secuencia.");
 
-            if (reservada.FechaLimite.HasValue && DateTime.UtcNow > reservada.FechaLimite.Value)
-                return new CorrelativoReservado(0, null, $"CAI vencido para serie {serie} (fecha límite {reservada.FechaLimite:yyyy-MM-dd}).");
+            if (reservada.FechaLimite.HasValue)
+            {
+                // La fecha límite es un día del calendario de Honduras y ese día todavía se emite
+                var limite = DateOnly.FromDateTime(reservada.FechaLimite.Value);
+                if (ZonaHorariaHonduras.Hoy(reloj) > limite)
+                    return new CorrelativoReservado(0, null, $"CAI vencido para serie {serie} (fecha límite {limite:yyyy-MM-dd}).");
+                if (DateOnly.FromDateTime(fechaDocumento) > limite)
+                    return new CorrelativoReservado(0, null,
+                        $"La fecha de emisión es posterior a la fecha límite del CAI de la serie {serie} ({limite:yyyy-MM-dd}).");
+            }
 
             return new CorrelativoReservado(reservada.Numero, reservada.Cai, null);
         }
