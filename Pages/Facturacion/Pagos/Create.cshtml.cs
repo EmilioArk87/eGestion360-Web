@@ -41,6 +41,9 @@ namespace eGestion360Web.Pages.Facturacion.Pagos
         {
             public int IdFactura { get; set; }
             public decimal Monto { get; set; }
+
+            /// <summary>La casilla de la fila. El cobro no la usa: sirve para repintar la tabla igual tras un rechazo.</summary>
+            public bool Marcada { get; set; }
         }
 
         public async Task<IActionResult> OnGetAsync()
