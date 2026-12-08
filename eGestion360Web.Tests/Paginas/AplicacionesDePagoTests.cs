@@ -81,6 +81,16 @@ namespace eGestion360Web.Tests.Paginas
             Assert.Contains("if (document.getElementById('cliente').value) cargarFacturas(CAPTURADO);", pagina);
         }
 
+        /// <summary>La pantalla hermana, "Aplicar saldo a favor", arma su tabla en el servidor.</summary>
+        [Fact]
+        public void Aplicar_saldo_a_favor_pinta_lo_capturado_en_cada_fila()
+        {
+            var pagina = File.ReadAllText(Path.Combine(Raiz(), "Pages", "Facturacion", "Pagos", "Aplicar.cshtml"));
+
+            Assert.Contains("name=\"Aplicaciones[@i].Marcada\" value=\"true\" checked=\"@capturado.Marcada\"", pagina);
+            Assert.Contains("value=\"@capturado.Monto.ToString(System.Globalization.CultureInfo.InvariantCulture)\"", pagina);
+        }
+
         private static string Raiz()
         {
             var carpeta = new DirectoryInfo(AppContext.BaseDirectory);
