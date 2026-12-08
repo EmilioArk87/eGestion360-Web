@@ -17,7 +17,9 @@ namespace eGestion360Web.Services.Auditoria
             ["atenciones"] = "Atención psicológica",
             ["constancias"] = "Constancia de examen psicológico",
             ["profesionales"] = "Profesional de psicología",
-            ["impuestos"] = "Impuesto"
+            ["impuestos"] = "Impuesto",
+            ["formas_pago"] = "Forma de pago",
+            ["condiciones_pago"] = "Condición de pago"
         };
 
         /// <summary>Entidad de la bitácora con el vínculo de un usuario con su persona (script 021).</summary>

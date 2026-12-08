@@ -141,8 +141,8 @@ namespace eGestion360Web.Services.Navegacion
                     new PantallaDeNavegacion("/Catalogos/Proveedores/Index", "Proveedores", "Catálogo de proveedores y datos de pago", "fa-truck-loading", Proximamente: true, Color: "#fd7e14"),
                     new PantallaDeNavegacion("/Catalogos/Productos/Index", "Productos / Servicios", "Bienes y servicios facturables, precios e impuestos", "fa-boxes-stacked", Proximamente: true, Color: "#198754"),
                     new PantallaDeNavegacion("/Catalogos/Impuestos/Index", "Impuestos", "ISV 15 y 18 %, exento y alícuota cero", "fa-percent", Palabras: "isv exento tasa", Color: "#dc3545"),
-                    new PantallaDeNavegacion("/Catalogos/FormasPago/Index", "Formas de pago", "Efectivo, cheque, transferencia, tarjeta", "fa-money-bill", Proximamente: true, Color: "#20c997"),
-                    new PantallaDeNavegacion("/Catalogos/CondicionesPago/Index", "Condiciones de pago", "Contado, crédito 15/30/60 días, planes de cuotas", "fa-calendar-check", Proximamente: true, Color: "#6610f2"),
+                    new PantallaDeNavegacion("/Catalogos/FormasPago/Index", "Formas de pago", "Efectivo, cheque, transferencia, tarjeta", "fa-money-bill", Palabras: "efectivo cheque tarjeta deposito", Color: "#20c997"),
+                    new PantallaDeNavegacion("/Catalogos/CondicionesPago/Index", "Condiciones de pago", "Contado o crédito a los días que se definan", "fa-calendar-check", Palabras: "credito plazo vencimiento dias", Color: "#6610f2"),
                 },
                 CodigoModulo: "catalogos", RutaIndice: "/Catalogos/Index", PrefijoDeRuta: "/Catalogos/"),
 

@@ -242,8 +242,7 @@ namespace eGestion360Web.Tests.Arquitectura
                 "administracion.usuarios.ver",
                 // Consola del operador (script 049): cada uno se quita de aquí cuando su pantalla existe (F1.9d).
                 "plataforma.accesos.ver", "plataforma.accesos.editar",
-                // Catálogos de la factura (script 059): se quitan de aquí cuando existan sus pantallas (entregas E2 y E3).
-                "catalogos.formas_pago.ver", "catalogos.formas_pago.editar", "catalogos.condiciones_pago.ver", "catalogos.condiciones_pago.editar",
+                // Catálogo de productos (script 059): se quita de aquí cuando exista su pantalla (entrega E3).
                 "catalogos.productos.ver", "catalogos.productos.crear", "catalogos.productos.editar", "catalogos.productos.eliminar",
             };
 

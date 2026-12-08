@@ -1,0 +1,93 @@
+@page
+@model eGestion360Web.Pages.Catalogos.CondicionesPago.CondicionModel
+@using eGestion360Web.Services.Catalogos
+@{
+    var nueva = Model.Id == 0;
+    ViewData["Title"] = nueva ? "Nueva condición de pago" : "Editar condición de pago";
+}
+
+<div class="container">
+    <nav aria-label="breadcrumb">
+        <ol class="breadcrumb">
+            <li class="breadcrumb-item"><a asp-page="/MainMenu">Menú Principal</a></li>
+            <li class="breadcrumb-item"><a asp-page="/Catalogos/Index">Catálogos</a></li>
+            <li class="breadcrumb-item" eg-si-puede-abrir="/Catalogos/CondicionesPago/Index"><a asp-page="Index">Condiciones de pago</a></li>
+            <li class="breadcrumb-item active" aria-current="page">@(nueva ? "Nueva" : "Editar")</li>
+        </ol>
+    </nav>
+
+    <h2 class="mb-3"><i class="fas fa-calendar-check me-2"></i>@ViewData["Title"]</h2>
+
+    <form method="post" class="card border-0 shadow-sm">
+        <input type="hidden" asp-for="Id" />
+        <div class="card-body">
+            <div asp-validation-summary="All" class="alert alert-danger" style="display: @(ViewData.ModelState.ErrorCount > 0 ? "block" : "none")"></div>
+            <div class="row g-3">
+                <div class="col-md-3">
+                    <label asp-for="Input.Codigo" class="form-label"></label>
+                    <input asp-for="Input.Codigo" class="form-control text-uppercase" maxlength="20" required />
+                </div>
+                <div class="col-md-9">
+                    <label asp-for="Input.Nombre" class="form-label"></label>
+                    <input asp-for="Input.Nombre" class="form-control" maxlength="80" required />
+                    <div class="form-text">Es el que se ve al facturar a crédito y en la ficha del cliente.</div>
+                </div>
+                <div class="col-md-5">
+                    <label asp-for="Input.Tipo" class="form-label"></label>
+                    <select asp-for="Input.Tipo" class="form-select" disabled="@Model.EnFacturas" required="@(!Model.EnFacturas && !Model.TipoDesconocido)">
+                        <option value="">— Elegir —</option>
+                        @foreach (var t in TipoDeCondicion.Todos)
+                        {
+                            <option value="@t.Clave">@t.Nombre</option>
+                        }
+                    </select>
+                </div>
+                <div class="col-md-4">
+                    <label asp-for="Input.Dias" class="form-label"></label>
+                    <input asp-for="Input.Dias" type="number" class="form-control" min="0" max="@ServicioDeCondicionesDePago.DiasMaximos" disabled="@Model.EnFacturas" />
+                </div>
+                <div class="col-md-3 d-flex align-items-center">
+                    <div class="form-check mt-md-3">
+                        <input asp-for="Input.Activo" class="form-check-input" />
+                        <label asp-for="Input.Activo" class="form-check-label"></label>
+                    </div>
+                </div>
+                <div class="col-12">
+                    @if (Model.EnFacturas)
+                    {
+                        <div class="form-text">Ya aparece en facturas: el tipo y los días no cambian. Para otro plazo, cree una condición nueva y desactive esta.</div>
+                    }
+                    else
+                    {
+                        <div class="form-text">En una venta a crédito, el vencimiento es la fecha de emisión más estos días.</div>
+                    }
+                </div>
+            </div>
+        </div>
+        <div class="card-footer bg-white d-flex justify-content-end gap-2">
+            <a asp-page="Index" class="btn btn-outline-secondary">Cancelar</a>
+            <button type="submit" class="btn btn-primary">Guardar</button>
+        </div>
+    </form>
+</div>
+
+@if (!Model.EnFacturas)
+{
+    <script>
+        // De contado no hay días que escribir.
+        (function () {
+            const tipo = document.getElementById("@Html.IdFor(m => m.Input.Tipo)");
+            const dias = document.getElementById("@Html.IdFor(m => m.Input.Dias)");
+            function ajustar() {
+                const contado = tipo.value === "@TipoDeCondicion.Contado.Clave";
+                const credito = tipo.value === "@TipoDeCondicion.Credito.Clave";
+                dias.disabled = contado;
+                dias.required = credito;
+                dias.min = credito ? 1 : 0;
+                if (contado) dias.value = 0;
+            }
+            tipo.addEventListener("change", ajustar);
+            ajustar();
+        })();
+    </script>
+}
