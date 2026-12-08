@@ -386,13 +386,17 @@
         togglePago();
 
         let lineaIdx = 0;
+        // Los nombres los escribe cada empresa en sus catálogos: entran como texto, nunca como HTML.
+        function comoTexto(valor) {
+            return String(valor ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+        }
         function productosOptions() {
             return '<option value="">— manual —</option>' +
-                PRODUCTOS.map(p => `<option value="${p.Id}" data-precio="${p.Precio}" data-imp="${p.IdImpuestoDefault || ''}">${p.Codigo} · ${p.Descripcion}</option>`).join('');
+                PRODUCTOS.map(p => `<option value="${p.Id}" data-precio="${p.Precio}" data-imp="${p.IdImpuestoDefault || ''}">${comoTexto(p.Codigo)} · ${comoTexto(p.Descripcion)}</option>`).join('');
         }
         function impuestosOptions() {
             return '<option value="">— Sin impuesto —</option>' +
-                IMPUESTOS_OPTIONS.map(i => `<option value="${i.Id}">${i.Display}</option>`).join('');
+                IMPUESTOS_OPTIONS.map(i => `<option value="${i.Id}">${comoTexto(i.Display)}</option>`).join('');
         }
 
         // previa: una línea que el servidor devolvió al rechazar la factura; sin ella la fila sale vacía.
@@ -434,8 +438,10 @@
                 if (opt.value !== '') {
                     tr.querySelector('.fld-desc').value = opt.textContent.split('·').slice(1).join('·').trim();
                     tr.querySelector('.fld-precio').value = precio.toFixed(4);
+                    // Queda el impuesto de este producto, no el del anterior; si ya no se ofrece, «Sin impuesto» a la vista.
                     const sel = tr.querySelector('.fld-imp');
-                    if (idImp) sel.value = idImp;
+                    sel.value = idImp;
+                    if (sel.selectedIndex < 0) sel.value = '';
                 }
                 recalcAll();
             });

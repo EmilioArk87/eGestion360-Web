@@ -242,8 +242,6 @@ namespace eGestion360Web.Tests.Arquitectura
                 "administracion.usuarios.ver",
                 // Consola del operador (script 049): cada uno se quita de aquí cuando su pantalla existe (F1.9d).
                 "plataforma.accesos.ver", "plataforma.accesos.editar",
-                // Catálogo de productos (script 059): se quita de aquí cuando exista su pantalla (entrega E3).
-                "catalogos.productos.ver", "catalogos.productos.crear", "catalogos.productos.editar", "catalogos.productos.eliminar",
             };
 
             var huerfanos = CatalogoDePermisos.Todos.Select(p => p.Codigo).Where(c => !pedidos.Contains(c) && !sinPantalla.Contains(c)).ToList();

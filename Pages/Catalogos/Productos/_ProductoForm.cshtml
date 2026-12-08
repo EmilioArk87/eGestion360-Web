@@ -1,0 +1,68 @@
+@model eGestion360Web.Pages.Catalogos.Productos.ProductoPaginaBase
+@using eGestion360Web.Services.Catalogos
+
+@if (Model.SinImpuestos)
+{
+    <div class="alert alert-warning">
+        <i class="fas fa-exclamation-triangle me-2"></i>La empresa no tiene impuestos que se puedan facturar.
+        <span eg-si-puede-abrir="/Catalogos/Impuestos/Index"><a asp-page="/Catalogos/Impuestos/Index" class="alert-link">Créelos en Impuestos</a> antes de registrar productos.</span>
+    </div>
+}
+else if (Model.ImpuestoNoDisponible)
+{
+    <div class="alert alert-warning">
+        <i class="fas fa-exclamation-triangle me-2"></i>El impuesto de este producto está desactivado o la factura no lo admite. Elija otro para dejarlo activo.
+    </div>
+}
+
+<form method="post" class="card border-0 shadow-sm">
+    <div class="card-body">
+        <div asp-validation-summary="All" class="alert alert-danger" style="display: @(ViewData.ModelState.ErrorCount > 0 ? "block" : "none")"></div>
+        <div class="row g-3">
+            <div class="col-md-3">
+                <label asp-for="Input.Codigo" class="form-label"></label>
+                <input asp-for="Input.Codigo" class="form-control text-uppercase" maxlength="@ServicioDeProductos.LargoDelCodigo" required readonly="@Model.EnFacturas" />
+                @if (Model.EnFacturas)
+                {
+                    <div class="form-text">Ya aparece en facturas: el código no cambia.</div>
+                }
+            </div>
+            <div class="col-md-9">
+                <label asp-for="Input.Descripcion" class="form-label"></label>
+                <input asp-for="Input.Descripcion" class="form-control" maxlength="@ServicioDeProductos.LargoDeLaDescripcion" required />
+                <div class="form-text">Se copia en la línea al elegir el producto en una factura.</div>
+            </div>
+            <div class="col-md-3">
+                <label asp-for="Input.Tipo" class="form-label"></label>
+                <select asp-for="Input.Tipo" class="form-select" required="@(!Model.TipoDesconocido)">
+                    <option value="">— Elegir —</option>
+                    @foreach (var t in TipoDeProducto.Todos)
+                    {
+                        <option value="@t.Clave">@t.Nombre</option>
+                    }
+                </select>
+            </div>
+            <div class="col-md-3">
+                <label asp-for="Input.Precio" class="form-label"></label>
+                <input asp-for="Input.Precio" type="number" class="form-control text-end" min="0" max="@ServicioDeProductos.PrecioMaximo.ToString(System.Globalization.CultureInfo.InvariantCulture)" step="0.01" required />
+                <div class="form-text">Sin impuesto, en lempiras.</div>
+            </div>
+            <div class="col-md-4">
+                <label asp-for="Input.IdImpuesto" class="form-label"></label>
+                <select asp-for="Input.IdImpuesto" asp-items="Model.Impuestos" class="form-select">
+                    <option value="">— Elegir —</option>
+                </select>
+            </div>
+            <div class="col-md-2 d-flex align-items-center">
+                <div class="form-check mt-md-3">
+                    <input asp-for="Input.Activo" class="form-check-input" />
+                    <label asp-for="Input.Activo" class="form-check-label"></label>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="card-footer bg-white d-flex justify-content-end gap-2">
+        <a asp-page="Index" class="btn btn-outline-secondary">Cancelar</a>
+        <button type="submit" class="btn btn-primary">Guardar</button>
+    </div>
+</form>

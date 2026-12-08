@@ -51,6 +51,7 @@ Proyecto web de gestión de flota de transporte (ASP.NET Core 10 / Razor Pages /
 | [Vistas/Catalogos_Impuestos.md](Vistas/Catalogos_Impuestos.md) | Impuestos de la empresa: valores sugeridos, alta, edición y desactivación (script 059) |
 | [Vistas/Catalogos_FormasPago.md](Vistas/Catalogos_FormasPago.md) | Formas de pago de la empresa: valores sugeridos, alta, edición y desactivación (script 059) |
 | [Vistas/Catalogos_CondicionesPago.md](Vistas/Catalogos_CondicionesPago.md) | Condiciones de pago (contado o crédito a días): valores sugeridos, alta, edición y desactivación (script 059) |
+| [Vistas/Catalogos_Productos.md](Vistas/Catalogos_Productos.md) | Productos y servicios: listado, alta, edición, desactivación y eliminación de lo nunca facturado (script 059) |
 | [Vistas/Admin_Personas.md](Vistas/Admin_Personas.md) | Personas del sistema (solo administrador general): todas las personas con sus empresas y roles, edición de datos personales e historial completo |
 | [Vistas/Admin_Usuarios.md](Vistas/Admin_Usuarios.md) | Usuarios y su persona: crear y editar usuarios vinculados a la persona que los usa (script 021) |
 | [Vistas/_PlantillaVista.md](Vistas/_PlantillaVista.md) | Plantilla para documentar una vista nueva |

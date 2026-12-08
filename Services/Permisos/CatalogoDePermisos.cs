@@ -161,7 +161,7 @@ namespace eGestion360Web.Services.Permisos
             new("facturacion", "fiscal", "ver", AmbitoDePermiso.Modulo, null, "Ver la configuración fiscal: emisor, establecimientos, puntos de emisión y CAI"),
             new("facturacion", "fiscal", "editar", AmbitoDePermiso.Modulo, null, "Cambiar la configuración fiscal y registrar o cancelar CAI"),
 
-            // Catálogos que usa la factura (script 059; orden 102 a 111). Los de pagos y productos esperan sus pantallas (entregas E2 y E3).
+            // Catálogos que usa la factura (script 059; orden 102 a 111).
             new("catalogos", "impuestos", "ver", AmbitoDePermiso.Modulo, null, "Ver los impuestos"),
             new("catalogos", "impuestos", "editar", AmbitoDePermiso.Modulo, null, "Crear, cambiar y desactivar impuestos"),
             new("catalogos", "formas_pago", "ver", AmbitoDePermiso.Modulo, null, "Ver las formas de pago"),

@@ -23,7 +23,7 @@ namespace eGestion360Web.Services.Auditoria
     /// la persona maestra: Persona, PersonaDocumento, PersonaEmpresa, Empleado y, cuando está enlazado a una
     /// persona, Cliente (decisión D9). Un cliente sin ficha de persona (un «consumidor final») no se audita.
     /// De un usuario del sistema (User) solo se audita a qué persona está vinculado (script 021): nunca su
-    /// contraseña ni el resto de la cuenta. También se auditan los catálogos de la factura: impuestos y formas y condiciones de pago.
+    /// contraseña ni el resto de la cuenta. También se auditan los catálogos de la factura: impuestos, formas y condiciones de pago y productos.
     ///
     ///   * Modificación: una fila por cada campo cuyo valor cambió (valor anterior y valor nuevo).
     ///   * Alta y baja física: una fila con campo nulo y la foto del registro en JSON.
@@ -65,7 +65,8 @@ namespace eGestion360Web.Services.Auditoria
             [typeof(Profesional)] = "profesionales",
             [typeof(Impuesto)] = "impuestos",
             [typeof(FormaPago)] = "formas_pago",
-            [typeof(CondicionPago)] = "condiciones_pago"
+            [typeof(CondicionPago)] = "condiciones_pago",
+            [typeof(ProductoServicio)] = "productos_servicios"
         };
 
         /// <summary>
@@ -483,6 +484,9 @@ namespace eGestion360Web.Services.Auditoria
 
                 case CondicionPago condicion:
                     return (condicion.IdEmpresa, null, idRegistro);
+
+                case ProductoServicio producto:
+                    return (producto.IdEmpresa, null, idRegistro);
 
                 default:
                     return (_contexto.IdEmpresa, null, idRegistro);
