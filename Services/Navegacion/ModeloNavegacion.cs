@@ -125,8 +125,8 @@ namespace eGestion360Web.Services.Navegacion
                 new[]
                 {
                     new PantallaDeNavegacion("/Facturacion/Index", "Facturas", "Contado y crédito, con filtros por estado", "fa-file-invoice"),
-                    new PantallaDeNavegacion("/Facturacion/Create", "Nueva factura", "Emitir un documento fiscal", "fa-plus-circle", Palabras: "emitir crear"),
-                    new PantallaDeNavegacion("/Facturacion/Pagos/Index", "Pagos", "Recibos y abonos aplicados", "fa-hand-holding-usd", Palabras: "recibos abonos cobros"),
+                    new PantallaDeNavegacion("/Facturacion/Create", "Nueva factura", "Emitir una factura de venta", "fa-plus-circle", Palabras: "emitir crear"),
+                    new PantallaDeNavegacion("/Facturacion/Pagos/Index", "Pagos", "Cobros y abonos aplicados", "fa-hand-holding-usd", Palabras: "recibos abonos cobros"),
                     new PantallaDeNavegacion("/Facturacion/CxC/Index", "Cuentas por cobrar", "Saldos y antigüedad de cartera", "fa-balance-scale", Palabras: "cxc cartera saldos"),
                     new PantallaDeNavegacion("/Facturacion/Notas/Index", "Notas de crédito / débito", "Ajustes sobre facturas emitidas", "fa-file-medical"),
                 },
