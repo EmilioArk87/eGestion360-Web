@@ -103,7 +103,7 @@ namespace eGestion360Web.Pages.Facturacion.Notas
                 .Select(f => new FacturaOption
                 {
                     Id      = f.IdFactura,
-                    Display = f.Serie + "-" + (f.Numero ?? 0).ToString("D6") + " · " + f.Cliente.RazonSocial,
+                    Display = NumeracionFiscal.Visible(f.Serie, f.Numero) + " · " + f.Cliente.RazonSocial,
                     Saldo   = f.SaldoPendiente,
                     Total   = f.Total,
                     Moneda  = f.Moneda,

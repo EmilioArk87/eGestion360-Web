@@ -23,6 +23,44 @@
     <form method="post" id="frm-factura">
         <div asp-validation-summary="All" class="alert alert-danger" style="display: @(ViewData.ModelState.ErrorCount > 0 ? "block" : "none")"></div>
 
+        @* ── Numeración fiscal ────────────────────────────────────────────── *@
+        @if (Model.FaltaParaEmitir != null)
+        {
+            <div class="alert alert-warning" role="alert" id="falta-para-emitir">
+                @Model.FaltaParaEmitir No se puede emitir hasta completarlo.
+                <a asp-page="/Facturacion/Fiscal/Index" class="alert-link">Abrir Configuración fiscal</a>
+            </div>
+        }
+        <div class="card border-0 shadow-sm mb-3">
+            <div class="card-header bg-light"><strong>Numeración fiscal</strong></div>
+            <div class="card-body">
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <label asp-for="Input.IdPuntoEmision" class="form-label">Punto de emisión</label>
+                        <select asp-for="Input.IdPuntoEmision" id="puntoEmision" class="form-select" required>
+                            <option value="">— Seleccionar —</option>
+                            @foreach (var p in Model.Puntos)
+                            {
+                                <option value="@p.IdPuntoEmision">@p.Nombre</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="col-md-4 d-none" id="div-numeroImpreso">
+                        <label asp-for="Input.NumeroImpreso" class="form-label">Número del formulario</label>
+                        <div class="input-group">
+                            <span class="input-group-text font-monospace" id="prefijoImpreso"></span>
+                            <input asp-for="Input.NumeroImpreso" id="numeroImpreso" type="number" min="1" max="99999999" class="form-control" autocomplete="off" />
+                        </div>
+                    </div>
+                    <div class="col-12 small" id="info-cai" aria-live="polite"></div>
+                    <div class="col-12 d-none" id="avisos-cai"><div class="alert alert-warning py-2 mb-0" role="status"></div></div>
+                    <div class="col-12 d-none" id="anular-formulario" eg-si-puede-abrir="/Facturacion/Fiscal/AnularFormulario">
+                        <a asp-page="/Facturacion/Fiscal/AnularFormulario" class="small">¿El formulario se dañó? Registrarlo como anulado</a>
+                    </div>
+                </div>
+            </div>
+        </div>
+
         @* ── Cabecera ─────────────────────────────────────────────────────── *@
         <div class="card border-0 shadow-sm mb-3">
             <div class="card-header bg-light"><strong>Datos de cabecera</strong></div>
@@ -45,11 +83,7 @@
                             <option value="credito">Crédito</option>
                         </select>
                     </div>
-                    <div class="col-md-2">
-                        <label asp-for="Input.Serie" class="form-label">Serie</label>
-                        <input asp-for="Input.Serie" class="form-control" maxlength="20" />
-                    </div>
-                    <div class="col-md-1">
+                    <div class="col-md-3">
                         <label asp-for="Input.Moneda" class="form-label">Moneda</label>
                         <input asp-for="Input.Moneda" class="form-control" maxlength="3" />
                     </div>
@@ -151,7 +185,7 @@
 
         <div class="d-flex justify-content-end gap-2 mb-4">
             <a asp-page="Index" class="btn btn-outline-secondary">Cancelar</a>
-            <button type="submit" class="btn btn-primary">
+            <button type="submit" class="btn btn-primary" disabled="@(Model.FaltaParaEmitir != null)">
                 <i class="fas fa-check me-2"></i>Emitir factura
             </button>
         </div>
@@ -168,6 +202,50 @@
             ((Microsoft.AspNetCore.Mvc.Rendering.SelectList)ViewData["Impuestos"]!)
                 .Select(o => new { Id = int.Parse(o.Value), Display = o.Text }).ToList()
         ));
+
+        // ── Punto de emisión: qué número y qué CAI le tocan (lo decide el servidor; aquí solo se muestra) ──
+        const PUNTOS = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.Puntos));
+        function mostrarPunto() {
+            const punto = PUNTOS.find(p => String(p.IdPuntoEmision) === document.getElementById('puntoEmision').value);
+            const imprenta = !!punto && punto.Modalidad === 'imprenta';
+            const numero = document.getElementById('numeroImpreso');
+            document.getElementById('div-numeroImpreso').classList.toggle('d-none', !imprenta);
+            const anular = document.getElementById('anular-formulario');
+            anular?.classList.toggle('d-none', !imprenta);
+            const enlace = anular?.querySelector('a');
+            if (enlace && imprenta) enlace.search = '?idPunto=' + punto.IdPuntoEmision;
+            numero.required = imprenta;
+            numero.disabled = !imprenta;
+            document.getElementById('prefijoImpreso').textContent = punto ? punto.Prefijo + '-' : '';
+
+            const info = document.getElementById('info-cai');
+            const avisos = document.getElementById('avisos-cai');
+            info.textContent = '';
+            avisos.classList.add('d-none');
+            if (!punto) return;
+
+            const correlativo = String(punto.Proximo).padStart(8, '0');
+            const limite = punto.FechaLimite.split('-').reverse().join('/');
+            const lineas = [
+                imprenta ? `Imprenta: escriba el número impreso en el formulario. El que sigue es ${correlativo}.`
+                         : `Autoimpresor: el sistema asignará el ${punto.Prefijo}-${correlativo}.`,
+                `CAI ${punto.Cai} · Fecha límite ${limite} · Quedan ${punto.Restantes} números.`
+            ];
+            lineas.forEach(texto => { const div = document.createElement('div'); div.textContent = texto; info.appendChild(div); });
+
+            const textos = punto.Vencida
+                ? [`Este CAI ya venció: solo puede cargar formularios con fecha hasta el ${limite}.`]
+                : punto.Avisos;
+            if (textos.length) {
+                avisos.firstElementChild.textContent = textos.join(' ');
+                avisos.classList.remove('d-none');
+            }
+        }
+        document.getElementById('puntoEmision').addEventListener('change', () => {
+            document.getElementById('numeroImpreso').value = '';
+            mostrarPunto();
+        });
+        mostrarPunto();
 
         // Mostrar/ocultar forma vs condición según tipo de venta
         function togglePago() {

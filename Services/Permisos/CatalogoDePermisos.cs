@@ -156,6 +156,10 @@ namespace eGestion360Web.Services.Permisos
             new("plataforma", "suscriptores", "plan", AmbitoDePermiso.Plataforma, null, "Cambiar el plan de un suscriptor"),
             new("plataforma", "accesos", "ver", AmbitoDePermiso.Plataforma, null, "Ver las cuentas y los accesos de cada suscriptor"),
             new("plataforma", "accesos", "editar", AmbitoDePermiso.Plataforma, null, "Suspender, reactivar y conceder accesos a un suscriptor"),
+
+            // Configuración fiscal de Facturación (script 054; orden 100 y 101)
+            new("facturacion", "fiscal", "ver", AmbitoDePermiso.Modulo, null, "Ver la configuración fiscal: emisor, establecimientos, puntos de emisión y CAI"),
+            new("facturacion", "fiscal", "editar", AmbitoDePermiso.Modulo, null, "Cambiar la configuración fiscal y registrar o cancelar CAI"),
         };
 
         /// <summary>

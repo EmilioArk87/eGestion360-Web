@@ -15,10 +15,12 @@ namespace eGestion360Web.Pages.Facturacion
     {
         private readonly ApplicationDbContext _db;
         private readonly IFacturacionService _facturas;
-        public CreateModel(ApplicationDbContext db, IFacturacionService facturas)
+        private readonly IConfiguracionFiscalService _fiscal;
+        public CreateModel(ApplicationDbContext db, IFacturacionService facturas, IConfiguracionFiscalService fiscal)
         {
             _db = db;
             _facturas = facturas;
+            _fiscal = fiscal;
         }
 
         [BindProperty] public FacturaInput Input { get; set; } = new();
@@ -32,7 +34,8 @@ namespace eGestion360Web.Pages.Facturacion
             public int? IdCondicionPago { get; set; }
             public string Moneda { get; set; } = "HNL";
             public decimal TipoCambio { get; set; } = 1m;
-            public string Serie { get; set; } = "F-01";
+            public int IdPuntoEmision { get; set; }
+            public int? NumeroImpreso { get; set; }
             public string? Observaciones { get; set; }
             public decimal DescuentoGlobal { get; set; }
             public decimal Retencion { get; set; }
@@ -54,6 +57,7 @@ namespace eGestion360Web.Pages.Facturacion
             if (!AuthHelper.IsAuthenticated(HttpContext)) return RedirectToPage("/Login");
 
             await CargarListasAsync(AuthHelper.GetEmpresaId(HttpContext) ?? 0);
+            if (Puntos.Count == 1) Input.IdPuntoEmision = Puntos[0].IdPuntoEmision;
             return Page();
         }
 
@@ -79,7 +83,8 @@ namespace eGestion360Web.Pages.Facturacion
                 IdCondicionPago = Input.IdCondicionPago,
                 Moneda          = Input.Moneda,
                 TipoCambio      = Input.TipoCambio,
-                Serie           = Input.Serie,
+                IdPuntoEmision  = Input.IdPuntoEmision,
+                NumeroImpreso   = Input.NumeroImpreso,
                 Observaciones   = Input.Observaciones,
                 DescuentoGlobal = Input.DescuentoGlobal,
                 Retencion       = Input.Retencion,
@@ -104,7 +109,7 @@ namespace eGestion360Web.Pages.Facturacion
                 return Page();
             }
 
-            TempData["FacturasMessage"] = $"Factura {result.Serie}-{result.Numero:D6} emitida correctamente.";
+            TempData["FacturasMessage"] = $"Factura {NumeracionFiscal.Visible(result.Serie, result.Numero)} emitida correctamente.";
             return RedirectToPage("Details", new { id = result.IdFactura });
         }
 
@@ -121,8 +126,20 @@ namespace eGestion360Web.Pages.Facturacion
 
         public List<ProductoOption> Productos { get; private set; } = new();
 
+        /// <summary>Puntos de emisión desde los que se puede facturar hoy.</summary>
+        public IReadOnlyList<PuntoParaEmitir> Puntos { get; private set; } = Array.Empty<PuntoParaEmitir>();
+
+        /// <summary>Qué falta para poder emitir; nulo si ya se puede.</summary>
+        public string? FaltaParaEmitir { get; private set; }
+
         private async Task CargarListasAsync(int idEmpresa)
         {
+            Puntos = await _fiscal.PuntosParaEmitirAsync(idEmpresa, TipoDocumentoFiscal.Factura);
+            if (!await _db.FiscalDatosEmisor.AnyAsync(e => e.IdEmpresa == idEmpresa))
+                FaltaParaEmitir = "Faltan los datos del emisor.";
+            else if (Puntos.Count == 0)
+                FaltaParaEmitir = "Ningún punto de emisión tiene un CAI vigente con números disponibles.";
+
             ViewData["Clientes"] = new SelectList(
                 await _db.Clientes
                     .Where(c => c.IdEmpresa == idEmpresa && c.Activo && !c.Eliminado)

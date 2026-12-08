@@ -129,6 +129,7 @@ namespace eGestion360Web.Services.Navegacion
                     new PantallaDeNavegacion("/Facturacion/Pagos/Index", "Pagos", "Cobros y abonos aplicados", "fa-hand-holding-usd", Palabras: "recibos abonos cobros"),
                     new PantallaDeNavegacion("/Facturacion/CxC/Index", "Cuentas por cobrar", "Saldos y antigüedad de cartera", "fa-balance-scale", Palabras: "cxc cartera saldos"),
                     new PantallaDeNavegacion("/Facturacion/Notas/Index", "Notas de crédito / débito", "Ajustes sobre facturas emitidas", "fa-file-medical"),
+                    new PantallaDeNavegacion("/Facturacion/Fiscal/Index", "Configuración fiscal", "Emisor, establecimientos, puntos de emisión y CAI", "fa-stamp", Palabras: "cai sar rtn imprenta autoimpresor"),
                 },
                 CodigoModulo: "facturacion", RutaIndice: "/Facturacion/Index", PrefijoDeRuta: "/Facturacion/"),
 

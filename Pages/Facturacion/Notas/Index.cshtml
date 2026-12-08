@@ -82,7 +82,7 @@
                                     <td>@n.Cliente.RazonSocial</td>
                                     <td>
                                         <a asp-page="/Facturacion/Details" asp-route-id="@n.IdFacturaOrigen">
-                                            <code>@n.FacturaOrigen.Serie-@(n.FacturaOrigen.Numero?.ToString("D6"))</code>
+                                            <code>@NumeracionFiscal.Visible(n.FacturaOrigen.Serie, n.FacturaOrigen.Numero)</code>
                                         </a>
                                     </td>
                                     <td><small>@n.Motivo</small></td>

@@ -131,7 +131,7 @@
                                 <tr>
                                     <td>
                                         <a asp-page="/Facturacion/Details" asp-route-id="@fac.IdFactura">
-                                            <code>@fac.Serie-@(fac.Numero?.ToString("D6"))</code>
+                                            <code>@NumeracionFiscal.Visible(fac.Serie, fac.Numero)</code>
                                         </a>
                                     </td>
                                     <td>@fac.FechaEmision.ToString("yyyy-MM-dd")</td>

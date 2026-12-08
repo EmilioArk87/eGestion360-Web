@@ -47,6 +47,7 @@ namespace eGestion360Web.Pages.Facturacion
                 var s = Search.Trim().ToLower();
                 q = q.Where(f =>
                     (f.Numero.HasValue && (f.Serie + "-" + f.Numero).ToLower().Contains(s)) ||
+                    (f.NumeroFiscal != null && f.NumeroFiscal.Contains(s)) ||
                     f.Cliente.RazonSocial.ToLower().Contains(s) ||
                     f.Cliente.Codigo.ToLower().Contains(s) ||
                     (f.Cliente.IdentificadorFiscal != null && f.Cliente.IdentificadorFiscal.ToLower().Contains(s)));

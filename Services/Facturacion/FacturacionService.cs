@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using eGestion360Web.Data;
 using eGestion360Web.Models.Catalogos;
@@ -37,7 +38,7 @@ namespace eGestion360Web.Services.Facturacion
             if (input.IdEmpresa <= 0) errores.Add("Empresa requerida.");
             if (input.IdCliente <= 0) errores.Add("Cliente requerido.");
             if (input.Lineas == null || input.Lineas.Count == 0) errores.Add("La factura debe tener al menos una línea.");
-            if (string.IsNullOrWhiteSpace(input.Serie)) input.Serie = "F-01";
+            if (input.IdPuntoEmision <= 0) errores.Add("Elija el punto de emisión.");
 
             var tipoVenta = (input.TipoVenta ?? "").Trim().ToLowerInvariant();
             if (tipoVenta != FacturaTipoVenta.Contado && tipoVenta != FacturaTipoVenta.Credito)
@@ -69,6 +70,9 @@ namespace eGestion360Web.Services.Facturacion
                     .AnyAsync(f => f.IdFormaPago == input.IdFormaPago.Value && f.IdEmpresa == input.IdEmpresa && !f.Eliminado, ct);
                 if (!formaOk) errores.Add("Forma de pago no existe en la empresa.");
             }
+
+            var emisor = await _db.FiscalDatosEmisor.AsNoTracking().FirstOrDefaultAsync(e => e.IdEmpresa == input.IdEmpresa, ct);
+            if (emisor is null) errores.Add("Faltan los datos del emisor: complételos en Configuración fiscal.");
 
             if (errores.Count > 0) return new EmitirFacturaResult(false, null, null, null, errores);
 
@@ -144,8 +148,8 @@ namespace eGestion360Web.Services.Facturacion
             await using var transaccion = await _db.Database.BeginTransactionAsync(ct);
 
             // ── Reservar número atómicamente (si algo falla más abajo, se deshace con la transacción y no se consume) ──
-            var reserva = await ReservaDeCorrelativo.ReservarAsync(
-                _db, input.IdEmpresa, "factura", input.Serie!, input.Usuario, input.FechaEmision, _reloj, ct);
+            var reserva = await ReservaFiscal.ReservarAsync(
+                _db, input.IdEmpresa, input.IdPuntoEmision, TipoDocumentoFiscal.Factura, input.FechaEmision, input.NumeroImpreso, _reloj, ct);
             if (reserva.Error is not null) return new EmitirFacturaResult(false, null, null, null, new[] { reserva.Error });
 
             // ── Calcular fecha de vencimiento ──
@@ -160,9 +164,12 @@ namespace eGestion360Web.Services.Facturacion
                 IdEmpresa        = input.IdEmpresa,
                 Estado           = FacturaEstado.Emitida,
                 TipoVenta        = tipoVenta,
-                Serie            = input.Serie!,
+                Serie            = reserva.Prefijo,
                 Numero           = reserva.Numero,
-                CaiNumero        = reserva.Cai,
+                CaiNumero        = reserva.Autorizacion!.Cai,
+                IdAutorizacion   = reserva.Autorizacion.IdAutorizacion,
+                NumeroFiscal     = reserva.NumeroFiscal,
+                DatosFiscales    = CopiaDeDatosFiscales(emisor!, reserva),
                 IdCliente        = input.IdCliente,
                 FechaEmision     = input.FechaEmision,
                 FechaVencimiento = fechaVenc,
@@ -206,6 +213,7 @@ namespace eGestion360Web.Services.Facturacion
                     cliente_id        = factura.IdCliente,
                     serie             = factura.Serie,
                     numero            = factura.Numero,
+                    numero_fiscal     = factura.NumeroFiscal,
                     cai_numero        = factura.CaiNumero,
                     fecha_emision     = factura.FechaEmision,
                     fecha_vencimiento = factura.FechaVencimiento,
@@ -243,10 +251,51 @@ namespace eGestion360Web.Services.Facturacion
             await _db.SaveChangesAsync(ct);
             await transaccion.CommitAsync(ct);
 
-            _log.LogInformation("Factura emitida {Serie}-{Numero} (id {Id}) empresa {Emp} total {Total}",
-                factura.Serie, factura.Numero, factura.IdFactura, factura.IdEmpresa, factura.Total);
+            _log.LogInformation("Factura emitida {Numero} (id {Id}) empresa {Emp} total {Total}",
+                factura.NumeroFiscal, factura.IdFactura, factura.IdEmpresa, factura.Total);
 
             return new EmitirFacturaResult(true, factura.IdFactura, factura.Serie, factura.Numero, Array.Empty<string>());
+        }
+
+        /// <summary>
+        /// Lo que se imprime junto al número, tal como está hoy: la factura lo conserva aunque después cambien los datos del
+        /// emisor, el establecimiento o la autorización.
+        /// </summary>
+        private static string CopiaDeDatosFiscales(FiscalDatosEmisor emisor, NumeroReservado reserva)
+        {
+            var autorizacion = reserva.Autorizacion!;
+            var punto = reserva.Punto!;
+            var establecimiento = punto.Establecimiento;
+
+            return JsonSerializer.Serialize(new
+            {
+                version = 1,
+                emisor = new
+                {
+                    rtn = emisor.Rtn,
+                    razonSocial = emisor.RazonSocial,
+                    nombreComercial = emisor.NombreComercial,
+                    direccion = emisor.Direccion,
+                    telefono = emisor.Telefono,
+                    correo = emisor.Correo
+                },
+                establecimiento = new
+                {
+                    codigo = establecimiento.Codigo,
+                    nombre = establecimiento.Nombre,
+                    direccion = establecimiento.Direccion,
+                    telefono = establecimiento.Telefono
+                },
+                puntoEmision = new { codigo = punto.Codigo, nombre = punto.Nombre, tipo = punto.Tipo },
+                autorizacion = new
+                {
+                    cai = autorizacion.Cai,
+                    modalidad = autorizacion.Modalidad,
+                    rangoInicial = NumeracionFiscal.Componer(reserva.Prefijo, autorizacion.RangoInicial),
+                    rangoFinal = NumeracionFiscal.Componer(reserva.Prefijo, autorizacion.RangoFinal),
+                    fechaLimiteEmision = autorizacion.FechaLimiteEmision.ToString("yyyy-MM-dd")
+                }
+            });
         }
 
         // ──────────────────────────────────────────────────────────────────

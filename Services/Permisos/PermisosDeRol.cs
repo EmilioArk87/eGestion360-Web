@@ -65,7 +65,7 @@ namespace eGestion360Web.Services.Permisos
             ["flota.repuestos"] = "Repuestos", ["flota.seguros"] = "Seguros", ["flota.combustible"] = "Combustible", ["flota.peajes"] = "Peajes",
             ["flota.salarios"] = "Salarios", ["flota.salidas"] = "Control de salidas", ["flota.kpi"] = "Indicadores (KPI)",
             ["catalogos.clientes"] = "Clientes", ["catalogos.tasas_cambio"] = "Tasas de cambio",
-            ["facturacion.factura"] = "Facturas", ["facturacion.nota"] = "Notas de crédito y débito", ["facturacion.pago"] = "Pagos", ["facturacion.cxc"] = "Cuentas por cobrar",
+            ["facturacion.factura"] = "Facturas", ["facturacion.fiscal"] = "Configuración fiscal", ["facturacion.nota"] = "Notas de crédito y débito", ["facturacion.pago"] = "Pagos", ["facturacion.cxc"] = "Cuentas por cobrar",
             ["psicologia.pacientes"] = "Pacientes", ["psicologia.jornadas"] = "Jornadas y brigadas", ["psicologia.atenciones"] = "Atenciones",
             ["psicologia.documentos"] = "Documentos", ["psicologia.catalogos"] = "Catálogos de psicología", ["psicologia.constancias"] = "Constancias",
             ["psicologia.profesionales"] = "Profesionales",

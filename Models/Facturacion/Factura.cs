@@ -37,10 +37,25 @@ namespace eGestion360Web.Models.Facturacion
         [Column("numero")]
         public int? Numero { get; set; }
 
-        /// <summary>CAI (Clave de Autorización de Impresión) que asigna el SAR. Todavía opcional: ver el plan de cumplimiento fiscal.</summary>
+        /// <summary>CAI (Clave de Autorización de Impresión) que asigna el SAR.</summary>
         [StringLength(50)]
         [Column("cai_numero")]
         public string? CaiNumero { get; set; }
+
+        // ── Numeración fiscal (script 054; nulos en las facturas anteriores) ──
+
+        /// <summary>La autorización (CAI) de la que salió el número.</summary>
+        [Column("id_autorizacion")]
+        public int? IdAutorizacion { get; set; }
+
+        /// <summary>Número de 16 dígitos: establecimiento-punto-documento-correlativo.</summary>
+        [StringLength(19)]
+        [Column("numero_fiscal", TypeName = "varchar(19)")]
+        public string? NumeroFiscal { get; set; }
+
+        /// <summary>JSON con los datos que se imprimen, tal como estaban al emitir.</summary>
+        [Column("datos_fiscales")]
+        public string? DatosFiscales { get; set; }
 
         // ── Cliente y fechas ─────────────────────────────────────────────────
 

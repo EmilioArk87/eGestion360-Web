@@ -1,0 +1,75 @@
+@page
+@model eGestion360Web.Pages.Facturacion.Fiscal.CaiModel
+@{
+    ViewData["Title"] = "Registrar CAI";
+}
+
+<div class="container">
+    <nav aria-label="breadcrumb">
+        <ol class="breadcrumb">
+            <li class="breadcrumb-item"><a asp-page="/MainMenu">Menú Principal</a></li>
+            <li class="breadcrumb-item" eg-si-puede-abrir="/Facturacion/Fiscal/Index"><a asp-page="Index">Configuración fiscal</a></li>
+            <li class="breadcrumb-item active" aria-current="page">Registrar CAI</li>
+        </ol>
+    </nav>
+
+    <h2 class="mb-3"><i class="fas fa-key me-2"></i>Registrar CAI</h2>
+    <p class="text-muted">Copie los datos tal como aparecen en la autorización del SAR. Después no se editan: si algo quedó mal, se cancela y se registra de nuevo.</p>
+
+    <form method="post" class="card border-0 shadow-sm">
+        <div class="card-body">
+            <div asp-validation-summary="All" class="alert alert-danger" style="display: @(ViewData.ModelState.ErrorCount > 0 ? "block" : "none")"></div>
+            <div class="row g-3">
+                <div class="col-md-5">
+                    <label asp-for="Input.IdPuntoEmision" class="form-label">Punto de emisión</label>
+                    <select asp-for="Input.IdPuntoEmision" asp-items="Model.Puntos" class="form-select" required>
+                        <option value="">— Seleccionar —</option>
+                    </select>
+                </div>
+                <div class="col-md-3">
+                    <label asp-for="Input.TipoDocumento" class="form-label">Documento</label>
+                    <select asp-for="Input.TipoDocumento" class="form-select">
+                        <option value="factura">Factura (01)</option>
+                    </select>
+                </div>
+                <div class="col-md-4">
+                    <label asp-for="Input.Modalidad" class="form-label">Modalidad</label>
+                    <select asp-for="Input.Modalidad" class="form-select" required>
+                        <option value="">— Seleccionar —</option>
+                        <option value="autoimpresor">Autoimpresor (el sistema numera)</option>
+                        <option value="imprenta">Imprenta (formularios preimpresos)</option>
+                    </select>
+                </div>
+
+                <div class="col-12">
+                    <label asp-for="Input.Cai" class="form-label">CAI</label>
+                    <input asp-for="Input.Cai" class="form-control font-monospace text-uppercase" maxlength="60" autocomplete="off" required />
+                </div>
+
+                <div class="col-md-3">
+                    <label asp-for="Input.RangoInicial" class="form-label">Rango inicial</label>
+                    <input asp-for="Input.RangoInicial" type="number" min="1" max="99999999" class="form-control" required />
+                </div>
+                <div class="col-md-3">
+                    <label asp-for="Input.RangoFinal" class="form-label">Rango final</label>
+                    <input asp-for="Input.RangoFinal" type="number" min="1" max="99999999" class="form-control" required />
+                </div>
+                <div class="col-md-3">
+                    <label asp-for="Input.ProximoNumero" class="form-label">Número que sigue</label>
+                    <input asp-for="Input.ProximoNumero" type="number" min="1" max="99999999" class="form-control" />
+                </div>
+                <div class="col-md-3">
+                    <label asp-for="Input.FechaLimiteEmision" class="form-label">Fecha límite de emisión</label>
+                    <input asp-for="Input.FechaLimiteEmision" type="date" class="form-control" required />
+                </div>
+                <div class="col-12 form-text">
+                    Del rango se escribe solo el correlativo (los últimos 8 dígitos). «Número que sigue» se deja vacío si todavía no usó ninguno del rango.
+                </div>
+            </div>
+        </div>
+        <div class="card-footer bg-white d-flex justify-content-end gap-2">
+            <a asp-page="Index" class="btn btn-outline-secondary">Cancelar</a>
+            <button type="submit" class="btn btn-primary">Registrar</button>
+        </div>
+    </form>
+</div>

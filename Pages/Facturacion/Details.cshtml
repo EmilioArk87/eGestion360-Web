@@ -21,7 +21,7 @@
         <ol class="breadcrumb">
             <li class="breadcrumb-item"><a asp-page="/MainMenu">Menú Principal</a></li>
             <li class="breadcrumb-item"><a asp-page="Index">Facturación</a></li>
-            <li class="breadcrumb-item active">@f.Serie-@(f.Numero?.ToString("D6") ?? "—")</li>
+            <li class="breadcrumb-item active">@NumeracionFiscal.Visible(f.Serie, f.Numero)</li>
         </ol>
     </nav>
 
@@ -37,7 +37,7 @@
         <div>
             <h2 class="mb-1">
                 <i class="fas fa-file-invoice-dollar me-2"></i>
-                Factura @f.Serie-@(f.Numero?.ToString("D6") ?? "—")
+                Factura @NumeracionFiscal.Visible(f.Serie, f.Numero)
                 <span class="badge @BadgeEstado(f.Estado) ms-2">@f.Estado</span>
             </h2>
             <p class="text-muted mb-0">Emitida @f.FechaEmision.ToString("dd/MM/yyyy") · @f.TipoVenta</p>
@@ -85,7 +85,7 @@
                 <div class="card-header bg-light"><strong>Documento</strong></div>
                 <div class="card-body">
                     <dl class="row mb-0 small">
-                        <dt class="col-sm-5">Serie / Número</dt><dd class="col-sm-7"><code>@f.Serie-@(f.Numero?.ToString("D6") ?? "—")</code></dd>
+                        <dt class="col-sm-5">Número</dt><dd class="col-sm-7"><code>@NumeracionFiscal.Visible(f.Serie, f.Numero)</code></dd>
                         <dt class="col-sm-5">CAI</dt><dd class="col-sm-7">@(f.CaiNumero ?? "—")</dd>
                         <dt class="col-sm-5">Tipo venta</dt><dd class="col-sm-7">@f.TipoVenta</dd>
                         @if (f.TipoVenta == "contado" && f.FormaPago != null)

@@ -150,6 +150,13 @@ namespace eGestion360Web.Data
         public DbSet<PagoAplicacion> PagoAplicaciones { get; set; }
         public DbSet<Nota> Notas { get; set; }
 
+        // Configuración fiscal (script 054)
+        public DbSet<FiscalDatosEmisor> FiscalDatosEmisor { get; set; }
+        public DbSet<FiscalEstablecimiento> FiscalEstablecimientos { get; set; }
+        public DbSet<FiscalPuntoEmision> FiscalPuntosEmision { get; set; }
+        public DbSet<FiscalAutorizacion> FiscalAutorizaciones { get; set; }
+        public DbSet<FiscalNumeroAnulado> FiscalNumerosAnulados { get; set; }
+
         // Contabilidad (Fase 2) — script 010_ct_nucleo_contable.sql
         public DbSet<CuentaContable> CuentasContables { get; set; }
         public DbSet<EjercicioFiscal> EjerciciosFiscales { get; set; }

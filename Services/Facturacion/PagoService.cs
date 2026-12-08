@@ -65,16 +65,16 @@ namespace eGestion360Web.Services.Facturacion
                 { errs.Add($"Factura {ap.IdFactura} no existe."); continue; }
 
                 if (fac.IdCliente != input.IdCliente)
-                { errs.Add($"Factura {fac.Serie}-{fac.Numero} pertenece a otro cliente."); continue; }
+                { errs.Add($"Factura {NumeracionFiscal.Visible(fac.Serie, fac.Numero)} pertenece a otro cliente."); continue; }
 
                 if (fac.Estado == FacturaEstado.Anulada || fac.Estado == FacturaEstado.Pagada)
-                { errs.Add($"Factura {fac.Serie}-{fac.Numero} está {fac.Estado}, no admite pago."); continue; }
+                { errs.Add($"Factura {NumeracionFiscal.Visible(fac.Serie, fac.Numero)} está {fac.Estado}, no admite pago."); continue; }
 
                 if (fac.Moneda != (input.Moneda?.ToUpperInvariant() ?? "HNL"))
-                { errs.Add($"Factura {fac.Serie}-{fac.Numero} en moneda {fac.Moneda} no coincide con el pago en {input.Moneda}."); continue; }
+                { errs.Add($"Factura {NumeracionFiscal.Visible(fac.Serie, fac.Numero)} en moneda {fac.Moneda} no coincide con el pago en {input.Moneda}."); continue; }
 
                 if (ap.Monto > fac.SaldoPendiente)
-                { errs.Add($"Aplicación a {fac.Serie}-{fac.Numero} ({ap.Monto:N2}) supera su saldo pendiente ({fac.SaldoPendiente:N2})."); }
+                { errs.Add($"Aplicación a {NumeracionFiscal.Visible(fac.Serie, fac.Numero)} ({ap.Monto:N2}) supera su saldo pendiente ({fac.SaldoPendiente:N2})."); }
             }
 
             if (errs.Count > 0) return new RegistrarPagoResult(false, null, null, null, 0, errs);
@@ -237,13 +237,13 @@ namespace eGestion360Web.Services.Facturacion
                 if (!facturas.TryGetValue(ap.IdFactura, out var fac))
                 { errs.Add($"Factura {ap.IdFactura} no existe."); continue; }
                 if (fac.IdCliente != pago.IdCliente)
-                { errs.Add($"Factura {fac.Serie}-{fac.Numero} pertenece a otro cliente."); continue; }
+                { errs.Add($"Factura {NumeracionFiscal.Visible(fac.Serie, fac.Numero)} pertenece a otro cliente."); continue; }
                 if (fac.Estado == FacturaEstado.Anulada || fac.Estado == FacturaEstado.Pagada)
-                { errs.Add($"Factura {fac.Serie}-{fac.Numero} está {fac.Estado}, no admite pago."); continue; }
+                { errs.Add($"Factura {NumeracionFiscal.Visible(fac.Serie, fac.Numero)} está {fac.Estado}, no admite pago."); continue; }
                 if (fac.Moneda != pago.Moneda)
-                { errs.Add($"Factura {fac.Serie}-{fac.Numero} en moneda {fac.Moneda} ≠ pago en {pago.Moneda}."); continue; }
+                { errs.Add($"Factura {NumeracionFiscal.Visible(fac.Serie, fac.Numero)} en moneda {fac.Moneda} ≠ pago en {pago.Moneda}."); continue; }
                 if (ap.Monto > fac.SaldoPendiente)
-                { errs.Add($"Aplicación a {fac.Serie}-{fac.Numero} ({ap.Monto:N2}) supera saldo ({fac.SaldoPendiente:N2})."); }
+                { errs.Add($"Aplicación a {NumeracionFiscal.Visible(fac.Serie, fac.Numero)} ({ap.Monto:N2}) supera saldo ({fac.SaldoPendiente:N2})."); }
             }
 
             if (errs.Count > 0) return new AplicarPagoResult(false, pago.SaldoFavor, errs);

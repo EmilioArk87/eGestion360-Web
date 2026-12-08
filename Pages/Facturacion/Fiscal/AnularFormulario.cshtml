@@ -1,0 +1,66 @@
+@page
+@model eGestion360Web.Pages.Facturacion.Fiscal.AnularFormularioModel
+@{
+    ViewData["Title"] = "Anular un formulario";
+}
+
+<div class="container">
+    <nav aria-label="breadcrumb">
+        <ol class="breadcrumb">
+            <li class="breadcrumb-item"><a asp-page="/MainMenu">Menú Principal</a></li>
+            <li class="breadcrumb-item" eg-si-puede-abrir="/Facturacion/Fiscal/Index"><a asp-page="Index">Configuración fiscal</a></li>
+            <li class="breadcrumb-item active" aria-current="page">Anular formulario</li>
+        </ol>
+    </nav>
+
+    <h2 class="mb-3"><i class="fas fa-file-circle-xmark me-2"></i>Anular un formulario preimpreso</h2>
+    <p class="text-muted">
+        Para un formulario dañado o mal llenado que no se va a usar. Escriba «ANULADA» sobre él y archívelo; aquí su número queda usado y no se puede deshacer.
+    </p>
+
+    @if (TempData["FiscalMessage"] != null)
+    {
+        <div class="alert alert-success" role="status">@TempData["FiscalMessage"]</div>
+    }
+
+    @if (Model.Puntos.Count == 0)
+    {
+        <div class="alert alert-info">No hay ningún punto de emisión con formularios de imprenta pendientes.</div>
+    }
+    else
+    {
+        <form method="post" class="card border-0 shadow-sm">
+            <div class="card-body">
+                <div asp-validation-summary="All" class="alert alert-danger" style="display: @(ViewData.ModelState.ErrorCount > 0 ? "block" : "none")"></div>
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <label asp-for="Input.IdPuntoEmision" class="form-label">Punto de emisión</label>
+                        <select asp-for="Input.IdPuntoEmision" class="form-select" required>
+                            <option value="">— Seleccionar —</option>
+                            @foreach (var p in Model.Puntos)
+                            {
+                                <option value="@p.IdPuntoEmision">@p.Nombre — sigue el @p.Proximo.ToString("D8")</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="col-md-3">
+                        <label asp-for="Input.Numero" class="form-label">Número del formulario</label>
+                        <input asp-for="Input.Numero" type="number" min="1" max="99999999" class="form-control" autocomplete="off" required />
+                    </div>
+                    <div class="col-md-3">
+                        <label asp-for="Input.FechaDocumento" class="form-label">Fecha del formulario</label>
+                        <input asp-for="Input.FechaDocumento" type="date" class="form-control" required />
+                    </div>
+                    <div class="col-12">
+                        <label asp-for="Input.Motivo" class="form-label">Motivo</label>
+                        <input asp-for="Input.Motivo" class="form-control" maxlength="300" required />
+                    </div>
+                </div>
+            </div>
+            <div class="card-footer bg-white d-flex justify-content-end gap-2">
+                <a asp-page="Index" class="btn btn-outline-secondary">Volver</a>
+                <button type="submit" class="btn btn-warning">Registrar como anulado</button>
+            </div>
+        </form>
+    }
+</div>

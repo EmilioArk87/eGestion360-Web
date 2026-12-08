@@ -108,7 +108,7 @@ namespace eGestion360Web.Pages.Facturacion.Pagos
                 .Select(f => new
                 {
                     id     = f.IdFactura,
-                    doc    = f.Serie + "-" + (f.Numero ?? 0).ToString("D6"),
+                    doc    = NumeracionFiscal.Visible(f.Serie, f.Numero),
                     fecha  = f.FechaEmision,
                     vence  = f.FechaVencimiento,
                     total  = f.Total,

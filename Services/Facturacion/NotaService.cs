@@ -100,7 +100,7 @@ namespace eGestion360Web.Services.Facturacion
                     nota_id         = nota.IdNota,
                     tipo            = tipo,
                     factura_id      = factura.IdFactura,
-                    factura_numero  = factura.Serie + "-" + factura.Numero,
+                    factura_numero  = factura.NumeroFiscal ?? factura.Serie + "-" + factura.Numero,
                     cliente_id      = factura.IdCliente,
                     monto           = nota.Monto,
                     moneda          = nota.Moneda,

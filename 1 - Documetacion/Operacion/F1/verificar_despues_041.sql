@@ -6,7 +6,8 @@
 --                columnas, claves unicas, restricciones CHECK y claves foraneas, todas habilitadas y confiables;
 --              * el catalogo sembrado (valores sembrados: 72 permisos; 17 de plataforma, 9 de administracion, 28 de flota, 8 de catalogos
 --                y 10 de facturacion; 44 con casilla legada; el 043 suma 19 de psicologia, el 046 uno de plataforma y uno de
---                administracion, y el 049 seis de plataforma) y que ningun permiso tiene un ambito que no corresponde a su modulo;
+--                administracion, el 049 seis de plataforma y el 054 dos de facturacion) y que ningun permiso tiene un ambito que no
+--                corresponde a su modulo;
 --              * las 9 plantillas de rol (tres por modulo) y sus permisos (valores sembrados: 102);
 --              * dbo.rol_permisos: sus 5 predicados en seg.pol_tenant (1 filtro y 4 bloqueos, todos con seg.fn_tenant_actual), que ninguna
 --                fila es de ambito plataforma, que una conexion SIN tenant ve 0 filas aunque la tabla tenga filas reales (prueba
@@ -33,6 +34,8 @@ DECLARE @con043 INT = CASE WHEN EXISTS (SELECT 1 FROM dbo.modulos WHERE codigo =
 DECLARE @con046 INT = 0;   -- se calcula abajo, solo si saas.permisos existe
 -- El script 049 (consola del operador, F1.9a) agrega 6 permisos de plataforma sin casilla legada.
 DECLARE @con049 INT = 0;   -- se calcula abajo, solo si saas.permisos existe
+-- El script 054 (configuracion fiscal) agrega 2 permisos de modulo sin casilla legada, que tambien entran a la plantilla de facturacion.
+DECLARE @con054 INT = 0;   -- se calcula abajo, solo si saas.permisos existe
 
 DECLARE @permisos INT, @unicos INT, @plataforma INT, @administracion INT, @flota INT, @catalogos INT, @facturacion INT,
         @ambito_plat INT, @ambito_emp INT, @ambito_mod INT, @con_casilla INT, @ambito_mal INT, @sin_modulo NVARCHAR(400),
@@ -44,6 +47,7 @@ IF @hay_tablas = 1
 BEGIN
     SET @con046 = CASE WHEN EXISTS (SELECT 1 FROM saas.permisos WHERE codigo IN ('administracion.auditoria.ver', 'plataforma.auditoria.ver')) THEN 1 ELSE 0 END;
     SET @con049 = CASE WHEN EXISTS (SELECT 1 FROM saas.permisos WHERE modulo = 'plataforma' AND recurso IN ('suscriptores', 'accesos')) THEN 1 ELSE 0 END;
+    SET @con054 = CASE WHEN EXISTS (SELECT 1 FROM saas.permisos WHERE modulo = 'facturacion' AND recurso = 'fiscal') THEN 1 ELSE 0 END;
 
     SELECT @permisos = COUNT(*), @unicos = COUNT(DISTINCT codigo),
            @plataforma = SUM(CASE WHEN modulo = 'plataforma' THEN 1 ELSE 0 END),
@@ -157,11 +161,11 @@ r (orden, comprobacion, esperado, obtenido) AS (
               CONCAT((SELECT SUM(ok) FROM fkn), N' de ', (SELECT COUNT(*) FROM fkn))),
         (150, N'Claves unicas de apoyo y de codigo (5)', N'5 de 5', CONCAT((SELECT SUM(ok) FROM uqn), N' de ', (SELECT COUNT(*) FROM uqn))),
         -- 2xx: el catalogo (valores sembrados)
-        (210, N'Permisos en el catalogo (valores sembrados; +19 si ya esta el 043; +2 si ya esta el 046; +6 si ya esta el 049)', CAST(72 + 19 * @con043 + 2 * @con046 + 6 * @con049 AS NVARCHAR(400)), COALESCE(CAST(@permisos AS NVARCHAR(400)), N'no existe')),
+        (210, N'Permisos en el catalogo (valores sembrados; +19 si ya esta el 043; +2 si ya esta el 046; +6 si ya esta el 049; +2 si ya esta el 054)', CAST(72 + 19 * @con043 + 2 * @con046 + 6 * @con049 + 2 * @con054 AS NVARCHAR(400)), COALESCE(CAST(@permisos AS NVARCHAR(400)), N'no existe')),
         (220, N'Codigos de permiso repetidos', N'0', COALESCE(CAST(@permisos - @unicos AS NVARCHAR(400)), N'no existe')),
-        (230, N'Permisos por modulo: plataforma / administracion / flota / catalogos / facturacion (valores sembrados; +1 y +1 si ya esta el 046; +6 de plataforma si ya esta el 049)', CONCAT(17 + @con046 + 6 * @con049, N' / ', 9 + @con046, N' / 28 / 8 / 10'),
+        (230, N'Permisos por modulo: plataforma / administracion / flota / catalogos / facturacion (valores sembrados; +1 y +1 si ya esta el 046; +6 de plataforma si ya esta el 049; +2 de facturacion si ya esta el 054)', CONCAT(17 + @con046 + 6 * @con049, N' / ', 9 + @con046, N' / 28 / 8 / ', 10 + 2 * @con054),
               CASE WHEN @permisos IS NULL THEN N'no existe' ELSE CONCAT(@plataforma, N' / ', @administracion, N' / ', @flota, N' / ', @catalogos, N' / ', @facturacion) END),
-        (240, N'Permisos por ambito: plataforma / empresa / modulo (valores sembrados; +19 de modulo si ya esta el 043; +1 y +1 si ya esta el 046; +6 de plataforma si ya esta el 049)', CONCAT(17 + @con046 + 6 * @con049, N' / ', 9 + @con046, N' / ', 46 + 19 * @con043),
+        (240, N'Permisos por ambito: plataforma / empresa / modulo (valores sembrados; +19 de modulo si ya esta el 043; +1 y +1 si ya esta el 046; +6 de plataforma si ya esta el 049; +2 de modulo si ya esta el 054)', CONCAT(17 + @con046 + 6 * @con049, N' / ', 9 + @con046, N' / ', 46 + 19 * @con043 + 2 * @con054),
               CASE WHEN @permisos IS NULL THEN N'no existe' ELSE CONCAT(@ambito_plat, N' / ', @ambito_emp, N' / ', @ambito_mod) END),
         (250, N'Permisos con casilla legada, para migrar los roles (valores sembrados; +19 si ya esta el 043)', CAST(44 + 19 * @con043 AS NVARCHAR(400)), COALESCE(CAST(@con_casilla AS NVARCHAR(400)), N'no existe')),
         (260, N'Permisos cuyo ambito no corresponde a su modulo', N'0', COALESCE(CAST(@ambito_mal AS NVARCHAR(400)), N'no existe')),
@@ -169,7 +173,7 @@ r (orden, comprobacion, esperado, obtenido) AS (
         -- 3xx: las plantillas de rol (valores sembrados)
         (310, N'Plantillas de rol: tres por modulo con permisos (flota, catalogos y facturacion; +3 de psicologia si ya esta el 043)', CAST(9 + 3 * @con043 AS NVARCHAR(400)), COALESCE(CAST(@plantillas AS NVARCHAR(400)), N'no existe')),
         (320, N'Plantillas administrador, operador y consulta de cada modulo, todas presentes', CAST(9 + 3 * @con043 AS NVARCHAR(400)), COALESCE(CAST(@plantillas_ok AS NVARCHAR(400)), N'no existe')),
-        (330, N'Permisos de plantilla en total (administrador = todos; operador = ver, crear y editar; consulta = ver; +42 si ya esta el 043)', CAST(102 + 42 * @con043 AS NVARCHAR(400)),
+        (330, N'Permisos de plantilla en total (administrador = todos; operador = ver, crear y editar; consulta = ver; +42 si ya esta el 043; +2 si ya esta el 054)', CAST(102 + 42 * @con043 + 2 * @con054 AS NVARCHAR(400)),
               COALESCE(CAST(@plantilla_permisos AS NVARCHAR(400)), N'no existe')),
         (340, N'Permisos de plantilla de otro modulo o de ambito que no es modulo', N'0', COALESCE(CAST(@plantilla_modulo_mal AS NVARCHAR(400)), N'no existe')),
         -- 4xx: permisos de los roles y RLS

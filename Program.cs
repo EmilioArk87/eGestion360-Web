@@ -127,6 +127,7 @@ builder.Services.AddHostedService<OutboxDispatcherBackgroundService>();
 builder.Services.AddScoped<IFacturacionService, FacturacionService>();
 builder.Services.AddScoped<IPagoService, PagoService>();
 builder.Services.AddScoped<INotaService, NotaService>();
+builder.Services.AddScoped<IConfiguracionFiscalService, ConfiguracionFiscalService>();   // script 054: emisor, establecimientos, puntos de emisión y CAI
 
 // ── Personas (persona maestra: scripts 014 a 018) ──────────────────────────
 // Reglas de validación parametrizables en la sección "Personas:Validacion" (si no existe, valen los defaults).

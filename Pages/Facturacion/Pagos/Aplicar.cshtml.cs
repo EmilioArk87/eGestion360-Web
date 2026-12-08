@@ -103,7 +103,7 @@ namespace eGestion360Web.Pages.Facturacion.Pagos
                 .Select(f => new FacturaPendiente
                 {
                     IdFactura = f.IdFactura,
-                    Doc       = f.Serie + "-" + (f.Numero ?? 0).ToString("D6"),
+                    Doc       = NumeracionFiscal.Visible(f.Serie, f.Numero),
                     FechaEmision = f.FechaEmision,
                     FechaVencimiento = f.FechaVencimiento,
                     Total = f.Total,

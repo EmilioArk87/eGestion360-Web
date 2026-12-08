@@ -19,6 +19,16 @@ namespace eGestion360Web.Data.Configuracion
                   .HasDatabaseName("IX_facturas_empresa_cliente_estado");
             entity.HasIndex(e => new { e.IdEmpresa, e.FechaEmision })
                   .HasDatabaseName("IX_facturas_empresa_fecha");
+            entity.HasIndex(e => new { e.IdEmpresa, e.NumeroFiscal })
+                  .IsUnique()
+                  .HasFilter("[numero_fiscal] IS NOT NULL")
+                  .HasDatabaseName("UX_facturas_empresa_numero_fiscal");
+
+            entity.HasOne<FiscalAutorizacion>()
+                  .WithMany()
+                  .HasForeignKey(e => e.IdAutorizacion)
+                  .OnDelete(DeleteBehavior.Restrict)
+                  .IsRequired(false);
 
             entity.HasOne(e => e.Empresa)
                   .WithMany()
