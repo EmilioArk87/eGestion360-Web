@@ -112,6 +112,66 @@
             </div>
         </div>
 
+        @* ── Comprador: qué se pide depende de su tipo (Art. 11) ──────────── *@
+        <div class="card border-0 shadow-sm mb-3">
+            <div class="card-header bg-light"><strong>Comprador</strong></div>
+            <div class="card-body">
+                <div class="row g-3">
+                    <div class="col-md-4">
+                        <label asp-for="Input.TipoAdquirente" class="form-label">Tipo de comprador</label>
+                        <select asp-for="Input.TipoAdquirente" id="tipoAdquirente" class="form-select">
+                            <option value="">— Elija primero el cliente —</option>
+                            <option value="consumidor_final">Consumidor final</option>
+                            <option value="credito_fiscal">Con crédito fiscal</option>
+                            <option value="exonerado">Exonerado</option>
+                        </select>
+                    </div>
+
+                    <div class="col-md-8 d-none" data-comprador="consumidor_final">
+                        <label asp-for="Input.AdquirenteNombre" class="form-label">Nombres y apellidos</label>
+                        <input asp-for="Input.AdquirenteNombre" id="compradorNombre" class="form-control" maxlength="200" placeholder="CONSUMIDOR FINAL" autocomplete="off" />
+                    </div>
+                    <div class="col-md-4 d-none" data-comprador="consumidor_final">
+                        <label asp-for="Input.AdquirenteTipoDocumento" class="form-label">Tipo de documento</label>
+                        <select asp-for="Input.AdquirenteTipoDocumento" class="form-select">
+                            <option value="DNI">DNI</option>
+                            <option value="RTN">RTN</option>
+                            <option value="PASAPORTE">Pasaporte</option>
+                            <option value="CARNE_RESIDENTE">Carné de residente</option>
+                        </select>
+                    </div>
+                    <div class="col-md-4 d-none" data-comprador="consumidor_final">
+                        <label asp-for="Input.AdquirenteDocumento" class="form-label">Número de documento</label>
+                        <input asp-for="Input.AdquirenteDocumento" id="compradorDocumento" class="form-control" maxlength="50" autocomplete="off" />
+                    </div>
+
+                    <div class="col-md-5 d-none" data-comprador="credito_fiscal exonerado">
+                        <div class="form-label">Nombre o razón social</div>
+                        <div class="form-control-plaintext fw-semibold" id="compradorRazon">@Model.Comprador?.Nombre</div>
+                    </div>
+                    <div class="col-md-3 d-none" data-comprador="credito_fiscal exonerado">
+                        <label asp-for="Input.AdquirenteRtn" class="form-label">RTN (14 dígitos)</label>
+                        <input asp-for="Input.AdquirenteRtn" id="compradorRtn" class="form-control" maxlength="20" inputmode="numeric" autocomplete="off" />
+                    </div>
+
+                    <div class="col-md-4 d-none" data-comprador="exonerado">
+                        <label asp-for="Input.OrdenCompraExenta" class="form-label">N.º de Orden de Compra Exenta</label>
+                        <input asp-for="Input.OrdenCompraExenta" id="compradorOrden" class="form-control" maxlength="40" autocomplete="off" />
+                    </div>
+                    <div class="col-md-4 d-none" data-comprador="exonerado">
+                        <label asp-for="Input.ConstanciaExonerado" class="form-label">N.º de Constancia de Exonerados</label>
+                        <input asp-for="Input.ConstanciaExonerado" id="compradorConstancia" class="form-control" maxlength="40" autocomplete="off" />
+                    </div>
+                    <div class="col-md-4 d-none" data-comprador="exonerado">
+                        <label asp-for="Input.RegistroAgroindustrial" class="form-label">N.º de registro agroindustrial (SAG)</label>
+                        <input asp-for="Input.RegistroAgroindustrial" id="compradorRegistro" class="form-control" maxlength="40" autocomplete="off" />
+                    </div>
+
+                    <div class="col-12 small text-muted" id="compradorAyuda" aria-live="polite"></div>
+                </div>
+            </div>
+        </div>
+
         @* ── Detalle ──────────────────────────────────────────────────────── *@
         <div class="card border-0 shadow-sm mb-3">
             <div class="card-header bg-light d-flex justify-content-between align-items-center">
@@ -172,6 +232,8 @@
                             <dt class="col-7 text-end">ISV 15%</dt><dd class="col-5 text-end" id="t-isv15">0.00</dd>
                             <dt class="col-7 text-end">ISV 18%</dt><dd class="col-5 text-end" id="t-isv18">0.00</dd>
                             <dt class="col-7 text-end">Exento</dt><dd class="col-5 text-end" id="t-exento">0.00</dd>
+                            <dt class="col-7 text-end">Exonerado</dt><dd class="col-5 text-end" id="t-exonerado">0.00</dd>
+                            <dt class="col-7 text-end">Alícuota cero</dt><dd class="col-5 text-end" id="t-tasacero">0.00</dd>
                             <dt class="col-7 text-end">Retención</dt><dd class="col-5 text-end" id="t-ret">0.00</dd>
                             <dt class="col-7 text-end fs-5 border-top pt-2 mt-1">TOTAL</dt>
                             <dd class="col-5 text-end fs-5 fw-bold border-top pt-2 mt-1" id="t-total">0.00</dd>
@@ -202,6 +264,73 @@
             ((Microsoft.AspNetCore.Mvc.Rendering.SelectList)ViewData["Impuestos"]!)
                 .Select(o => new { Id = int.Parse(o.Value), Display = o.Text }).ToList()
         ));
+
+        const IMPUESTOS_TASA_CERO = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.ImpuestosDeTasaCero));
+
+        // ── Comprador: lo que se pide depende de su tipo; las reglas las aplica el servidor (ReglasDelAdquirente) ──
+        const MONTO_IDENTIFICACION = @Model.MontoIdentificacion.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        let comprador = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(
+            Model.Comprador, new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web)));
+        let pedidoComprador = 0;
+        let superaElMonto = false;
+        const tipoAdquirente = document.getElementById('tipoAdquirente');
+
+        function mostrarComprador() {
+            tipoAdquirente.querySelector('option[value="exonerado"]').disabled = !comprador?.puedeSerExonerado;
+            const tipo = tipoAdquirente.value;
+            document.querySelectorAll('[data-comprador]').forEach(el =>
+                el.classList.toggle('d-none', !el.dataset.comprador.split(' ').includes(tipo)));
+            document.getElementById('compradorRazon').textContent = comprador?.nombre ?? '';
+            ayudaComprador();
+        }
+
+        function ayudaComprador() {
+            const ayuda = document.getElementById('compradorAyuda');
+            const monto = MONTO_IDENTIFICACION.toLocaleString('en-US', { minimumFractionDigits: 2 });
+            const textos = {
+                consumidor_final: superaElMonto
+                    ? `Esta venta supera L ${monto}: el nombre y el documento del comprador son obligatorios.`
+                    : `Si deja vacíos el nombre y el número, la factura dirá CONSUMIDOR FINAL. Son obligatorios cuando la venta supera L ${monto}.`,
+                credito_fiscal: 'La factura lleva el nombre y el RTN del cliente.',
+                exonerado: 'No se cobra ISV: lo gravado sale como exonerado. Escriba al menos uno de los tres números.'
+            };
+            ayuda.textContent = textos[tipoAdquirente.value] ?? '';
+            const aviso = tipoAdquirente.value === 'consumidor_final' && superaElMonto;
+            ayuda.classList.toggle('text-danger', aviso);
+            ayuda.classList.toggle('text-muted', !aviso);
+        }
+
+        // Al cambiar de cliente se descarta lo escrito del anterior y se propone lo de su ficha
+        async function cargarComprador(idCliente) {
+            const pedido = ++pedidoComprador;
+            comprador = null;
+            tipoAdquirente.value = '';
+            ['compradorNombre', 'compradorDocumento', 'compradorRtn', 'compradorOrden', 'compradorConstancia', 'compradorRegistro']
+                .forEach(id => document.getElementById(id).value = '');
+            mostrarComprador();
+            recalcAll();
+            if (!idCliente) return;
+
+            let datos = null;
+            try {
+                const respuesta = await fetch(`?handler=Comprador&idCliente=${encodeURIComponent(idCliente)}`, { headers: { Accept: 'application/json' } });
+                if (respuesta.ok) datos = await respuesta.json();
+            } catch { /* sin datos: abajo se avisa */ }
+            if (pedido !== pedidoComprador) return;   // llegó tarde: ya se eligió otro cliente
+
+            if (!datos) {
+                document.getElementById('compradorAyuda').textContent = 'No se pudieron leer los datos del cliente: al emitir se usarán los de su ficha.';
+                return;
+            }
+            comprador = datos;
+            mostrarComprador();   // habilita "Exonerado" antes de elegirlo
+            tipoAdquirente.value = datos.tipo;
+            document.getElementById('compradorRtn').value = datos.rtn ?? '';
+            document.getElementById('compradorConstancia').value = datos.constancia ?? '';
+            document.getElementById('compradorRegistro').value = datos.registro ?? '';
+            mostrarComprador();
+            recalcAll();
+        }
 
         // ── Punto de emisión: qué número y qué CAI le tocan (lo decide el servidor; aquí solo se muestra) ──
         const PUNTOS = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.Puntos));
@@ -364,20 +493,25 @@
             const excede = descuento > subtotal;
             const cuotas = prorratear(bases, excede ? subtotal : descuento);
 
-            let base = 0n, isv15 = 0n, isv18 = 0n, exento = 0n;
+            let base = 0n, isv15 = 0n, isv18 = 0n, exento = 0n, exonerado = 0n, tasaCero = 0n;
+            const esExonerado = tipoAdquirente.value === 'exonerado';
             const tasasNoAdmitidas = new Set();
             filas.forEach((tr, i) => {
-                const tasa = parseImpuestoTasa(tr.querySelector('.fld-imp'));
+                const selector = tr.querySelector('.fld-imp');
+                const tasa = parseImpuestoTasa(selector);
+                const gravada = tasa === 15 || tasa === 18;
                 const neta = bases[i] - cuotas[i];
-                const impuesto = dividir(neta * enDiezmilesimas(tasa), 1000000n);
+                const impuesto = esExonerado && gravada ? 0n : dividir(neta * enDiezmilesimas(tasa), 1000000n);
                 tr.querySelector('.fld-out-base').textContent  = formatear(neta);
                 tr.querySelector('.fld-out-imp').textContent   = formatear(impuesto);
                 tr.querySelector('.fld-out-total').textContent = formatear(neta + impuesto);
                 base += neta;
-                if (tasa === 15) isv15 += impuesto;
+                if (gravada && esExonerado) exonerado += neta;
+                else if (tasa === 15) isv15 += impuesto;
                 else if (tasa === 18) isv18 += impuesto;
-                else if (tasa === 0) exento += neta;
-                else tasasNoAdmitidas.add(tasa);
+                else if (tasa !== 0) tasasNoAdmitidas.add(tasa);
+                else if (IMPUESTOS_TASA_CERO.includes(Number(selector.value))) tasaCero += neta;
+                else exento += neta;
             });
             const retencion = enCentavos(document.getElementById('retencion').value);
 
@@ -387,6 +521,8 @@
             document.getElementById('t-isv15').textContent    = formatear(isv15);
             document.getElementById('t-isv18').textContent    = formatear(isv18);
             document.getElementById('t-exento').textContent   = formatear(exento);
+            document.getElementById('t-exonerado').textContent = formatear(exonerado);
+            document.getElementById('t-tasacero').textContent  = formatear(tasaCero);
             document.getElementById('t-ret').textContent      = formatear(retencion);
             document.getElementById('t-total').textContent    = formatear(base + isv15 + isv18 - retencion);
 
@@ -395,8 +531,23 @@
             if (excede) avisos.push('El descuento global no puede superar el subtotal.');
             tasasNoAdmitidas.forEach(t => avisos.push(`La tasa de ${t} % no está admitida; use exento, 15 % o 18 %.`));
             document.getElementById('t-aviso').textContent = avisos.join(' ');
+
+            // Aviso del monto del consumidor final, en lempiras (el servidor lo vuelve a medir al emitir)
+            const moneda = (document.getElementById('Input_Moneda').value || 'HNL').trim().toUpperCase();
+            const cambio = moneda === 'HNL' ? 1 : (Number(document.getElementById('Input_TipoCambio').value) || 1);
+            superaElMonto = Math.round(Number(base + isv15 + isv18) * cambio) > Math.round(MONTO_IDENTIFICACION * 100);
+            ayudaComprador();
         }
         document.getElementById('descuentoGlobal').addEventListener('input', recalcAll);
         document.getElementById('retencion').addEventListener('input', recalcAll);
+        document.getElementById('Input_Moneda').addEventListener('input', recalcAll);
+        document.getElementById('Input_TipoCambio').addEventListener('input', recalcAll);
+        tipoAdquirente.addEventListener('change', () => { mostrarComprador(); recalcAll(); });
+        document.getElementById('Input_IdCliente').addEventListener('change', ev => cargarComprador(ev.target.value));
+
+        // Al volver de un rechazo se conserva lo escrito; solo se muestran los campos que aplican
+        if (comprador && !tipoAdquirente.value) tipoAdquirente.value = comprador.tipo;
+        mostrarComprador();
+        recalcAll();
     </script>
 }

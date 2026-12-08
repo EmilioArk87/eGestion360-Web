@@ -9,7 +9,10 @@ using eGestion360Web.Services.Auditoria;
 
 namespace eGestion360Web.Services.Facturacion
 {
-    public sealed record DatosDeEmisor(string? Rtn, string? RazonSocial, string? NombreComercial, string? Direccion, string? Telefono, string? Correo);
+    /// <param name="MontoIdentificacion">Nulo = no se cambia (una empresa nueva queda con el del reglamento).</param>
+    public sealed record DatosDeEmisor(
+        string? Rtn, string? RazonSocial, string? NombreComercial, string? Direccion, string? Telefono, string? Correo,
+        decimal? MontoIdentificacion = null);
 
     public sealed record DatosDeEstablecimiento(int IdEstablecimiento, string? Codigo, string? Nombre, string? Direccion, string? Telefono, bool Activo);
 
@@ -176,6 +179,9 @@ namespace eGestion360Web.Services.Facturacion
             var telefono = Opcional(datos.Telefono, 30, "El teléfono", errores);
             var correo = Opcional(datos.Correo, 150, "El correo", errores);
             if (correo is not null && !MailAddress.TryCreate(correo, out _)) errores.Add("El correo no tiene un formato válido.");
+            var monto = datos.MontoIdentificacion;
+            if (monto is { } m && (m <= 0m || m > 1_000_000_000m || decimal.Round(m, 2) != m))
+                errores.Add("El monto para identificar al consumidor final es mayor que 0, con 2 decimales como máximo.");
             if (errores.Count > 0) return ResultadoFiscal.Mal(errores);
 
             var emisor = await _db.FiscalDatosEmisor.FirstOrDefaultAsync(e => e.IdEmpresa == idEmpresa, ct);
@@ -197,10 +203,11 @@ namespace eGestion360Web.Services.Facturacion
             emisor.Direccion = direccion;
             emisor.Telefono = telefono;
             emisor.Correo = correo;
+            if (monto is not null) emisor.MontoIdentificacionConsumidor = monto.Value;
 
             if (!await GuardarSinRepetirAsync(ct)) return ResultadoFiscal.Mal("Otra persona guardó los datos del emisor a la vez. Vuelva a abrir la pantalla.");
 
-            await AuditarAsync(TiposDeEvento.FiscalEmisor, idEmpresa, "emisor_fiscal", emisor.IdDatosEmisor, new { rtn, razonSocial = razon }, ct);
+            await AuditarAsync(TiposDeEvento.FiscalEmisor, idEmpresa, "emisor_fiscal", emisor.IdDatosEmisor, new { rtn, razonSocial = razon, montoIdentificacion = emisor.MontoIdentificacionConsumidor }, ct);
             return ResultadoFiscal.Bien(emisor.IdDatosEmisor);
         }
 

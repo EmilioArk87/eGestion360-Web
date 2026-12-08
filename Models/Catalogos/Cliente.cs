@@ -57,6 +57,25 @@ namespace eGestion360Web.Models.Catalogos
         [Column("identificador_fiscal")]
         public string? IdentificadorFiscal { get; set; }
 
+        /// <summary>
+        /// Cómo se le factura por defecto (script 055): consumidor_final, credito_fiscal o exonerado. Nulo = según tenga RTN o no.
+        /// Solo a un cliente marcado como exonerado se le puede facturar sin ISV por exoneración.
+        /// </summary>
+        [StringLength(20)]
+        [Display(Name = "Comprador al facturar")]
+        [Column("tipo_adquirente", TypeName = "varchar(20)")]
+        public string? TipoAdquirente { get; set; }
+
+        [StringLength(40)]
+        [Display(Name = "N.º de constancia del Registro de Exonerados")]
+        [Column("constancia_exonerado")]
+        public string? ConstanciaExonerado { get; set; }
+
+        [StringLength(40)]
+        [Display(Name = "N.º de registro agroindustrial (SAG)")]
+        [Column("registro_agroindustrial")]
+        public string? RegistroAgroindustrial { get; set; }
+
         [StringLength(100)]
         [Display(Name = "Correo electrónico")]
         [Column("email")]

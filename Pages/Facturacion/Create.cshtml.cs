@@ -36,6 +36,17 @@ namespace eGestion360Web.Pages.Facturacion
             public decimal TipoCambio { get; set; } = 1m;
             public int IdPuntoEmision { get; set; }
             public int? NumeroImpreso { get; set; }
+
+            // Comprador: solo cuenta lo que pide su tipo. El nombre y documento son del consumidor final; el RTN, de los demás.
+            public string? TipoAdquirente { get; set; }
+            public string? AdquirenteNombre { get; set; }
+            public string? AdquirenteTipoDocumento { get; set; }
+            public string? AdquirenteDocumento { get; set; }
+            public string? AdquirenteRtn { get; set; }
+            public string? OrdenCompraExenta { get; set; }
+            public string? ConstanciaExonerado { get; set; }
+            public string? RegistroAgroindustrial { get; set; }
+
             public string? Observaciones { get; set; }
             public decimal DescuentoGlobal { get; set; }
             public decimal Retencion { get; set; }
@@ -59,6 +70,15 @@ namespace eGestion360Web.Pages.Facturacion
             await CargarListasAsync(AuthHelper.GetEmpresaId(HttpContext) ?? 0);
             if (Puntos.Count == 1) Input.IdPuntoEmision = Puntos[0].IdPuntoEmision;
             return Page();
+        }
+
+        /// <summary>Lo que la pantalla necesita saber del cliente elegido para pedir los datos del comprador.</summary>
+        public async Task<IActionResult> OnGetCompradorAsync(int idCliente)
+        {
+            if (!AuthHelper.IsAuthenticated(HttpContext)) return RedirectToPage("/Login");
+
+            var comprador = await CompradorAsync(AuthHelper.GetEmpresaId(HttpContext) ?? 0, idCliente);
+            return comprador is null ? NotFound() : new JsonResult(comprador);
         }
 
         public async Task<IActionResult> OnPostAsync()
@@ -85,6 +105,14 @@ namespace eGestion360Web.Pages.Facturacion
                 TipoCambio      = Input.TipoCambio,
                 IdPuntoEmision  = Input.IdPuntoEmision,
                 NumeroImpreso   = Input.NumeroImpreso,
+                TipoAdquirente  = Input.TipoAdquirente,
+                Adquirente      = new DatosDelAdquirente(
+                    Input.AdquirenteNombre,
+                    Input.AdquirenteTipoDocumento,
+                    Input.TipoAdquirente == TiposDeAdquirente.ConsumidorFinal ? Input.AdquirenteDocumento : Input.AdquirenteRtn,
+                    Input.OrdenCompraExenta,
+                    Input.ConstanciaExonerado,
+                    Input.RegistroAgroindustrial),
                 Observaciones   = Input.Observaciones,
                 DescuentoGlobal = Input.DescuentoGlobal,
                 Retencion       = Input.Retencion,
@@ -132,10 +160,50 @@ namespace eGestion360Web.Pages.Facturacion
         /// <summary>Qué falta para poder emitir; nulo si ya se puede.</summary>
         public string? FaltaParaEmitir { get; private set; }
 
+        /// <summary>Una venta a consumidor final que lo supere (en lempiras) exige nombre y documento.</summary>
+        public decimal MontoIdentificacion { get; private set; } = FiscalDatosEmisor.MontoIdentificacionPorDefecto;
+
+        /// <summary>Impuestos de tasa 0 que son de alícuota cero y no exentos.</summary>
+        public List<int> ImpuestosDeTasaCero { get; private set; } = new();
+
+        /// <summary>El comprador del cliente ya elegido (al volver de un rechazo); nulo si no hay cliente.</summary>
+        public CompradorDelCliente? Comprador { get; private set; }
+
+        public sealed record CompradorDelCliente(
+            string Tipo, bool PuedeSerExonerado, string Nombre, string? Rtn, string? Constancia, string? Registro);
+
+        private async Task<CompradorDelCliente?> CompradorAsync(int idEmpresa, int idCliente)
+        {
+            var c = await _db.Clientes.AsNoTracking()
+                .Where(x => x.IdCliente == idCliente && x.IdEmpresa == idEmpresa && !x.Eliminado)
+                .Select(x => new { x.RazonSocial, x.IdentificadorFiscal, x.TipoAdquirente, x.ConstanciaExonerado, x.RegistroAgroindustrial })
+                .FirstOrDefaultAsync();
+            if (c is null) return null;
+
+            var exonerado = c.TipoAdquirente == TiposDeAdquirente.Exonerado;
+            return new CompradorDelCliente(
+                ReglasDelAdquirente.TipoPorDefecto(c.TipoAdquirente, c.IdentificadorFiscal),
+                exonerado,
+                c.RazonSocial,
+                ReglasDelAdquirente.RtnValido(c.IdentificadorFiscal) ? c.IdentificadorFiscal : null,
+                exonerado ? c.ConstanciaExonerado : null,
+                exonerado ? c.RegistroAgroindustrial : null);
+        }
+
         private async Task CargarListasAsync(int idEmpresa)
         {
             Puntos = await _fiscal.PuntosParaEmitirAsync(idEmpresa, TipoDocumentoFiscal.Factura);
-            if (!await _db.FiscalDatosEmisor.AnyAsync(e => e.IdEmpresa == idEmpresa))
+            var monto = await _db.FiscalDatosEmisor.Where(e => e.IdEmpresa == idEmpresa)
+                .Select(e => (decimal?)e.MontoIdentificacionConsumidor)
+                .FirstOrDefaultAsync();
+            if (monto is not null) MontoIdentificacion = monto.Value;
+            if (Input.IdCliente > 0) Comprador = await CompradorAsync(idEmpresa, Input.IdCliente);
+            ImpuestosDeTasaCero = await _db.Impuestos
+                .Where(i => i.IdEmpresa == idEmpresa && i.EsTasaCero && !i.Eliminado)
+                .Select(i => i.IdImpuesto)
+                .ToListAsync();
+
+            if (monto is null)
                 FaltaParaEmitir = "Faltan los datos del emisor.";
             else if (Puntos.Count == 0)
                 FaltaParaEmitir = "Ningún punto de emisión tiene un CAI vigente con números disponibles.";

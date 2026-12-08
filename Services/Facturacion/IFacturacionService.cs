@@ -10,7 +10,7 @@ namespace eGestion360Web.Services.Facturacion
     {
         /// <summary>
         /// Emite una factura definitiva:
-        ///   1. Valida (cliente, líneas, forma/condición de pago según tipo_venta).
+        ///   1. Valida (cliente, líneas, forma/condición de pago según tipo_venta y datos del comprador según su tipo).
         ///   2. Recalcula totales server-side desde el detalle.
         ///   3. Reserva el siguiente número del CAI del punto de emisión (en imprenta, el del formulario tiene que ser ese).
         ///   4. Publica evento factura.emitida.contado o factura.emitida.credito.
@@ -38,6 +38,12 @@ namespace eGestion360Web.Services.Facturacion
         public string Moneda { get; set; } = "HNL";
         public decimal TipoCambio { get; set; } = 1m;
         public int IdPuntoEmision { get; set; }
+
+        /// <summary>consumidor_final, credito_fiscal o exonerado; nulo = el que corresponda según la ficha del cliente.</summary>
+        public string? TipoAdquirente { get; set; }
+
+        /// <summary>Lo escrito sobre el comprador; solo cuenta lo que pide su tipo.</summary>
+        public DatosDelAdquirente Adquirente { get; set; } = new();
 
         /// <summary>Correlativo escrito en el formulario preimpreso (modalidad imprenta); con autoimpresor se ignora.</summary>
         public int? NumeroImpreso { get; set; }

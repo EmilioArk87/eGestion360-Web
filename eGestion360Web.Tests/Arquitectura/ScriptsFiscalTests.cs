@@ -59,7 +59,11 @@ namespace eGestion360Web.Tests.Arquitectura
                 var entidad = db.Model.GetEntityTypes().Single(e => e.GetTableName() == tabla);
                 var id = StoreObjectIdentifier.Table(tabla, entidad.GetSchema());
                 Assert.True(typeof(ITenantEntity).IsAssignableFrom(entidad.ClrType), entidad.ClrType.Name + " debe ser ITenantEntity.");
-                Assert.Equal(delScript[tabla], entidad.GetProperties().Select(p => p.GetColumnName(id)!).Order(StringComparer.Ordinal).ToList());
+                // El script 055 agrega después una columna a los datos del emisor.
+                var esperadas = tabla == "fiscal_datos_emisor"
+                    ? delScript[tabla].Append("monto_identificacion_consumidor").Order(StringComparer.Ordinal).ToList()
+                    : delScript[tabla];
+                Assert.Equal(esperadas, entidad.GetProperties().Select(p => p.GetColumnName(id)!).Order(StringComparer.Ordinal).ToList());
             }
         }
 

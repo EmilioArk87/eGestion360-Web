@@ -64,6 +64,36 @@
         </div>
     }
 
+    @if (f.TipoAdquirente != null)
+    {
+        @* Lo que quedó escrito en la factura: no cambia aunque después cambie la ficha del cliente *@
+        <div class="card border-0 shadow-sm mb-3">
+            <div class="card-header bg-light"><strong>Comprador en la factura</strong> · @TiposDeAdquirente.Nombre(f.TipoAdquirente)</div>
+            <div class="card-body">
+                <dl class="row mb-0 small">
+                    <dt class="col-sm-3">Nombre</dt><dd class="col-sm-9">@f.AdquirenteNombre</dd>
+                    @if (f.AdquirenteDocumento != null)
+                    {
+                        <dt class="col-sm-3">@(f.AdquirenteTipoDocumento == "CARNE_RESIDENTE" ? "Carné de residente" : f.AdquirenteTipoDocumento == "PASAPORTE" ? "Pasaporte" : f.AdquirenteTipoDocumento)</dt>
+                        <dd class="col-sm-9">@f.AdquirenteDocumento</dd>
+                    }
+                    @if (f.OrdenCompraExenta != null)
+                    {
+                        <dt class="col-sm-3">Orden de Compra Exenta</dt><dd class="col-sm-9">@f.OrdenCompraExenta</dd>
+                    }
+                    @if (f.ConstanciaExonerado != null)
+                    {
+                        <dt class="col-sm-3">Constancia de Exonerados</dt><dd class="col-sm-9">@f.ConstanciaExonerado</dd>
+                    }
+                    @if (f.RegistroAgroindustrial != null)
+                    {
+                        <dt class="col-sm-3">Registro agroindustrial</dt><dd class="col-sm-9">@f.RegistroAgroindustrial</dd>
+                    }
+                </dl>
+            </div>
+        </div>
+    }
+
     <div class="row g-3 mb-3">
         <div class="col-md-7">
             <div class="card border-0 shadow-sm h-100">
@@ -133,7 +163,8 @@
                                 <td class="text-end">@d.Cantidad.ToString("N4")</td>
                                 <td class="text-end">@d.PrecioUnitario.ToString("N4")</td>
                                 <td class="text-end">@d.DescuentoPorc.ToString("N2")</td>
-                                <td>@(d.Impuesto?.Nombre ?? "—") @d.ImpuestoTasa%</td>
+                                @* En una línea exonerada la tasa cobrada es 0: se muestra el impuesto y por qué no se cobró *@
+                                <td>@(d.Impuesto?.Nombre ?? "—")@(d.ClaseIsv == ClasesDeIsv.Exonerado ? " (exonerado)" : $" {d.ImpuestoTasa}%{(d.ClaseIsv == ClasesDeIsv.TasaCero ? " (alícuota cero)" : "")}")</td>
                                 <td class="text-end">@d.BaseImponible.ToString("N2")</td>
                                 <td class="text-end">@d.MontoImpuesto.ToString("N2")</td>
                                 <td class="text-end fw-bold">@d.TotalLinea.ToString("N2")</td>
@@ -169,6 +200,8 @@
                         <dt class="col-7 text-end">ISV 15%</dt><dd class="col-5 text-end">@f.Isv15.ToString("N2")</dd>
                         <dt class="col-7 text-end">ISV 18%</dt><dd class="col-5 text-end">@f.Isv18.ToString("N2")</dd>
                         <dt class="col-7 text-end">Exento</dt><dd class="col-5 text-end">@f.Exento.ToString("N2")</dd>
+                        <dt class="col-7 text-end">Exonerado</dt><dd class="col-5 text-end">@f.Exonerado.ToString("N2")</dd>
+                        <dt class="col-7 text-end">Alícuota cero</dt><dd class="col-5 text-end">@f.TasaCero.ToString("N2")</dd>
                         <dt class="col-7 text-end">Retención</dt><dd class="col-5 text-end">@f.Retencion.ToString("N2")</dd>
                         <dt class="col-7 text-end fs-5 border-top pt-2 mt-1">TOTAL</dt>
                         <dd class="col-5 text-end fs-5 fw-bold border-top pt-2 mt-1">@f.Total.ToString("N2") @f.Moneda</dd>

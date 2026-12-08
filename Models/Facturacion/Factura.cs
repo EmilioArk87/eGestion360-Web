@@ -62,6 +62,39 @@ namespace eGestion360Web.Models.Facturacion
         [Column("id_cliente")]
         public int IdCliente { get; set; }
 
+        // ── Adquirente, tal como sale en la factura (script 055; nulos en las facturas anteriores) ──
+
+        /// <summary>consumidor_final | credito_fiscal | exonerado (<see cref="TiposDeAdquirente"/>).</summary>
+        [StringLength(20)]
+        [Column("tipo_adquirente", TypeName = "varchar(20)")]
+        public string? TipoAdquirente { get; set; }
+
+        /// <summary>Nombre o razón social; la leyenda «CONSUMIDOR FINAL» si no se identificó.</summary>
+        [StringLength(200)]
+        [Column("adquirente_nombre")]
+        public string? AdquirenteNombre { get; set; }
+
+        /// <summary>RTN, DNI, PASAPORTE o CARNE_RESIDENTE: qué es <see cref="AdquirenteDocumento"/>.</summary>
+        [StringLength(20)]
+        [Column("adquirente_tipo_documento", TypeName = "varchar(20)")]
+        public string? AdquirenteTipoDocumento { get; set; }
+
+        [StringLength(50)]
+        [Column("adquirente_documento")]
+        public string? AdquirenteDocumento { get; set; }
+
+        [StringLength(40)]
+        [Column("orden_compra_exenta")]
+        public string? OrdenCompraExenta { get; set; }
+
+        [StringLength(40)]
+        [Column("constancia_exonerado")]
+        public string? ConstanciaExonerado { get; set; }
+
+        [StringLength(40)]
+        [Column("registro_agroindustrial")]
+        public string? RegistroAgroindustrial { get; set; }
+
         [Column("fecha_emision")]
         public DateTime FechaEmision { get; set; }
 
@@ -106,6 +139,12 @@ namespace eGestion360Web.Models.Facturacion
 
         [Column("exento", TypeName = "decimal(18,2)")]
         public decimal Exento { get; set; }
+
+        [Column("exonerado", TypeName = "decimal(18,2)")]
+        public decimal Exonerado { get; set; }
+
+        [Column("tasa_cero", TypeName = "decimal(18,2)")]
+        public decimal TasaCero { get; set; }
 
         [Column("retencion", TypeName = "decimal(18,2)")]
         public decimal Retencion { get; set; }

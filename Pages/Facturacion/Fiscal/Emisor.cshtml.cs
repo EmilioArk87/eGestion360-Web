@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using Microsoft.EntityFrameworkCore;
 using eGestion360Web.Data;
+using eGestion360Web.Models.Facturacion;
 using eGestion360Web.Services;
 using eGestion360Web.Services.Facturacion;
 using eGestion360Web.Services.Permisos;
@@ -30,6 +31,7 @@ namespace eGestion360Web.Pages.Facturacion.Fiscal
             public string? Direccion { get; set; }
             public string? Telefono { get; set; }
             public string? Correo { get; set; }
+            public decimal? MontoIdentificacion { get; set; }
         }
 
         public async Task<IActionResult> OnGetAsync()
@@ -44,7 +46,8 @@ namespace eGestion360Web.Pages.Facturacion.Fiscal
                 Input = new EmisorInput
                 {
                     Rtn = emisor.Rtn, RazonSocial = emisor.RazonSocial, NombreComercial = emisor.NombreComercial,
-                    Direccion = emisor.Direccion, Telefono = emisor.Telefono, Correo = emisor.Correo
+                    Direccion = emisor.Direccion, Telefono = emisor.Telefono, Correo = emisor.Correo,
+                    MontoIdentificacion = emisor.MontoIdentificacionConsumidor
                 };
             }
             else
@@ -53,7 +56,8 @@ namespace eGestion360Web.Pages.Facturacion.Fiscal
                 var empresa = await _db.Empresas.AsNoTracking().FirstOrDefaultAsync(e => e.IdEmpresa == idEmpresa);
                 Input = new EmisorInput
                 {
-                    Rtn = empresa?.IdentificadorFiscal, RazonSocial = empresa?.RazonSocial, NombreComercial = empresa?.NombreComercial
+                    Rtn = empresa?.IdentificadorFiscal, RazonSocial = empresa?.RazonSocial, NombreComercial = empresa?.NombreComercial,
+                    MontoIdentificacion = FiscalDatosEmisor.MontoIdentificacionPorDefecto
                 };
             }
 
@@ -66,7 +70,8 @@ namespace eGestion360Web.Pages.Facturacion.Fiscal
 
             var resultado = await _fiscal.GuardarEmisorAsync(
                 AuthHelper.GetEmpresaId(HttpContext) ?? 0,
-                new DatosDeEmisor(Input.Rtn, Input.RazonSocial, Input.NombreComercial, Input.Direccion, Input.Telefono, Input.Correo),
+                new DatosDeEmisor(Input.Rtn, Input.RazonSocial, Input.NombreComercial, Input.Direccion, Input.Telefono, Input.Correo,
+                    Input.MontoIdentificacion),
                 HttpContext.Session.GetString("Username") ?? "system");
 
             if (!resultado.Ok)

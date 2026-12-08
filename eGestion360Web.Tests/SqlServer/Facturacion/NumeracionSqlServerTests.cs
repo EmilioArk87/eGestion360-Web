@@ -656,12 +656,12 @@ namespace eGestion360Web.Tests.SqlServer.Facturacion
             Assert.Equal(3, await FacturasDe(TenantA, punto));
         }
 
-        private async Task<int> CrearImpuestoAsync(Banco banco, string codigo, decimal tasa)
+        private async Task<int> CrearImpuestoAsync(Banco banco, string codigo, decimal tasa, bool alicuotaCero = false)
         {
             await using var p = banco.Abrir(TenantA, EmpresaA);
             var impuesto = new Impuesto
             {
-                IdEmpresa = EmpresaA, Codigo = codigo, Nombre = codigo, Tipo = "isv", Tasa = tasa,
+                IdEmpresa = EmpresaA, Codigo = codigo, Nombre = codigo, Tipo = "isv", Tasa = tasa, EsTasaCero = alicuotaCero,
                 VigenteDesde = new DateTime(2026, 1, 1), CreadoPor = "pruebas", FechaCreacion = DateTime.UtcNow
             };
             p.Db.Impuestos.Add(impuesto);

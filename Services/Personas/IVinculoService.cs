@@ -59,6 +59,12 @@ namespace eGestion360Web.Services.Personas
         /// <summary>RTN u otro identificador fiscal.</summary>
         public string? IdentificadorFiscal { get; set; }
 
+        /// <summary>Cómo se le factura por defecto; vacío = según tenga RTN o no.</summary>
+        public string? TipoAdquirente { get; set; }
+
+        public string? ConstanciaExonerado { get; set; }
+        public string? RegistroAgroindustrial { get; set; }
+
         public string? Email { get; set; }
         public string? Telefono { get; set; }
         public string? Direccion { get; set; }

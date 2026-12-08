@@ -142,7 +142,9 @@ FROM sys.objects o
 JOIN sys.columns c ON c.object_id = o.object_id
 WHERE o.type = 'U'
   AND (SCHEMA_NAME(o.schema_id) + N'.' + o.name) IN (SELECT DISTINCT tabla FROM #columnas_054)
-  AND NOT EXISTS (SELECT 1 FROM #columnas_054 x WHERE x.tabla = (SCHEMA_NAME(o.schema_id) + N'.' + o.name) AND x.columna = c.name);
+  AND NOT EXISTS (SELECT 1 FROM #columnas_054 x WHERE x.tabla = (SCHEMA_NAME(o.schema_id) + N'.' + o.name) AND x.columna = c.name)
+  -- Columnas que agregan scripts posteriores (055): volver a ejecutar este script despues de ellos no debe fallar.
+  AND NOT (o.name = N'fiscal_datos_emisor' AND c.name = N'monto_identificacion_consumidor');
 
 IF LEN(@errores) > 0
 BEGIN

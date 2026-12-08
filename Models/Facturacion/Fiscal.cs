@@ -65,6 +65,15 @@ namespace eGestion360Web.Models.Facturacion
         [Column("correo")]
         public string? Correo { get; set; }
 
+        /// <summary>
+        /// Una venta a consumidor final que supere este monto en lempiras exige nombre y documento (Art. 11). Hoy L 10,000;
+        /// Finanzas puede cambiarlo por acuerdo (script 055).
+        /// </summary>
+        [Column("monto_identificacion_consumidor", TypeName = "decimal(18,2)")]
+        public decimal MontoIdentificacionConsumidor { get; set; } = MontoIdentificacionPorDefecto;
+
+        public const decimal MontoIdentificacionPorDefecto = 10000m;
+
         [Required, StringLength(100)]
         [Column("creado_por")]
         public string CreadoPor { get; set; } = string.Empty;

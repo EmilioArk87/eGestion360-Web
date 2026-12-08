@@ -9,6 +9,8 @@ namespace eGestion360Web.Services.Facturacion
 {
     public sealed class FacturacionService : IFacturacionService
     {
+        private const string Lempira = "HNL";
+
         private readonly ApplicationDbContext _db;
         private readonly IDomainEventPublisher _events;
         private readonly ILogger<FacturacionService> _log;
@@ -74,7 +76,18 @@ namespace eGestion360Web.Services.Facturacion
             var emisor = await _db.FiscalDatosEmisor.AsNoTracking().FirstOrDefaultAsync(e => e.IdEmpresa == input.IdEmpresa, ct);
             if (emisor is null) errores.Add("Faltan los datos del emisor: complételos en Configuración fiscal.");
 
+            // En otra moneda hace falta la tasa: va en la factura (Art. 11) y con ella se mide el monto del consumidor final.
+            var moneda = string.IsNullOrWhiteSpace(input.Moneda) ? Lempira : input.Moneda.Trim().ToUpperInvariant();
+            var tipoCambio = input.TipoCambio > 0 ? input.TipoCambio : 1m;
+            if (moneda == Lempira) tipoCambio = 1m;
+            else if (tipoCambio == 1m) errores.Add($"Escriba el tipo de cambio: cuántos lempiras vale 1 {moneda}.");
+
             if (errores.Count > 0) return new EmitirFacturaResult(false, null, null, null, errores);
+
+            var tipoAdquirente = string.IsNullOrWhiteSpace(input.TipoAdquirente)
+                ? ReglasDelAdquirente.TipoPorDefecto(cliente!.TipoAdquirente, cliente.IdentificadorFiscal)
+                : input.TipoAdquirente.Trim().ToLowerInvariant();
+            var exonerado = tipoAdquirente == TiposDeAdquirente.Exonerado;
 
             // ── Cargar impuestos referenciados (snapshot de tasas) ──
             input.Lineas ??= new List<EmitirFacturaLinea>();
@@ -85,6 +98,7 @@ namespace eGestion360Web.Services.Facturacion
 
             // ── Construir detalle + totales server-side ──
             var detalle = new List<FacturaDetalle>();
+            var alicuotaCero = new List<bool>();
             int linea = 0;
 
             foreach (var l in input.Lineas)
@@ -97,13 +111,18 @@ namespace eGestion360Web.Services.Facturacion
                 if (l.DescuentoPorc < 0 || l.DescuentoPorc > 100) errores.Add($"Línea {linea}: descuento fuera de rango (0..100).");
 
                 decimal tasa = 0m;
+                var esTasaCero = false;
                 if (l.IdImpuesto.HasValue)
                 {
                     if (!impuestos.TryGetValue(l.IdImpuesto.Value, out var imp))
                         errores.Add($"Línea {linea}: impuesto no existe.");
                     else
+                    {
                         tasa = imp.Tasa;
+                        esTasaCero = imp.EsTasaCero;
+                    }
                 }
+                alicuotaCero.Add(esTasaCero);
 
                 if (!CalculoDeFactura.TasaAdmitida(tasa))
                     errores.Add($"Línea {linea}: la tasa de {tasa:0.##} % no está admitida; use exento, 15 % o 18 %.");
@@ -134,15 +153,26 @@ namespace eGestion360Web.Services.Facturacion
                     new[] { $"El descuento global ({descuentoGlobal:N2}) no puede superar el subtotal ({subtotal:N2})." });
 
             var totales = CalculoDeFactura.Calcular(
-                detalle.Select(d => new LineaACalcular(d.Cantidad, d.PrecioUnitario, d.DescuentoPorc, d.ImpuestoTasa)).ToList(),
-                descuentoGlobal, retencion);
+                detalle.Select((d, i) => new LineaACalcular(d.Cantidad, d.PrecioUnitario, d.DescuentoPorc, d.ImpuestoTasa, alicuotaCero[i])).ToList(),
+                descuentoGlobal, retencion, exonerado);
 
             for (var i = 0; i < detalle.Count; i++)
             {
                 detalle[i].BaseImponible = totales.Lineas[i].BaseImponible;
                 detalle[i].MontoImpuesto = totales.Lineas[i].MontoImpuesto;
                 detalle[i].TotalLinea    = totales.Lineas[i].TotalLinea;
+                detalle[i].ImpuestoTasa  = totales.Lineas[i].TasaCobrada;
+                detalle[i].ClaseIsv      = totales.Lineas[i].Clase;
             }
+
+            // ── Datos del comprador (se validan antes de reservar el número) ──
+            var (adquirente, erroresAdquirente) = ReglasDelAdquirente.Resolver(
+                tipoAdquirente,
+                input.Adquirente ?? new DatosDelAdquirente(),
+                new FichaDelAdquirente(cliente!.RazonSocial, cliente.IdentificadorFiscal, cliente.TipoAdquirente),
+                Math.Round(totales.ImporteDeLaOperacion * tipoCambio, 2, MidpointRounding.AwayFromZero),
+                emisor!.MontoIdentificacionConsumidor);
+            if (adquirente is null) return new EmitirFacturaResult(false, null, null, null, erroresAdquirente);
 
             // ── Una sola transacción: número, factura y evento se guardan juntos o no se guarda nada ──
             await using var transaccion = await _db.Database.BeginTransactionAsync(ct);
@@ -171,18 +201,27 @@ namespace eGestion360Web.Services.Facturacion
                 NumeroFiscal     = reserva.NumeroFiscal,
                 DatosFiscales    = CopiaDeDatosFiscales(emisor!, reserva),
                 IdCliente        = input.IdCliente,
+                TipoAdquirente          = adquirente.Tipo,
+                AdquirenteNombre        = adquirente.Nombre,
+                AdquirenteTipoDocumento = adquirente.TipoDocumento,
+                AdquirenteDocumento     = adquirente.Documento,
+                OrdenCompraExenta       = adquirente.OrdenCompraExenta,
+                ConstanciaExonerado     = adquirente.ConstanciaExonerado,
+                RegistroAgroindustrial  = adquirente.RegistroAgroindustrial,
                 FechaEmision     = input.FechaEmision,
                 FechaVencimiento = fechaVenc,
                 IdFormaPago      = input.IdFormaPago,
                 IdCondicionPago  = input.IdCondicionPago,
-                Moneda           = input.Moneda?.ToUpperInvariant() ?? "HNL",
-                TipoCambio       = input.TipoCambio > 0 ? input.TipoCambio : 1m,
+                Moneda           = moneda,
+                TipoCambio       = tipoCambio,
                 Subtotal         = totales.Subtotal,
                 DescuentoGlobal  = totales.DescuentoGlobal,
                 BaseImponible    = totales.BaseImponible,
                 Isv15            = totales.Isv15,
                 Isv18            = totales.Isv18,
                 Exento           = totales.Exento,
+                Exonerado        = totales.Exonerado,
+                TasaCero         = totales.TasaCero,
                 Retencion        = totales.Retencion,
                 Total            = totales.Total,
                 SaldoPendiente   = tipoVenta == FacturaTipoVenta.Credito ? totales.Total : 0m,
@@ -228,6 +267,9 @@ namespace eGestion360Web.Services.Facturacion
                     isv_15            = factura.Isv15,
                     isv_18            = factura.Isv18,
                     exento            = factura.Exento,
+                    exonerado         = factura.Exonerado,
+                    tasa_cero         = factura.TasaCero,
+                    tipo_adquirente   = factura.TipoAdquirente,
                     retencion         = factura.Retencion,
                     total             = factura.Total,
                     lineas = detalle.Select(d => new
@@ -240,6 +282,7 @@ namespace eGestion360Web.Services.Facturacion
                         descuento_porc  = d.DescuentoPorc,
                         impuesto_id     = d.IdImpuesto,
                         impuesto_tasa   = d.ImpuestoTasa,
+                        clase_isv       = d.ClaseIsv,
                         base_imponible  = d.BaseImponible,
                         monto_impuesto  = d.MontoImpuesto,
                         total_linea     = d.TotalLinea

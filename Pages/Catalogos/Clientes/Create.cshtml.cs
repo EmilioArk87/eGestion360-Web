@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using eGestion360Web.Data;
 using eGestion360Web.Models.Catalogos;
 using eGestion360Web.Services;
+using eGestion360Web.Services.Facturacion;
 using eGestion360Web.Services.Personas;
 using eGestion360Web.Services.Permisos;
 
@@ -73,6 +74,10 @@ namespace eGestion360Web.Pages.Catalogos.Clientes
             if (existeCodigo)
                 ModelState.AddModelError("Cliente.Codigo", "Ya existe un cliente con este código en la empresa.");
 
+            foreach (var (campo, mensaje) in ReglasDelAdquirente.ValidarFicha(
+                         Cliente.TipoAdquirente, Cliente.IdentificadorFiscal, Cliente.ConstanciaExonerado, Cliente.RegistroAgroindustrial))
+                ModelState.AddModelError("Cliente." + campo, mensaje);
+
             if (!ModelState.IsValid)
             {
                 await CargarListasAsync(idEmpresa);
@@ -124,6 +129,9 @@ namespace eGestion360Web.Pages.Catalogos.Clientes
                     Codigo = Cliente.Codigo,
                     NombreComercial = Cliente.NombreComercial,
                     IdentificadorFiscal = Cliente.IdentificadorFiscal,
+                    TipoAdquirente = Cliente.TipoAdquirente,
+                    ConstanciaExonerado = Cliente.ConstanciaExonerado,
+                    RegistroAgroindustrial = Cliente.RegistroAgroindustrial,
                     Email = Cliente.Email,
                     Telefono = Cliente.Telefono,
                     Direccion = Cliente.Direccion,
