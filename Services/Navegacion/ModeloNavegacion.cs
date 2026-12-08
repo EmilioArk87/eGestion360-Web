@@ -140,7 +140,7 @@ namespace eGestion360Web.Services.Navegacion
                     new PantallaDeNavegacion("/Catalogos/TiposCambio/Index", "Tipos de cambio", "Dólar y euro en lempiras: tasas vigentes, histórico y bitácora", "fa-exchange-alt", Palabras: "dolar euro tasa", Color: "#6c757d"),
                     new PantallaDeNavegacion("/Catalogos/Proveedores/Index", "Proveedores", "Catálogo de proveedores y datos de pago", "fa-truck-loading", Proximamente: true, Color: "#fd7e14"),
                     new PantallaDeNavegacion("/Catalogos/Productos/Index", "Productos / Servicios", "Bienes y servicios facturables, precios e impuestos", "fa-boxes-stacked", Proximamente: true, Color: "#198754"),
-                    new PantallaDeNavegacion("/Catalogos/Impuestos/Index", "Impuestos", "ISV, retenciones y otros tributos configurables", "fa-percent", Proximamente: true, Color: "#dc3545"),
+                    new PantallaDeNavegacion("/Catalogos/Impuestos/Index", "Impuestos", "ISV 15 y 18 %, exento y alícuota cero", "fa-percent", Palabras: "isv exento tasa", Color: "#dc3545"),
                     new PantallaDeNavegacion("/Catalogos/FormasPago/Index", "Formas de pago", "Efectivo, cheque, transferencia, tarjeta", "fa-money-bill", Proximamente: true, Color: "#20c997"),
                     new PantallaDeNavegacion("/Catalogos/CondicionesPago/Index", "Condiciones de pago", "Contado, crédito 15/30/60 días, planes de cuotas", "fa-calendar-check", Proximamente: true, Color: "#6610f2"),
                 },

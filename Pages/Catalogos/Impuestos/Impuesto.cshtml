@@ -1,0 +1,74 @@
+@page
+@model eGestion360Web.Pages.Catalogos.Impuestos.ImpuestoModel
+@using eGestion360Web.Services.Catalogos
+@{
+    var nuevo = Model.Id == 0;
+    ViewData["Title"] = nuevo ? "Nuevo impuesto" : "Editar impuesto";
+}
+
+<div class="container">
+    <nav aria-label="breadcrumb">
+        <ol class="breadcrumb">
+            <li class="breadcrumb-item"><a asp-page="/MainMenu">Menú Principal</a></li>
+            <li class="breadcrumb-item"><a asp-page="/Catalogos/Index">Catálogos</a></li>
+            <li class="breadcrumb-item" eg-si-puede-abrir="/Catalogos/Impuestos/Index"><a asp-page="Index">Impuestos</a></li>
+            <li class="breadcrumb-item active" aria-current="page">@(nuevo ? "Nuevo" : "Editar")</li>
+        </ol>
+    </nav>
+
+    <h2 class="mb-3"><i class="fas fa-percent me-2"></i>@ViewData["Title"]</h2>
+
+    @if (Model.NoAdmitido)
+    {
+        <div class="alert alert-warning">
+            <i class="fas fa-exclamation-triangle me-2"></i>La factura no admite este impuesto tal como está guardado. Elija un tratamiento o desactívelo.
+        </div>
+    }
+
+    <form method="post" class="card border-0 shadow-sm">
+        <input type="hidden" asp-for="Id" />
+        <div class="card-body">
+            <div asp-validation-summary="All" class="alert alert-danger" style="display: @(ViewData.ModelState.ErrorCount > 0 ? "block" : "none")"></div>
+            <div class="row g-3">
+                <div class="col-md-3">
+                    <label asp-for="Input.Codigo" class="form-label"></label>
+                    <input asp-for="Input.Codigo" class="form-control text-uppercase" maxlength="20" required />
+                </div>
+                <div class="col-md-9">
+                    <label asp-for="Input.Nombre" class="form-label"></label>
+                    <input asp-for="Input.Nombre" class="form-control" maxlength="100" required />
+                    <div class="form-text">Es el que se ve al elegir el impuesto en una línea de factura.</div>
+                </div>
+                <div class="col-md-9">
+                    <label asp-for="Input.Tratamiento" class="form-label"></label>
+                    @* No se exige si no puede cambiar (ya está en facturas) ni en uno no admitido, que se puede desactivar sin elegir. *@
+                    <select asp-for="Input.Tratamiento" class="form-select" disabled="@Model.EnFacturas" required="@(!Model.EnFacturas && !Model.NoAdmitido)">
+                        <option value="">— Elegir —</option>
+                        @foreach (var t in TratamientoDeImpuesto.Todos)
+                        {
+                            <option value="@t.Clave">@t.Nombre</option>
+                        }
+                    </select>
+                    @if (Model.EnFacturas)
+                    {
+                        <div class="form-text">Ya aparece en facturas: la tasa no cambia. Para otra tasa, cree un impuesto nuevo y desactive este.</div>
+                    }
+                    else
+                    {
+                        <div class="form-text">Exento y alícuota cero no cobran ISV, y la factura los suma por separado.</div>
+                    }
+                </div>
+                <div class="col-md-3 d-flex align-items-center">
+                    <div class="form-check mt-md-3">
+                        <input asp-for="Input.Activo" class="form-check-input" />
+                        <label asp-for="Input.Activo" class="form-check-label"></label>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="card-footer bg-white d-flex justify-content-end gap-2">
+            <a asp-page="Index" class="btn btn-outline-secondary">Cancelar</a>
+            <button type="submit" class="btn btn-primary">Guardar</button>
+        </div>
+    </form>
+</div>

@@ -128,6 +128,7 @@ builder.Services.AddScoped<IFacturacionService, FacturacionService>();
 builder.Services.AddScoped<IPagoService, PagoService>();
 builder.Services.AddScoped<INotaService, NotaService>();
 builder.Services.AddScoped<IConfiguracionFiscalService, ConfiguracionFiscalService>();   // script 054: emisor, establecimientos, puntos de emisión y CAI
+builder.Services.AddScoped<eGestion360Web.Services.Catalogos.IServicioDeImpuestos, eGestion360Web.Services.Catalogos.ServicioDeImpuestos>();   // script 059
 
 // ── Personas (persona maestra: scripts 014 a 018) ──────────────────────────
 // Reglas de validación parametrizables en la sección "Personas:Validacion" (si no existe, valen los defaults).
