@@ -24,6 +24,8 @@ namespace eGestion360Web.Tests.Arquitectura
 
         private static string S061() => Leer("2 - Script SQL", "061_constancia_licencia_v3_bajar_5mm.sql");
 
+        private static string S062() => Leer("2 - Script SQL", "062_constancia_licencia_v4_subir_fecha_1mm.sql");
+
         private static string SinComentarios(string sql) => Regex.Replace(Regex.Replace(sql, @"/\*[\s\S]*?\*/", " "), @"--[^\r\n]*", " ");
 
         private static string SinRollback(string sql) => sql[..sql.LastIndexOf("/*", StringComparison.Ordinal)];
@@ -130,6 +132,40 @@ namespace eGestion360Web.Tests.Arquitectura
             var indice = Leer("1 - Documetacion", "INDICE_SCRIPTS_SQL.md");
             Assert.Contains("| 061 | 061_constancia_licencia_v3_bajar_5mm.sql |", indice);
             Assert.DoesNotContain("052_constancia_licencia_v2.sql |", indice);
+        }
+
+        [Fact]
+        public void El_062_publica_la_version_de_la_constancia_con_la_fecha_1_mm_arriba_de_la_del_061_y_las_pruebas_igual()
+        {
+            var s = S062();
+            Assert.True(s.All(c => c < 128), "El script 062 debe ser ASCII puro.");
+            Assert.Contains("PRECHECK 062", s);
+            Assert.Contains("CAMBIO 062 aplicado", s);
+            Assert.Contains("ROLLBACK 062 detenido", s);
+
+            var codigo = SinComentarios(SinRollback(s));
+            // Parte de la version del 061 (40.5 y 209.5) y solo cambia la fecha; las pruebas y la plantilla se copian tal cual.
+            Assert.Contains("<> 40.5", codigo);
+            Assert.Contains("<> 209.5", codigo);
+            Assert.Contains("JSON_MODIFY(@cfgOrigen, '$.fecha.base_mm', 39.5)", codigo);
+            Assert.DoesNotContain("JSON_MODIFY(@cfgOrigen, '$.pruebas", codigo);
+            Assert.Contains("JSON_MODIFY(@cfgNueva, '$.fecha.base_mm', 40.5) COLLATE Latin1_General_100_BIN2", codigo);
+            Assert.Contains("v.contenido_plantilla, @cfgNueva", codigo);
+            // Filas globales: con ambito de plataforma, restituido al terminar y en el CATCH.
+            Assert.Contains("@key = N'ambito', @value = N'plataforma'", codigo);
+            Assert.Equal(2, Regex.Matches(codigo, @"@key = N'ambito', @value = @ambitoOriginal").Count);
+            // Solo datos: ni estructura ni politica (fuera de su tabla temporal de marca), y nada se borra.
+            Assert.DoesNotMatch(@"\b(CREATE|ALTER|DROP)\s+(?!TABLE\s+#)", codigo);
+            Assert.DoesNotMatch(@"\b(TRUNCATE|DELETE)\b", codigo);
+            Assert.DoesNotContain("OPENJSON(", codigo);
+
+            // La hoja Razor de respaldo lleva la misma fecha y las pruebas no se mueven.
+            var hoja = Leer("Pages", "Psicologia", "Constancias", "Imprimir.cshtml");
+            Assert.Contains("--fecha-base: 39.5mm;", hoja);
+            Assert.Contains("--pruebas-arriba: 209.5mm;", hoja);
+
+            var indice = Leer("1 - Documetacion", "INDICE_SCRIPTS_SQL.md");
+            Assert.Contains("| 062 | 062_constancia_licencia_v4_subir_fecha_1mm.sql |", indice);
         }
     }
 }
