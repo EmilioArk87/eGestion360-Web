@@ -390,6 +390,95 @@ namespace eGestion360Web.Tests.Services.Identidad
             Assert.Equal(_reloj.GetUtcNow().UtcDateTime, verificacion.Invitaciones.Single(i => i.IdInvitacion == idInvitacion).UsadaEn);
         }
 
+        // ── Auditoría de las invitaciones enviadas y anuladas (F1.8b) ─────────────
+
+        [Fact]
+        public async Task Invitar_deja_el_evento_de_invitacion_enviada_en_el_tenant_con_el_correo_enmascarado_y_sin_el_enlace()
+        {
+            var espia = new AuditoriaEspia();
+            var idPersona = NuevaPersona();
+            var idRol = NuevoRol();
+            string? token = null;
+
+            ResultadoDeInvitar r;
+            using (var db = _bd.Crear())
+                r = await InvitacionesDePrueba.Servicio(db, _reloj, _correo, _derechos, auditoria: espia)
+                    .InvitarAsync(AdminDeA, Solicitud(idPersona, "maria.lopez@empresa.hn", idRol), t => { token = t; return Enlace(t); });
+
+            Assert.True(r.Ok, string.Join(" | ", r.Errores));
+            var e = Assert.Single(espia.Eventos);
+            Assert.Equal(eGestion360Web.Services.Auditoria.TiposDeEvento.InvitacionEnviada, e.Tipo);
+            Assert.Equal(DatosBase.TenantA, e.IdTenant);
+            Assert.Equal(DatosBase.EmpresaA, e.IdEmpresa);
+            Assert.Equal("invitacion", e.ObjetoTipo);
+            Assert.Equal(r.IdInvitacion!.Value.ToString(), e.ObjetoId);
+            Assert.DoesNotContain("maria.lopez@empresa.hn", espia.Detalles());      // el correo completo no se guarda
+            Assert.Contains("ma***@e***.hn", espia.Detalles());
+            Assert.DoesNotContain(token!, espia.Detalles());                        // ni el enlace de un solo uso
+        }
+
+        [Fact]
+        public async Task Reenviar_y_anular_dejan_su_evento_y_una_invitacion_que_no_prospera_no_deja_ninguno()
+        {
+            var (_, _, _, idInvitacion) = await InvitacionValida();
+            var espia = new AuditoriaEspia();
+
+            using (var db = _bd.Crear())
+            {
+                var servicio = InvitacionesDePrueba.Servicio(db, _reloj, _correo, _derechos, auditoria: espia);
+                Assert.True((await servicio.ReenviarAsync(AdminDeA, idInvitacion, Enlace)).Ok);
+                Assert.True(await servicio.AnularAsync(AdminDeA, idInvitacion));
+                Assert.False(await servicio.AnularAsync(AdminDeA, 987654));                          // no existe
+                Assert.False((await servicio.ReenviarAsync(AdminDeA, 987654, Enlace)).Ok);           // no existe
+            }
+
+            Assert.Equal(new[] { eGestion360Web.Services.Auditoria.TiposDeEvento.InvitacionEnviada, eGestion360Web.Services.Auditoria.TiposDeEvento.InvitacionAnulada },
+                espia.Eventos.Select(e => e.Tipo).ToArray());
+            Assert.True(System.Text.Json.JsonSerializer.SerializeToElement(espia.Eventos[0].Detalle).GetProperty("reenvio").GetBoolean());
+            Assert.All(espia.Eventos, e => Assert.Equal(idInvitacion.ToString(), e.ObjetoId));
+        }
+
+        [Fact]
+        public async Task Aceptar_deja_un_evento_de_invitacion_aceptada_con_el_tenant_y_sin_la_clave_ni_el_token()
+        {
+            var espia = new AuditoriaEspia();
+            var (idPersona, _, token, idInvitacion) = await InvitacionValida();
+
+            ResultadoDeAceptar r;
+            using (var db = _bd.Crear()) r = await InvitacionesDePrueba.Servicio(db, _reloj, _correo, _derechos, auditoria: espia).AceptarAsync(token, ClaveSegura);
+
+            Assert.True(r.Ok, string.Join(" | ", r.Errores));
+            var e = Assert.Single(espia.Eventos);
+            using var verificacion = _bd.Crear();
+            var usuario = Invitado(verificacion);
+            Assert.Equal(eGestion360Web.Services.Auditoria.TiposDeEvento.InvitacionAceptada, e.Tipo);
+            Assert.Equal(eGestion360Web.Models.Auditoria.ResultadosDeEvento.Ok, e.Resultado);
+            Assert.Equal(usuario.Id, e.IdUserLegado);
+            Assert.Equal(usuario.Username, e.Usuario);
+            Assert.Equal(DatosBase.TenantA, e.IdTenant);
+            Assert.Equal(DatosBase.EmpresaA, e.IdEmpresa);
+            Assert.Equal("invitacion", e.ObjetoTipo);
+            Assert.Equal(idInvitacion.ToString(), e.ObjetoId);
+            Assert.DoesNotContain(ClaveSegura, espia.Detalles());
+            Assert.DoesNotContain(token, espia.Detalles());   // el enlace de un solo uso nunca queda en la auditoría
+        }
+
+        [Fact]
+        public async Task Una_aceptacion_que_no_prospera_no_deja_evento()
+        {
+            var espia = new AuditoriaEspia();
+            var (_, _, token, _) = await InvitacionValida();
+
+            using (var db = _bd.Crear())
+            {
+                var servicio = InvitacionesDePrueba.Servicio(db, _reloj, _correo, _derechos, auditoria: espia);
+                Assert.False((await servicio.AceptarAsync(token, "123456")).Ok);           // clave débil
+                Assert.False((await servicio.AceptarAsync("no-existe", ClaveSegura)).Ok);   // enlace que no existe
+            }
+
+            Assert.Empty(espia.Eventos);
+        }
+
         [Fact]
         public async Task Aceptar_desde_una_pantalla_sin_sesion_fija_el_tenant_de_la_invitacion_antes_de_escribir()
         {

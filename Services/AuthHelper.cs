@@ -1,3 +1,4 @@
+using System.Globalization;
 using Microsoft.AspNetCore.Http;
 
 namespace eGestion360Web.Services
@@ -76,6 +77,13 @@ namespace eGestion360Web.Services
         /// <summary>Cuenta global (<c>saas.cuentas</c>) de quien tiene la cookie.</summary>
         public static int? GetCuentaId(HttpContext context) => ReclamoEntero(context, Identidad.ReclamosDeIdentidad.Cuenta);
 
+        /// <summary>
+        /// Estilo de menú de quien tiene la cookie (<c>hub</c>, <c>sidebar</c> o <c>topbar</c>). Sale de la cookie, no de la base: el layout lo pide en
+        /// cada pantalla. Si falta o no se reconoce, siempre el hub.
+        /// </summary>
+        public static string GetEstiloMenu(HttpContext context)
+            => Models.Plataforma.EstilosDeMenu.Normalizar(HayCuenta(context) ? Reclamo(context, Identidad.ReclamosDeIdentidad.EstiloMenu) : null);
+
         /// <summary>Id de <c>dbo.Users</c> que usan las pantallas anteriores a F1.5; nulo si la cuenta no viene de un usuario.</summary>
         public static int? GetUserLegadoId(HttpContext context) => ReclamoEntero(context, Identidad.ReclamosDeIdentidad.UserLegado);
 
@@ -120,12 +128,32 @@ namespace eGestion360Web.Services
         /// <summary>Clave de sesión con el código del tenant de soporte, solo para mostrarlo.</summary>
         public const string ClaveCodigoTenantDeSoporte = "TenantDeSoporteCodigo";
 
+        /// <summary>Clave de sesión con el momento (UTC) en que el soporte vence (D82).</summary>
+        public const string ClaveVenceDeSoporte = "TenantDeSoporteVence";
+
+        /// <summary>Duración con la que se entra si nadie elige otra (D82).</summary>
+        public const int MinutosDeSoportePorDefecto = 60;
+
+        private const string ClaveAhoraDeSoporte = "eg360.soporte_ahora";
+
         /// <summary>
         /// El tenant de soporte: el que el administrador general eligió para ver y mantener los datos de un tenant. Solo existe
         /// para el administrador sin empresa en la sesión (con empresa, el tenant es el de su empresa); para cualquier otra
-        /// sesión es nulo aunque la clave esté en la sesión.
+        /// sesión es nulo aunque la clave esté en la sesión. También es nulo en cuanto vence (D82), o si la sesión no dice cuándo
+        /// vence. «Ahora» es el mismo durante toda la petición: un soporte no se corta a mitad de un guardado.
         /// </summary>
         public static int? GetTenantDeSoporte(HttpContext context)
+        {
+            if (TenantDeSoporteElegido(context) is not { } id) return null;
+            return LeerVence(context) is { } vence && AhoraDeLaPeticion(context) < vence ? id : null;
+        }
+
+        /// <summary>Verdadero si la sesión tiene un soporte que ya venció y todavía no se ha retirado.</summary>
+        public static bool SoporteVencido(HttpContext context)
+            => TenantDeSoporteElegido(context) != null && GetTenantDeSoporte(context) == null;
+
+        /// <summary>El tenant que quedó anotado en la sesión del operador, esté vigente o no.</summary>
+        public static int? TenantDeSoporteElegido(HttpContext context)
         {
             if (!EnPlataforma(context) || GetEmpresaId(context) is > 0) return null;
             return int.TryParse(context.Session.GetString(ClaveTenantDeSoporte), out var id) && id > 0 ? id : null;
@@ -135,16 +163,45 @@ namespace eGestion360Web.Services
         public static string? GetCodigoTenantDeSoporte(HttpContext context)
             => GetTenantDeSoporte(context) != null ? context.Session.GetString(ClaveCodigoTenantDeSoporte) : null;
 
-        public static void EntrarEnSoporte(HttpContext context, int idTenant, string codigoTenant)
+        /// <summary>Cuándo vence el soporte vigente (UTC); nulo si no hay.</summary>
+        public static DateTime? GetVenceDeSoporte(HttpContext context)
+            => GetTenantDeSoporte(context) != null ? LeerVence(context) : null;
+
+        /// <summary>Minutos que le quedan al soporte vigente, redondeados hacia arriba; nulo si no hay.</summary>
+        public static int? GetMinutosDeSoporte(HttpContext context)
+            => GetVenceDeSoporte(context) is { } vence
+                ? Math.Max(1, (int)Math.Ceiling((vence - AhoraDeLaPeticion(context)).TotalMinutes))
+                : null;
+
+        /// <param name="venceUtc">Cuándo deja de valer; sin indicarlo, <see cref="MinutosDeSoportePorDefecto"/> desde ahora.</param>
+        public static void EntrarEnSoporte(HttpContext context, int idTenant, string codigoTenant, DateTime? venceUtc = null)
         {
+            var vence = venceUtc ?? AhoraDeLaPeticion(context).AddMinutes(MinutosDeSoportePorDefecto);
             context.Session.SetString(ClaveTenantDeSoporte, idTenant.ToString());
             context.Session.SetString(ClaveCodigoTenantDeSoporte, codigoTenant);
+            context.Session.SetString(ClaveVenceDeSoporte, vence.ToString("O", CultureInfo.InvariantCulture));
         }
 
         public static void SalirDeSoporte(HttpContext context)
         {
             context.Session.Remove(ClaveTenantDeSoporte);
             context.Session.Remove(ClaveCodigoTenantDeSoporte);
+            context.Session.Remove(ClaveVenceDeSoporte);
+        }
+
+        private static DateTime? LeerVence(HttpContext context)
+            => DateTime.TryParseExact(context.Session.GetString(ClaveVenceDeSoporte), "O", CultureInfo.InvariantCulture,
+                DateTimeStyles.RoundtripKind, out var vence) ? vence : null;
+
+        /// <summary>El momento (UTC) con el que se mide el soporte en esta petición.</summary>
+        public static DateTime AhoraDeLaPeticion(HttpContext context)
+        {
+            if (context.Items.TryGetValue(ClaveAhoraDeSoporte, out var guardado) && guardado is DateTime ahora) return ahora;
+
+            var reloj = context.RequestServices?.GetService(typeof(TimeProvider)) as TimeProvider ?? TimeProvider.System;
+            ahora = reloj.GetUtcNow().UtcDateTime;
+            context.Items[ClaveAhoraDeSoporte] = ahora;
+            return ahora;
         }
 
         // ── Acceso a módulos ──────────────────────────────────────────────────

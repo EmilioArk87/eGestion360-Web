@@ -2,7 +2,7 @@
 -- Transportes Garay (Transgar) - 00: Empresa, módulos, roles y usuarios
 -- Emula la configuración de la empresa Demo (Compañía para demostración, id=2).
 -- Idempotente: puede ejecutarse varias veces sin duplicar.
--- Aplicar con:  sqlcmd -S eBD_SPD.mssql.somee.com -U acc_datos -P '***' -d eBD_SPD -I -i "00_transgar_empresa_usuarios.sql"
+-- Aplicar con:  sqlcmd -S <servidor> -U <usuario> -d eBD_SPD -I -i "00_transgar_empresa_usuarios.sql"  (clave en SQLCMDPASSWORD; ver README)
 -- =============================================================================
 SET QUOTED_IDENTIFIER ON;
 SET ANSI_NULLS ON;
@@ -100,18 +100,26 @@ PRINT 'Roles de empresa configurados.';
 
 -- ---------------------------------------------------------------------------
 -- 4. USUARIOS  (2 cuentas)
---    Contraseña en texto plano: el sistema la migra a BCrypt en el primer login.
---    Credenciales iniciales -> cámbielas después de ingresar.
+--    La contraseña inicial NO se escribe en el repositorio. Para crear las cuentas,
+--    pega en @HashClaveInicial el hash BCrypt de una contraseña temporal, solo en tu
+--    copia local (sin commitearlo). Si queda en NULL no se crea ningún usuario.
+--      transgar.admin  -> empresa_admin (acceso total a sus módulos)
+--      transgar.flota  -> empresa_user  (rol Operador de Flota)
 -- ---------------------------------------------------------------------------
---   transgar.admin / Transgar#2026  -> empresa_admin (acceso total a sus módulos)
---   transgar.flota / Transgar#2026  -> empresa_user  (rol Operador de Flota)
-IF NOT EXISTS (SELECT 1 FROM dbo.Users WHERE Username = 'transgar.admin' OR Email = 'admin@transgar.hn')
-    INSERT INTO dbo.Users (Username, Email, Password, CreatedAt, IsActive, RequirePasswordChange, Role, EmpresaId, EmpresaRolId)
-    VALUES ('transgar.admin', 'admin@transgar.hn', 'Transgar#2026', @Ahora, 1, 0, 'empresa_admin', @IdEmpresa, NULL);
+DECLARE @HashClaveInicial NVARCHAR(500) = NULL;
 
-IF NOT EXISTS (SELECT 1 FROM dbo.Users WHERE Username = 'transgar.flota' OR Email = 'flota@transgar.hn')
-    INSERT INTO dbo.Users (Username, Email, Password, CreatedAt, IsActive, RequirePasswordChange, Role, EmpresaId, EmpresaRolId)
-    VALUES ('transgar.flota', 'flota@transgar.hn', 'Transgar#2026', @Ahora, 1, 0, 'empresa_user', @IdEmpresa, @RolOperador);
+IF @HashClaveInicial IS NULL OR @HashClaveInicial NOT LIKE N'$2[aby]$%'
+    PRINT 'AVISO: sin @HashClaveInicial (hash BCrypt) no se crean los usuarios.';
+ELSE
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM dbo.Users WHERE Username = 'transgar.admin' OR Email = 'admin@transgar.hn')
+        INSERT INTO dbo.Users (Username, Email, Password, CreatedAt, IsActive, RequirePasswordChange, Role, EmpresaId, EmpresaRolId)
+        VALUES ('transgar.admin', 'admin@transgar.hn', @HashClaveInicial, @Ahora, 1, 0, 'empresa_admin', @IdEmpresa, NULL);
 
-PRINT 'Usuarios creados/verificados: transgar.admin, transgar.flota';
+    IF NOT EXISTS (SELECT 1 FROM dbo.Users WHERE Username = 'transgar.flota' OR Email = 'flota@transgar.hn')
+        INSERT INTO dbo.Users (Username, Email, Password, CreatedAt, IsActive, RequirePasswordChange, Role, EmpresaId, EmpresaRolId)
+        VALUES ('transgar.flota', 'flota@transgar.hn', @HashClaveInicial, @Ahora, 1, 0, 'empresa_user', @IdEmpresa, @RolOperador);
+
+    PRINT 'Usuarios creados/verificados: transgar.admin, transgar.flota';
+END
 PRINT '=== 00 completado ===';

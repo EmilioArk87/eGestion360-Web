@@ -144,7 +144,26 @@ namespace eGestion360Web.Services.Permisos
             new("psicologia", "constancias", "anular", AmbitoDePermiso.Modulo, "eliminar", "Anular una constancia"),
             new("psicologia", "profesionales", "ver", AmbitoDePermiso.Modulo, "ver", "Ver los profesionales del centro"),
             new("psicologia", "profesionales", "editar", AmbitoDePermiso.Modulo, "editar", "Registrar y editar los profesionales del centro"),
+
+            // Auditoría de seguridad (F1.8c, ADR-030 D74; script 046; orden 92 y 93). De solo lectura.
+            new("administracion", "auditoria", "ver", AmbitoDePermiso.Empresa, null, "Ver y exportar la auditoría de seguridad de la empresa"),
+            new("plataforma", "auditoria", "ver", AmbitoDePermiso.Plataforma, null, "Ver y exportar la auditoría de las cuentas y del operador de toda la plataforma"),
+
+            // Consola del operador (F1.9, ADR-032; script 049; orden 94 a 99). Los de «crear» y los de accesos esperan sus pantallas (F1.9b y F1.9d).
+            new("plataforma", "suscriptores", "ver", AmbitoDePermiso.Plataforma, null, "Ver los suscriptores de la plataforma, su estado y su plan"),
+            new("plataforma", "suscriptores", "crear", AmbitoDePermiso.Plataforma, null, "Dar de alta un suscriptor"),
+            new("plataforma", "suscriptores", "estado", AmbitoDePermiso.Plataforma, null, "Suspender, reactivar y cancelar un suscriptor"),
+            new("plataforma", "suscriptores", "plan", AmbitoDePermiso.Plataforma, null, "Cambiar el plan de un suscriptor"),
+            new("plataforma", "accesos", "ver", AmbitoDePermiso.Plataforma, null, "Ver las cuentas y los accesos de cada suscriptor"),
+            new("plataforma", "accesos", "editar", AmbitoDePermiso.Plataforma, null, "Suspender, reactivar y conceder accesos a un suscriptor"),
         };
+
+        /// <summary>
+        /// Permisos de la empresa que solo tiene el administrador de la empresa (y el operador): no se ofrecen para marcar en un rol y,
+        /// si un rol los tuviera por otro camino, el evaluador no los concede. La auditoría del tenant la ve solo su administrador
+        /// (decisión de Emilio del 2026-11-21, F1.8c).
+        /// </summary>
+        public static readonly IReadOnlyList<string> SoloDelAdministrador = new[] { "administracion.auditoria.ver" };
 
         private static readonly IReadOnlyDictionary<string, DefinicionDePermiso> PorCodigo
             = Todos.ToDictionary(p => p.Codigo, StringComparer.Ordinal);

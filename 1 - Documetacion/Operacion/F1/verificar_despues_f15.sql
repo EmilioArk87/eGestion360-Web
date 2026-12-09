@@ -13,6 +13,8 @@
 --                4 inactivas, 1 operador), 4 alias, 5 membresias (3 activas, 2 suspendidas) y al menos 5 accesos por empresa; las claves
 --                copiadas iguales a las de dbo.Users. Los usuarios, cuentas y accesos que se dan de alta despues (desde la cuenta CAPAE,
 --                2026-11-16) no cuentan: sin contexto de sesion la RLS no deja separar los accesos, por eso ahi se pide "al menos 5";
+--                tampoco cuentan las membresias que la cuenta de Emilio recibe despues en otros tenants (CAPAE, 2026-11-19): las
+--                membresias se cuentan solo las creadas por el 039 (creado_por = 'script:039');
 --            Es el estado EXACTO de este momento: despues de 038 solamente da FALLA en los datos (no hay cuentas) y antes de 038 da FALLA en casi todo.
 -- Salida   : una fila por comprobacion (comprobacion, esperado, obtenido, estado 'OK' o 'FALLA') y una fila final RESUMEN.
 -- Uso      : ejecutar con ejecutar_verificacion.ps1 (ver LEEME_F15.md). No escribe nada; las filas de las tablas de tenant se cuentan
@@ -236,7 +238,7 @@ fkn AS (
 c AS (
     SELECT (SELECT COUNT(*) FROM sys.schemas WHERE name = N'saas') AS esq_saas,
            (SELECT COUNT(*) FROM sys.schemas WHERE name = N'seg') AS esq_seg,
-           (SELECT COUNT(*) FROM sys.tables WHERE schema_id = SCHEMA_ID(N'saas')) AS tablas_saas, (SELECT CASE WHEN OBJECT_ID(N'saas.planes', N'U') IS NOT NULL THEN 1 ELSE 0 END) AS con040, (SELECT CASE WHEN OBJECT_ID(N'dbo.rol_permisos', N'U') IS NOT NULL THEN 1 ELSE 0 END) AS con041, (SELECT CASE WHEN OBJECT_ID(N'psi.pacientes', N'U') IS NOT NULL THEN 1 ELSE 0 END) AS con042,
+           (SELECT COUNT(*) FROM sys.tables WHERE schema_id = SCHEMA_ID(N'saas')) AS tablas_saas, (SELECT CASE WHEN OBJECT_ID(N'saas.planes', N'U') IS NOT NULL THEN 1 ELSE 0 END) AS con040, (SELECT CASE WHEN OBJECT_ID(N'dbo.rol_permisos', N'U') IS NOT NULL THEN 1 ELSE 0 END) AS con041, (SELECT CASE WHEN OBJECT_ID(N'psi.pacientes', N'U') IS NOT NULL THEN 1 ELSE 0 END) AS con042, (SELECT CASE WHEN OBJECT_ID(N'dbo.auditoria_seguridad', N'U') IS NOT NULL THEN 1 ELSE 0 END) AS con045, (SELECT CASE WHEN OBJECT_ID(N'dbo.rep_reportes', N'U') IS NOT NULL THEN 1 ELSE 0 END) AS con047, (SELECT CASE WHEN COL_LENGTH(N'saas.cuentas', N'estilo_menu') IS NOT NULL THEN 1 ELSE 0 END) AS con048, (SELECT CASE WHEN COL_LENGTH(N'saas.membresias', N'suspendida_plataforma_en') IS NOT NULL THEN 1 ELSE 0 END) AS con050,
            (SELECT COUNT(*) FROM sys.tables WHERE schema_id = SCHEMA_ID(N'dbo')) AS tablas_dbo,
            (SELECT SUM(existe) FROM pt) AS nuevas_existen,
            (SELECT SUM(de_mas) FROM pt) AS cols_de_mas,
@@ -295,11 +297,11 @@ d AS (
            (SELECT COUNT(*) FROM saas.cuenta_alias a JOIN saas.cuentas x ON x.id_cuenta = a.id_cuenta
             WHERE x.id_user_legado = 1 AND a.tipo = N'correo' AND a.puede_iniciar_sesion = 0) AS alias_correo,
            (SELECT COUNT(*) FROM saas.membresias m JOIN saas.cuentas x ON x.id_cuenta = m.id_cuenta
-            WHERE x.id_user_legado IN (1, 2, 5, 6, 7, 8)) AS membresias,
+            WHERE x.id_user_legado IN (1, 2, 5, 6, 7, 8) AND m.creado_por = N'script:039') AS membresias,
            (SELECT COUNT(*) FROM saas.membresias m JOIN saas.cuentas x ON x.id_cuenta = m.id_cuenta
-            WHERE x.id_user_legado IN (1, 2, 5, 6, 7, 8) AND m.estado = N'activa') AS mem_activas,
+            WHERE x.id_user_legado IN (1, 2, 5, 6, 7, 8) AND m.creado_por = N'script:039' AND m.estado = N'activa') AS mem_activas,
            (SELECT COUNT(*) FROM saas.membresias m JOIN saas.cuentas x ON x.id_cuenta = m.id_cuenta
-            WHERE x.id_user_legado IN (1, 2, 5, 6, 7, 8) AND m.estado = N'suspendida') AS mem_suspendidas,
+            WHERE x.id_user_legado IN (1, 2, 5, 6, 7, 8) AND m.creado_por = N'script:039' AND m.estado = N'suspendida') AS mem_suspendidas,
            (SELECT COUNT(*) FROM saas.membresias m JOIN saas.cuentas x ON x.id_cuenta = m.id_cuenta JOIN saas.tenants t ON t.id_tenant = m.id_tenant
             WHERE (t.codigo = N'SIP' AND x.id_user_legado = 1 AND m.estado = N'activa' AND m.id_persona = 102)
                OR (t.codigo = N'TRANSGAR' AND x.id_user_legado = 1 AND m.estado = N'activa' AND m.id_persona = 104)
@@ -324,26 +326,26 @@ r (orden, comprobacion, esperado, obtenido) AS (
     CROSS APPLY (VALUES
         (110, N'Esquema saas existe',                                                    N'1',  CAST(c.esq_saas AS NVARCHAR(400))),
         (120, N'Esquema seg existe',                                                     N'1',  CAST(c.esq_seg AS NVARCHAR(400))),
-        (130, N'Tablas del esquema saas (tenants y las 8 nuevas; +5 si ya esta el 040; +3 si ya esta el 041)',  CAST(9 + 5 * c.con040 + 3 * c.con041 AS NVARCHAR(400)), CAST(c.tablas_saas AS NVARCHAR(400))),
-        (140, N'Tablas del esquema dbo (las 56 anteriores y accesos_empresa; +1 si ya esta el 041)', CAST(57 + c.con041 AS NVARCHAR(400)), CAST(c.tablas_dbo AS NVARCHAR(400))),
+        (130, N'Tablas del esquema saas (tenants y las 8 nuevas; +5 si ya esta el 040; +3 si ya esta el 041; +1 si ya esta el 045)',  CAST(9 + 5 * c.con040 + 3 * c.con041 + c.con045 AS NVARCHAR(400)), CAST(c.tablas_saas AS NVARCHAR(400))),
+        (140, N'Tablas del esquema dbo (las 56 anteriores y accesos_empresa; +1 si ya esta el 041; +1 si ya esta el 045; +4 si ya esta el 047)', CAST(57 + c.con041 + c.con045 + 4 * c.con047 AS NVARCHAR(400)), CAST(c.tablas_dbo AS NVARCHAR(400))),
         (150, N'Las 9 tablas de la identidad global existen',                            N'9',  CAST(c.nuevas_existen AS NVARCHAR(400))),
-        (170, N'Columnas no previstas en las 9 tablas',                                  N'0',  CAST(c.cols_de_mas AS NVARCHAR(400))),
+        (170, N'Columnas no previstas en las 9 tablas (+1 si ya esta el 048: saas.cuentas.estilo_menu; +2 si ya esta el 050: saas.membresias)', CAST(c.con048 + 2 * c.con050 AS NVARCHAR(400)), CAST(c.cols_de_mas AS NVARCHAR(400))),
         (180, N'Restricciones e indices esperados (PK, UQ, CHECK, FK, DEFAULT, indices)', N'60 de 60',
               CONCAT(c.obj_ok, N' de ', c.obj_n, CASE WHEN c.obj_ok < c.obj_n THEN CONCAT(N' (faltan: ', c.obj_mal, N')') ELSE N'' END)),
         (190, N'Claves foraneas nuevas habilitadas y confiables',                        N'13 de 13', CONCAT(c.fk_buenas, N' de ', c.fk_n)),
-        (200, N'Claves foraneas en total (152 + 13; +5 si ya esta el 040; +5 si ya esta el 041; +37 si ya esta el 042)', CAST(165 + 5 * c.con040 + 5 * c.con041 + 37 * c.con042 AS NVARCHAR(400)), CAST(c.fks AS NVARCHAR(400))),
+        (200, N'Claves foraneas en total (152 + 13; +5 si ya esta el 040; +5 si ya esta el 041; +37 si ya esta el 042; +2 si ya esta el 045; +8 si ya esta el 047)', CAST(165 + 5 * c.con040 + 5 * c.con041 + 37 * c.con042 + 2 * c.con045 + 8 * c.con047 AS NVARCHAR(400)), CAST(c.fks AS NVARCHAR(400))),
         (210, N'Claves compuestas FKT_ en dbo (78 + 3 de accesos_empresa; +1 si ya esta el 041)', CAST(81 + c.con041 AS NVARCHAR(400)), CAST(c.fkt_dbo AS NVARCHAR(400))),
-        (220, N'Claves foraneas hacia saas.tenants (41 + membresias, invitaciones y accesos_empresa; +1 si ya esta el 040; +1 si ya esta el 041; +12 si ya esta el 042)', CAST(44 + c.con040 + c.con041 + 12 * c.con042 AS NVARCHAR(400)), CAST(c.fks_tenants AS NVARCHAR(400))),
-        (230, N'Columnas id_tenant en el esquema dbo (41 + accesos_empresa; +1 si ya esta el 041)', CAST(42 + c.con041 AS NVARCHAR(400)), CAST(c.cols_id_tenant_dbo AS NVARCHAR(400))),
+        (220, N'Claves foraneas hacia saas.tenants (41 + membresias, invitaciones y accesos_empresa; +1 si ya esta el 040; +1 si ya esta el 041; +12 si ya esta el 042; +2 si ya esta el 045; +3 si ya esta el 047)', CAST(44 + c.con040 + c.con041 + 12 * c.con042 + 2 * c.con045 + 3 * c.con047 AS NVARCHAR(400)), CAST(c.fks_tenants AS NVARCHAR(400))),
+        (230, N'Columnas id_tenant en el esquema dbo (41 + accesos_empresa; +1 si ya esta el 041; +1 si ya esta el 045; +4 si ya esta el 047)', CAST(42 + c.con041 + c.con045 + 4 * c.con047 AS NVARCHAR(400)), CAST(c.cols_id_tenant_dbo AS NVARCHAR(400))),
         (240, N'dbo.accesos_empresa.id_tenant es obligatorio',                           N'1',  CAST(c.acc_tenant_obligatorio AS NVARCHAR(400))),
         (300, N'Politicas de seguridad en la base',                                      N'1',  CAST(c.politicas AS NVARCHAR(400))),
         (310, N'Politica seg.pol_tenant existe',                                         N'1',  CAST(c.pol_existe AS NVARCHAR(400))),
         (320, N'Politica ENCENDIDA (is_enabled = 1)',                                    N'1',  COALESCE(CAST(c.pol_encendida AS NVARCHAR(400)), N'no existe')),
         (330, N'Politica con SCHEMABINDING',                                             N'1',  COALESCE(CAST(c.pol_schemabinding AS NVARCHAR(400)), N'no existe')),
-        (340, N'Predicados de la politica (199 + 5 de accesos_empresa; +5 si ya esta el 041; +60 si ya esta el 042)', CAST(204 + 5 * c.con041 + 60 * c.con042 AS NVARCHAR(400)), CAST(c.predicados AS NVARCHAR(400))),
-        (350, N'Predicados de filtro (37 tablas de tenant, 2 mixtas y accesos_empresa; +1 si ya esta el 041; +12 si ya esta el 042)', CAST(40 + c.con041 + 12 * c.con042 AS NVARCHAR(400)), CAST(c.pred_filtro AS NVARCHAR(400))),
-        (360, N'Predicados de bloqueo (4 por cada una de las 41 tablas; +4 si ya esta el 041; +48 si ya esta el 042)', CAST(164 + 4 * c.con041 + 48 * c.con042 AS NVARCHAR(400)), CAST(c.pred_bloqueo AS NVARCHAR(400))),
-        (370, N'Tablas cubiertas por la politica (todas menos domain_events; +1 si ya esta el 041; +12 si ya esta el 042)', CAST(41 + c.con041 + 12 * c.con042 AS NVARCHAR(400)), CAST(c.pred_tablas AS NVARCHAR(400))),
+        (340, N'Predicados de la politica (199 + 5 de accesos_empresa; +5 si ya esta el 041; +60 si ya esta el 042; +5 si ya esta el 045; +20 si ya esta el 047)', CAST(204 + 5 * c.con041 + 60 * c.con042 + 5 * c.con045 + 20 * c.con047 AS NVARCHAR(400)), CAST(c.predicados AS NVARCHAR(400))),
+        (350, N'Predicados de filtro (37 tablas de tenant, 2 mixtas y accesos_empresa; +1 si ya esta el 041; +12 si ya esta el 042; +1 si ya esta el 045; +4 si ya esta el 047)', CAST(40 + c.con041 + 12 * c.con042 + c.con045 + 4 * c.con047 AS NVARCHAR(400)), CAST(c.pred_filtro AS NVARCHAR(400))),
+        (360, N'Predicados de bloqueo (4 por cada una de las 41 tablas; +4 si ya esta el 041; +48 si ya esta el 042; +4 si ya esta el 045; +16 si ya esta el 047)', CAST(164 + 4 * c.con041 + 48 * c.con042 + 4 * c.con045 + 16 * c.con047 AS NVARCHAR(400)), CAST(c.pred_bloqueo AS NVARCHAR(400))),
+        (370, N'Tablas cubiertas por la politica (todas menos domain_events; +1 si ya esta el 041; +12 si ya esta el 042; +1 si ya esta el 045; +4 si ya esta el 047)', CAST(41 + c.con041 + 12 * c.con042 + c.con045 + 4 * c.con047 AS NVARCHAR(400)), CAST(c.pred_tablas AS NVARCHAR(400))),
         (380, N'Predicados sobre dbo.accesos_empresa (1 filtro y 4 bloqueos)',           N'5',  CAST(c.pred_accesos AS NVARCHAR(400))),
         (385, N'Predicados de accesos_empresa que usan seg.fn_tenant_actual',            N'5',  CAST(c.pred_accesos_fn AS NVARCHAR(400))),
         (390, N'Predicados sobre tablas del esquema saas (el plano de control no lleva RLS)', N'0', CAST(c.pred_saas AS NVARCHAR(400))),

@@ -14,7 +14,7 @@ namespace eGestion360Web.Tests.Arquitectura
         {
             "Pages/Flota/Index.cshtml", "Pages/Flota/Operacion/Index.cshtml", "Pages/Flota/Gastos/Index.cshtml",
             "Pages/Flota/Catalogos/Index.cshtml", "Pages/Flota/MantenimientoDatos/Index.cshtml", "Pages/Catalogos/Index.cshtml",
-            "Pages/Psicologia/Index.cshtml", "Pages/Psicologia/Catalogos/Index.cshtml", "Pages/MainMenu.cshtml",
+            "Pages/Psicologia/Index.cshtml", "Pages/Psicologia/Catalogos/Index.cshtml", "Pages/MainMenu.cshtml", "Pages/Shared/Menu/_TarjetasDeModulo.cshtml",
         };
 
         // Una tarjeta de un centro: el contenedor «col» seguido de la tarjeta «menu-card».
@@ -28,14 +28,12 @@ namespace eGestion360Web.Tests.Arquitectura
             var sinMarca = new List<string>();
             foreach (var archivo in CentrosDeNavegacion)
             {
-                // Las tarjetas de módulo del menú principal se deciden con MostrarModulo (un @if), no con eg-si-puede-abrir.
+                // El menú principal ya no tiene tarjetas propias: salen del catálogo de navegación, que pregunta por el módulo y por el permiso
+                // (CatalogoDeNavegacionTests). Las de los centros de Catálogos y Psicología salen de _TarjetasDeModulo, que repite eg-si-puede-abrir.
                 var texto = Leer(archivo);
                 foreach (Match m in Tarjeta.Matches(texto))
                 {
-                    var antes = texto[..m.Index];
-                    var condicionada = archivo.EndsWith("MainMenu.cshtml", StringComparison.Ordinal)
-                                       && Regex.IsMatch(antes[Math.Max(0, antes.Length - 400)..], @"@if \(Model\.\w+\([^)]*\)\)\s*\{\s*$");
-                    if (!m.Groups["atributos"].Value.Contains("eg-si-puede-abrir", StringComparison.Ordinal) && !condicionada)
+                    if (!m.Groups["atributos"].Value.Contains("eg-si-puede-abrir", StringComparison.Ordinal))
                         sinMarca.Add($"{archivo} (tarjeta en el carácter {m.Index})");
                 }
             }
@@ -79,6 +77,28 @@ namespace eGestion360Web.Tests.Arquitectura
                 .ToList();
 
             Assert.True(culpables.Count == 0, "Estas pantallas aún leen las casillas viejas para mostrar botones: " + string.Join(", ", culpables));
+        }
+
+        [Fact]
+        public void Un_enlace_dentro_de_una_ayuda_se_oculta_junto_con_su_frase()
+        {
+            // OcultarSinPermisoTagHelper quita el <a asp-page> entero cuando quien mira no puede abrir la pantalla. Dentro de una frase de ayuda
+            // deja el texto roto: con el rol Psicólogo, Emitir constancia decía «De ; sale con su título y colegiación.». La frase, o el trozo que
+            // nombra el enlace, va dentro de un elemento con eg-si-puede-abrir para que desaparezca junto con él.
+            var culpables = new List<string>();
+            foreach (var archivo in Directory.EnumerateFiles(Path.Combine(Raiz, "Pages"), "*.cshtml", SearchOption.AllDirectories))
+            {
+                var numero = 0;
+                foreach (var linea in File.ReadLines(archivo))
+                {
+                    numero++;
+                    if (linea.Contains("form-text", StringComparison.Ordinal) && linea.Contains("<a asp-page=", StringComparison.Ordinal)
+                        && !linea.Contains("eg-si-puede-abrir", StringComparison.Ordinal))
+                        culpables.Add($"{Path.GetRelativePath(Raiz, archivo)}:{numero}");
+                }
+            }
+
+            Assert.True(culpables.Count == 0, "Estas ayudas quedan rotas si quien mira no puede abrir la pantalla del enlace (envuelve la frase o su trozo con eg-si-puede-abrir):\n  " + string.Join("\n  ", culpables));
         }
 
         /// <summary>Las rutas de Razor Pages que existen: cada <c>.cshtml</c> con <c>@page</c> bajo <c>Pages/</c>.</summary>

@@ -19,6 +19,9 @@ namespace eGestion360Web.Tests.Arquitectura
         /// <summary>Archivos que pueden usar <c>GetDbConnection()</c>: deben abrir la conexión con <c>Database.OpenConnectionAsync</c>.</summary>
         private static readonly string[] GetDbConnectionPermitido = { "Services/SenCombustibleService.cs" };
 
+        /// <summary>El interceptor de sesiÃ³n usa la conexiÃ³n que EF ya abriÃ³ (y que Ã©l marcÃ³) para completar el tenant de un alta (F1.9b).</summary>
+        private const string InterceptorDeSesion = "Services/Tenancy/ContextoDeSesionInterceptor.cs";
+
         /// <summary>Código con un ámbito de servicios propio que no necesita fijar tenant, con el motivo.</summary>
         private static readonly Dictionary<string, string> AmbitoSinTenantPermitido = new()
         {
@@ -50,8 +53,13 @@ namespace eGestion360Web.Tests.Arquitectura
             var conGetDbConnection = ArchivosDeLaAplicacion()
                 .Where(f => File.ReadAllText(f).Contains("GetDbConnection("))
                 .Select(Relativa).ToList();
-            Assert.True(conGetDbConnection.All(r => GetDbConnectionPermitido.Contains(r)),
+            Assert.True(conGetDbConnection.All(r => r == InterceptorDeSesion || GetDbConnectionPermitido.Contains(r)),
                 "GetDbConnection() solo se admite en: " + string.Join(", ", GetDbConnectionPermitido) + ". Hay uso en: " + string.Join(", ", conGetDbConnection));
+
+            // El interceptor solo completa una conexiÃ³n abierta para un alta, que todavÃ­a no tenÃ­a tenant.
+            var interceptor = File.ReadAllText(Path.Combine(RaizDelRepositorio(), InterceptorDeSesion));
+            Assert.Contains("!fijado.TenantPendiente", interceptor);
+            Assert.Single(Regex.Matches(interceptor, @"GetDbConnection\("));
 
             foreach (var permitido in GetDbConnectionPermitido)
             {

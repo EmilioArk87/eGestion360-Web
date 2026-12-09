@@ -1,6 +1,8 @@
 using System.Data.Common;
 using System.Runtime.CompilerServices;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
+using Microsoft.EntityFrameworkCore.Storage;
 
 namespace eGestion360Web.Services.Tenancy
 {
@@ -66,6 +68,36 @@ namespace eGestion360Web.Services.Tenancy
         {
             _fijados.Remove(connection);
             return Task.CompletedTask;
+        }
+
+        // ── Alta de un suscriptor (F1.9b) ───────────────────────────────────
+
+        /// <summary>
+        /// Fija en la conexión de la transacción en curso el tenant cuya fila acaba de crearse. Es la única vez que el tenant llega después
+        /// de abrir la conexión, y solo vale para una conexión abierta con el alta preparada
+        /// (<see cref="TenantContext.PrepararAltaDeTenant"/>), que hasta aquí no tenía ninguno: el alta se guarda completa o no se guarda
+        /// nada. Después el contexto queda de solo lectura, como cualquier otro.
+        /// </summary>
+        public async Task FijarTenantNuevoAsync(DbContext db, int idTenant, CancellationToken ct = default)
+        {
+            ArgumentNullException.ThrowIfNull(db);
+            ArgumentOutOfRangeException.ThrowIfNegativeOrZero(idTenant);
+
+            var transaccion = db.Database.CurrentTransaction
+                ?? throw new InvalidOperationException("El tenant de un alta se fija dentro de su transacción.");
+            var conexion = db.Database.GetDbConnection();
+            if (_tenant is not TenantContext contexto || !_fijados.TryGetValue(conexion, out var fijado) || !fijado.TenantPendiente)
+                throw new InvalidOperationException("Solo se completa el tenant de una conexión abierta para dar de alta un suscriptor.");
+
+            // La conexión la abrió EF (con Database.BeginTransactionAsync) y pasó por este interceptor.
+            await using (var comando = ContextoDeSesionSql.CrearComandoDelTenantNuevo(conexion, idTenant))
+            {
+                comando.Transaction = transaccion.GetDbTransaction();
+                await comando.ExecuteNonQueryAsync(ct);
+            }
+
+            contexto.Fijar(idTenant, null);
+            _fijados.AddOrUpdate(conexion, ContextoDeSesionSql.Desde(contexto));
         }
 
         // ── Al ejecutar: el contexto de la conexión tiene que ser el de ahora ──

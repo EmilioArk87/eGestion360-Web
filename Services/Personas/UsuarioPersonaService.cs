@@ -271,6 +271,60 @@ namespace eGestion360Web.Services.Personas
             return new ResultadoUsuarioPersona(EstadoUsuarioPersona.Creado, persona.IdPersona, Array.Empty<ErrorValidacion>(), Array.Empty<PersonaParecida>());
         }
 
+        public async Task<ResultadoUsuarioPersona> RegistrarPersonaParaAccesoAsync(QuienOperaUsuarios quien, int idEmpresa, int? idPersona,
+            PersonaDatosInput? datos, bool confirmarQueEsOtraPersona, CancellationToken ct = default)
+        {
+            ArgumentNullException.ThrowIfNull(quien);
+            if (!quien.EsAdministradorGeneral) return NoEncontrado("Solo el operador de la plataforma puede dar un acceso.");
+            var ahora = Ahora();
+
+            if (idPersona is { } elegida)
+            {
+                var registrada = await PersonasVisibles(quien)
+                    .Include(p => p.Vinculos.Where(v => !v.Eliminado))
+                    .FirstOrDefaultAsync(p => p.IdPersona == elegida, ct);
+                if (registrada == null) return NoEncontrado("No se encontró a la persona en este suscriptor.");
+
+                AsegurarRelacionConLaEmpresa(registrada, idEmpresa, quien.Usuario, ahora);
+                await _db.SaveChangesAsync(ct);
+                return new ResultadoUsuarioPersona(EstadoUsuarioPersona.Vinculado, registrada.IdPersona, Array.Empty<ErrorValidacion>(),
+                    Array.Empty<PersonaParecida>());
+            }
+
+            if (datos == null) return Rechazado(new[] { new ErrorValidacion(string.Empty, "Elige a la persona o escribe sus datos.") });
+            datos.IdEmpresa = idEmpresa;
+            datos.IdPersona = null;
+            datos.Modo = ModoValidacionPersona.Alta;
+            datos.Empleado = null;
+            datos.DocumentoDeLaEmpresaEsDuplicado = false;
+
+            var errores = new List<ErrorValidacion>();
+            if (string.IsNullOrWhiteSpace(datos.Documento))
+                errores.Add(new ErrorValidacion(nameof(PersonaDatosInput.Documento), "Escribe el documento de la persona."));
+            if (datos.FechaNacimiento == null)
+                errores.Add(new ErrorValidacion(nameof(PersonaDatosInput.FechaNacimiento), "Escribe la fecha de nacimiento."));
+
+            var validacion = await _validacion.ValidarAsync(datos, ct);
+            errores.AddRange(validacion.Errores);
+            if (errores.Count > 0) return Rechazado(errores);
+
+            // El documento ya es de alguien de este tenant: se elige a esa persona, no se registra otra.
+            if (validacion.DocumentoExistente != null)
+                return Rechazado(new[] { new ErrorValidacion(nameof(PersonaDatosInput.Documento), MensajeYaRegistrada) });
+
+            var n = validacion.Datos;
+            var parecidas = await PersonasParecidas.BuscarAsync(
+                _db, idEmpresa, n.NombreNormalizado, n.PrimerNombre, n.PrimerApellido, n.FechaNacimiento, excluirIdPersona: null, ct);
+            if (parecidas.Count > 0 && !confirmarQueEsOtraPersona)
+                return new ResultadoUsuarioPersona(EstadoUsuarioPersona.RequiereConfirmacion, null, Array.Empty<ErrorValidacion>(), parecidas);
+
+            var persona = PersonasConstructor.Nueva(n, quien.Usuario, ahora);
+            persona.Vinculos.Add(NuevaRelacionDeUsuario(idEmpresa, quien.Usuario, ahora));
+            _db.Personas.Add(persona);
+            await _db.SaveChangesAsync(ct);
+            return new ResultadoUsuarioPersona(EstadoUsuarioPersona.Creado, persona.IdPersona, Array.Empty<ErrorValidacion>(), Array.Empty<PersonaParecida>());
+        }
+
         public async Task<ResultadoUsuarioPersona> QuitarAsync(QuienOperaUsuarios quien, int idUsuario, CancellationToken ct = default)
         {
             ArgumentNullException.ThrowIfNull(quien);

@@ -1,129 +1,269 @@
-/* Estilos de la Página de Login */
+/* ==========================================================================
+   Pantallas de entrada: inicio de sesión, segundo factor, elegir dónde trabajar,
+   aceptar la invitación y cambiar la contraseña.
+   Estilo «tarjeta clara» (propuesta A del lienzo de prototipos de login): fondo
+   gris azulado, tarjeta blanca y los colores de la marca (azul #1B63C9,
+   cian #12B8C6, ámbar #F5A524 en el anillo). Los nombres de las clases son los
+   de siempre, así todas las pantallas que cargan este archivo cambian juntas.
+   ========================================================================== */
+:root {
+    --lg-fondo: #F2F5FA;
+    --lg-tarjeta: #FFFFFF;
+    --lg-tinta: #14213A;
+    --lg-suave: #55617A;
+    --lg-borde: #D5DCE8;
+    --lg-borde-fuerte: #B8C3D4;
+    --lg-azul: #1B63C9;
+    --lg-azul-oscuro: #1650A6;
+    --lg-azul-activo: #134999;
+    --lg-cian: #12B8C6;
+    --lg-error: #B42318;
+    --lg-aviso: #8A5300;
+    --lg-anillo-foco: 0 0 0 3px rgba(27, 99, 201, .25);
+}
+
 .login-body {
-    background: linear-gradient(135deg, #f6811a 0%, #f44a17 100%);
+    background: var(--lg-fondo);
+    color: var(--lg-tinta);
     min-height: 100vh;
+    margin: 0;
     display: flex;
-    align-items: center;
-    justify-content: center;
+    flex-direction: column;
+    position: relative;
+    overflow-x: hidden;
     font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-    padding-bottom: 200px; /* Espacio para el pie de página fijo */
+}
+
+/* El anillo modular de la marca, grande y tenue, abajo a la derecha. */
+.login-body::before {
+    content: "";
+    position: fixed;
+    right: -200px;
+    bottom: -240px;
+    width: 680px;
+    height: 680px;
+    background: url("../img/isotipo.svg") no-repeat center / contain;
+    opacity: .10;
+    pointer-events: none;
+    z-index: 0;
+}
+
+/* Barra de arriba del inicio de sesión: el enlace para volver al sitio. */
+.login-arriba {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 12px;
+    padding: 16px max(16px, 4vw) 0;
+}
+
+.login-volver {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 44px;
+    color: var(--lg-suave);
+    font-weight: 500;
+    text-decoration: none;
+}
+
+.login-volver:hover,
+.login-volver:focus {
+    color: var(--lg-azul-oscuro);
+    text-decoration: underline;
 }
 
 .login-container {
+    position: relative;
+    z-index: 1;
+    flex: 1;
     display: flex;
+    flex-direction: column;
     align-items: center;
     justify-content: center;
-    min-height: 100vh;
-    padding: 20px;
+    gap: 20px;
+    padding: 24px 16px 32px;
 }
 
 .login-card {
-    background: rgba(255, 255, 255, 0.95);
-    backdrop-filter: blur(10px);
-    border-radius: 20px;
-    box-shadow: 0 15px 35px rgba(0, 0, 0, 0.1);
     width: 100%;
-    max-width: 400px;
+    max-width: 440px;
+    box-sizing: border-box;
+    background: var(--lg-tarjeta);
+    border: 1px solid var(--lg-borde);
+    border-radius: 16px;
+    box-shadow: 0 18px 40px rgba(20, 33, 58, .08);
     /* El padding se encoge en pantallas angostas en vez de robarle ancho útil
        al formulario. */
     padding: clamp(24px, 5vw, 40px);
-    text-align: center;
-    border: 1px solid rgba(255, 255, 255, 0.2);
+    text-align: left;
 }
 
 /* Variante ancha para los formularios con más campos —cambiar contraseña lleva
-   tres campos y el checklist—, que en 400px quedaban apretados. */
+   tres campos y el checklist—, que en 440px quedaban apretados. */
 .login-card--ancha {
     max-width: 640px;
 }
 
-/* Para páginas cuyo contenido puede superar el alto de la ventana: el footer
-   deja de ser fijo y va en el flujo, así no tapa el final del formulario. */
-.login-body--flujo {
-    display: block;
-    min-height: 0;
-    padding-bottom: 0;
-}
-
-.login-body--flujo .login-footer {
-    position: static !important;
-    margin-top: 0;
-}
-
+/* ---------- Cabecera de la tarjeta: logo y título de la pantalla ---------- */
 .login-header {
-    margin-bottom: 30px;
+    margin-bottom: 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
 }
 
 .logo-container {
     display: flex;
     align-items: center;
-    justify-content: center;
     gap: 10px;
-    margin-bottom: 10px;
 }
 
 .logo-icon {
-    font-size: 2.5rem;
-    color: #f6811a;
-    background: linear-gradient(45deg, #f6811a, #f44a17);
-    -webkit-background-clip: text;
-    -webkit-text-fill-color: transparent;
-    background-clip: text;
+    width: 40px;
+    height: 40px;
+    flex-shrink: 0;
 }
 
+/* El nombre de la marca: «e» azul, «Gestión» en el color del texto, «360» cian. */
 .login-title {
-    font-size: 2rem;
+    margin: 0;
+    font-size: 1.4rem;
     font-weight: 700;
-    margin: 0;
-    background: linear-gradient(45deg, #f6811a, #f44a17);
-    -webkit-background-clip: text;
-    -webkit-text-fill-color: transparent;
-    background-clip: text;
+    letter-spacing: -.01em;
+    color: var(--lg-tinta);
 }
 
+.login-title .marca-e {
+    color: var(--lg-azul);
+}
+
+.login-title .marca-360 {
+    color: var(--lg-cian);
+}
+
+/* Título de cada pantalla («Inicia sesión», «Verificación en dos pasos»…). */
 .login-subtitle {
-    color: #666;
-    font-size: 0.9rem;
     margin: 0;
-    font-weight: 300;
+    font-size: 1.75rem;
+    font-weight: 700;
+    line-height: 1.2;
+    color: var(--lg-tinta);
 }
 
+.login-lead {
+    margin: 6px 0 0;
+    color: var(--lg-suave);
+}
+
+/* ---------- Formulario ---------- */
 .login-form {
     text-align: left;
 }
 
 .form-group {
-    margin-bottom: 20px;
+    margin-bottom: 18px;
 }
 
-.input-group {
+.login-label {
+    display: block;
+    margin-bottom: 6px;
+    font-weight: 600;
+    font-size: .9rem;
+    color: var(--lg-tinta);
+}
+
+.login-fila-label {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 4px 12px;
+    margin-bottom: 6px;
+}
+
+.login-fila-label .login-label {
+    margin-bottom: 0;
+}
+
+.login-enlace {
+    color: var(--lg-azul-oscuro);
+    font-weight: 500;
+    text-decoration: none;
+}
+
+.login-enlace:hover,
+.login-enlace:focus {
+    color: var(--lg-azul-activo);
+    text-decoration: underline;
+}
+
+.login-fila-label .login-enlace {
+    font-size: .9rem;
+}
+
+/* El campo es la caja con borde; el ícono y el botón de ver la contraseña van dentro. */
+.login-form .input-group {
+    flex-wrap: nowrap;
+    background: var(--lg-tarjeta);
+    border: 1px solid var(--lg-borde);
     border-radius: 10px;
     overflow: hidden;
-    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+    transition: border-color .15s ease, box-shadow .15s ease;
+}
+
+.login-form .input-group:focus-within {
+    border-color: var(--lg-azul);
+    box-shadow: var(--lg-anillo-foco);
+}
+
+.login-form .input-group:has(.input-validation-error) {
+    border-color: var(--lg-error);
 }
 
 .input-group-text {
-    background: linear-gradient(45deg, #f6811a, #f44a17);
-    color: white;
+    background: transparent;
+    color: var(--lg-suave);
     border: none;
-    width: 50px;
+    width: 46px;
+    padding: 0;
     display: flex;
     align-items: center;
     justify-content: center;
 }
 
-.form-control {
-    border: none;
-    padding: 15px;
+.login-form .form-control {
+    min-height: 46px;
+    padding: 10px 14px;
     font-size: 1rem;
-    background: rgba(255, 255, 255, 0.9);
-    transition: all 0.3s ease;
+    color: var(--lg-tinta);
+    background: var(--lg-tarjeta);
+    border: 1px solid var(--lg-borde);
+    border-radius: 10px;
 }
 
-.form-control:focus {
-    background: white;
-    box-shadow: 0 0 0 0.2rem rgba(246, 129, 26, 0.25);
+.login-form .form-control:focus {
+    border-color: var(--lg-azul);
+    box-shadow: var(--lg-anillo-foco);
+}
+
+.login-form .form-control.input-validation-error {
+    border-color: var(--lg-error);
+}
+
+.login-form .input-group > .form-control,
+.login-form .input-group > .form-control:focus {
     border: none;
+    border-radius: 0;
+    box-shadow: none;
+    background: transparent;
+}
+
+.login-form .form-control::placeholder {
+    color: #7A869C;
 }
 
 /* Edge dibuja su propio ojo al mostrar la contraseña: se oculta para no duplicarlo */
@@ -132,20 +272,44 @@
     display: none;
 }
 
-.btn-toggle-password {
+.btn-toggle-password,
+.login-form .input-group > .btn-outline-secondary {
     border: none;
     border-radius: 0;
-    padding: 0 18px;
-    background: rgba(255, 255, 255, 0.9);
-    color: #888;
-    transition: all 0.3s ease;
+    min-width: 46px;
+    padding: 0 14px;
+    background: transparent;
+    color: var(--lg-suave);
+    box-shadow: none;
+    transition: background-color .15s ease, color .15s ease;
 }
 
 .btn-toggle-password:hover,
-.btn-toggle-password:focus {
-    background: white;
-    color: #f6811a;
+.btn-toggle-password:focus,
+.btn-toggle-password:active,
+.login-form .input-group > .btn-outline-secondary:hover,
+.login-form .input-group > .btn-outline-secondary:focus,
+.login-form .input-group > .btn-outline-secondary:active {
+    background: var(--lg-fondo);
+    color: var(--lg-azul);
     box-shadow: none;
+}
+
+.btn-toggle-password:focus-visible,
+.login-form .input-group > .btn-outline-secondary:focus-visible {
+    outline: 3px solid var(--lg-cian);
+    outline-offset: -3px;
+}
+
+/* Aviso de Bloq Mayús debajo de la contraseña (lo enciende el script de la página). */
+.login-mayus {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 6px;
+    color: var(--lg-aviso);
+    font-size: .85rem;
+    font-weight: 500;
 }
 
 .form-check {
@@ -159,78 +323,164 @@
 }
 
 .form-check-label {
-    color: #666;
-    font-size: 0.9rem;
+    color: var(--lg-suave);
+    font-size: .9rem;
     margin: 0;
 }
 
+/* ---------- Botones ---------- */
 .btn-login {
     width: 100%;
-    padding: 15px;
-    font-size: 1.1rem;
+    min-height: 48px;
+    padding: 12px 16px;
+    font-size: 1rem;
     font-weight: 600;
     border: none;
     border-radius: 10px;
-    background: linear-gradient(45deg, #f6811a, #f44a17);
-    color: white;
-    transition: all 0.3s ease;
-    box-shadow: 0 4px 15px rgba(246, 129, 26, 0.3);
+    background: var(--lg-azul);
+    color: #FFFFFF;
+    box-shadow: none;
+    transition: background-color .15s ease;
 }
 
-.btn-login:hover {
-    transform: translateY(-2px);
-    box-shadow: 0 6px 20px rgba(246, 129, 26, 0.4);
-    background: linear-gradient(45deg, #e67410, #d94315);
+.btn-login:hover,
+.btn-login:focus {
+    background: var(--lg-azul-oscuro);
+    color: #FFFFFF;
+    box-shadow: none;
 }
 
-.btn-login:active {
-    transform: translateY(0);
+.btn-login:active,
+.btn-login:active:focus {
+    background: var(--lg-azul-activo);
+    color: #FFFFFF;
+    box-shadow: none;
 }
 
+.btn-login:focus-visible {
+    outline: 3px solid var(--lg-cian);
+    outline-offset: 2px;
+}
+
+/* Cancelar / volver: neutro, para que no se lea como una acción peligrosa. */
 .btn-home {
-    padding: 15px 20px;
-    font-size: 1.1rem;
-    font-weight: 600;
-    border: none;
-    border-radius: 10px;
-    background: #dc3545;
-    color: white;
-    transition: all 0.3s ease;
-    box-shadow: 0 4px 15px rgba(220, 53, 69, 0.3);
+    flex: none;
+    min-height: 48px;
+    min-width: 52px;
+    padding: 0 16px;
     display: flex;
     align-items: center;
     justify-content: center;
+    font-size: 1rem;
+    border: 1px solid var(--lg-borde);
+    border-radius: 10px;
+    background: var(--lg-tarjeta);
+    color: var(--lg-suave);
+    box-shadow: none;
+    transition: background-color .15s ease, color .15s ease;
 }
 
-.btn-home:hover {
-    transform: translateY(-2px);
-    box-shadow: 0 6px 20px rgba(220, 53, 69, 0.4);
-    background: #c82333;
-    color: white;
+.btn-home:hover,
+.btn-home:focus,
+.btn-home:active,
+.btn-home:active:focus {
+    background: var(--lg-fondo);
+    border-color: var(--lg-borde-fuerte);
+    color: var(--lg-tinta);
+    box-shadow: none;
 }
 
-.btn-home:active {
-    transform: translateY(0);
+.btn-home:focus-visible {
+    outline: 3px solid var(--lg-cian);
+    outline-offset: 2px;
+}
+
+/* ---------- Mensajes ---------- */
+.login-card .alert {
+    border-radius: 10px;
+    font-size: .95rem;
 }
 
 .text-danger {
-    font-size: 0.85rem;
-    margin-top: 5px;
+    font-size: .85rem;
+    margin-top: 6px;
     display: block;
+}
+
+/* El resumen de errores del servidor (clave incorrecta, sin acceso…) como aviso rojo. */
+.login-form .validation-summary-errors {
+    margin: 0 0 18px;
+    padding: 12px 14px;
+    border: 1px solid #FECDCA;
+    border-radius: 10px;
+    background: #FEF3F2;
+    color: #912018 !important;
+    font-size: .9rem;
+}
+
+.login-form .validation-summary-errors ul {
+    margin: 0;
+    padding-left: 0;
+    list-style: none;
+}
+
+/* La lista de requisitos de la contraseña (invitación y cambiar contraseña) con el azul
+   de la marca mientras falta algo; al completarse sigue pasando a verde. */
+.login-form .password-checklist-box:not(.password-checklist--completo) {
+    border-left-color: var(--lg-azul);
+    background: rgba(27, 99, 201, .06);
+}
+
+/* Sin errores no se muestra (si no, queda un recuadro vacío a la vista). */
+.validation-summary-valid {
+    display: none;
+}
+
+/* ---------- Pie ---------- */
+.login-separador {
+    height: 1px;
+    margin: 24px 0 18px;
+    background: var(--lg-borde);
+}
+
+.login-cierre {
+    color: var(--lg-suave);
+    font-size: .95rem;
+}
+
+.login-pie {
+    position: relative;
+    z-index: 1;
+    margin: 0;
+    padding: 0 16px 24px;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 4px 16px;
+    color: var(--lg-suave);
+    font-size: .85rem;
+    text-align: center;
 }
 
 /* Ajustes responsivos */
 @media (max-width: 480px) {
-    .login-card {
-        padding: 30px 20px;
-        margin: 10px;
+    .login-subtitle {
+        font-size: 1.5rem;
     }
-    
-    .login-title {
-        font-size: 1.8rem;
+
+    .login-body::before {
+        width: 420px;
+        height: 420px;
+        right: -180px;
+        bottom: -160px;
     }
-    
-    .logo-icon {
-        font-size: 2rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .login-form .input-group,
+    .btn-toggle-password,
+    .btn-login,
+    .btn-home {
+        transition: none;
     }
 }

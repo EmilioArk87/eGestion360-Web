@@ -45,6 +45,11 @@ namespace eGestion360Web.Data.Configuracion
             entity.Property(m => m.Estado).IsUnicode(false);
             entity.HasIndex(m => new { m.IdCuenta, m.IdTenant }).IsUnique().HasDatabaseName("UX_membresias_cuenta_tenant");
             entity.HasIndex(m => new { m.IdTenant, m.IdMembresia }).IsUnique().HasDatabaseName("UX_membresias_tenant_id_membresia");
+            entity.Property(m => m.SuspendidaPlataformaEn).HasPrecision(3);
+            // Script 050: la marca y su motivo van juntos, y con ella la membresía solo puede estar suspendida.
+            entity.ToTable(t => t.HasCheckConstraint("CK_membresias_suspension_plataforma",
+                "(suspendida_plataforma_en IS NULL AND motivo_suspension_plataforma IS NULL) OR " +
+                "(suspendida_plataforma_en IS NOT NULL AND motivo_suspension_plataforma IS NOT NULL AND estado = 'suspendida')"));
         }
     }
 

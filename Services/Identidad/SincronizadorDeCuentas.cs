@@ -17,12 +17,21 @@ namespace eGestion360Web.Services.Identidad
         /// <summary>
         /// Copia a la cuenta del usuario todo lo que decide su acceso: correo, usuario, clave, estado, membresía, acceso a su empresa, rol y
         /// persona. Crea la cuenta si el usuario aún no tiene. Para el acceso a la empresa (tabla de tenant) fija el tenant de la empresa del
-        /// usuario si la petición aún no lo tiene.
+        /// usuario si la petición aún no lo tiene. Si el usuario es un alias de la cuenta, solo cambia su acceso: la clave, el correo, el
+        /// nombre y el estado de la cuenta los manda su usuario principal.
         /// </summary>
         Task SincronizarAsync(int idUser, CancellationToken ct = default);
 
         /// <summary>Solo la clave y el cambio de clave pendiente. No toca tablas de tenant: sirve sin sesión (restablecer una clave olvidada).</summary>
         Task SincronizarClaveAsync(int idUser, CancellationToken ct = default);
+
+        /// <summary>
+        /// Deja la petición en el tenant de la empresa del usuario. Lo llama una pantalla que cambia su clave ANTES de guardar: ese
+        /// guardado escribe la fila de auditoría <c>usuario.editado</c> en el tenant del usuario (ADR-030) y la política RLS la rechaza
+        /// desde una petición sin tenant (sin sesión, o el operador) o con otro. Un usuario sin empresa no cambia nada. Va fuera de una
+        /// transacción: con la conexión abierta la base no deja cambiar de tenant.
+        /// </summary>
+        Task FijarTenantDelUsuarioAsync(User user, CancellationToken ct = default);
     }
 
     public sealed class SincronizadorDeCuentas : ISincronizadorDeCuentas
@@ -30,15 +39,17 @@ namespace eGestion360Web.Services.Identidad
         private readonly ApplicationDbContext _db;
         private readonly TenantContext _tenant;
         private readonly IValidadorDeIdentidad _validador;
+        private readonly IResolvedorDeTenant _resolvedor;
         private readonly TimeProvider _tiempo;
         private readonly ILogger<SincronizadorDeCuentas> _log;
 
         public SincronizadorDeCuentas(ApplicationDbContext db, TenantContext tenant, IValidadorDeIdentidad validador,
-            ILogger<SincronizadorDeCuentas> log, TimeProvider? tiempo = null)
+            IResolvedorDeTenant resolvedor, ILogger<SincronizadorDeCuentas> log, TimeProvider? tiempo = null)
         {
             _db = db;
             _tenant = tenant;
             _validador = validador;
+            _resolvedor = resolvedor;
             _log = log;
             _tiempo = tiempo ?? TimeProvider.System;
         }
@@ -56,6 +67,17 @@ namespace eGestion360Web.Services.Identidad
                 .Select(a => (int?)a.IdCuenta)
                 .FirstOrDefaultAsync(ct);
             return idCuenta == null ? (null, false) : (await _db.Cuentas.FirstOrDefaultAsync(c => c.IdCuenta == idCuenta, ct), false);
+        }
+
+        public async Task FijarTenantDelUsuarioAsync(User user, CancellationToken ct = default)
+        {
+            if (user.EmpresaId is not { } idEmpresa) return;
+
+            // El mismo resolvedor que usa la auditoría para saber de qué tenant es la fila. Si la empresa ya no resuelve (eliminada),
+            // la fila va solo a la auditoría de la plataforma y no hay nada que fijar.
+            var idTenant = await _resolvedor.ResolverPorEmpresaAsync(idEmpresa, ct);
+            if (idTenant != null && (_tenant.IdTenant != idTenant || _tenant.EsPlataforma))
+                _tenant.Fijar(idTenant, idEmpresa);
         }
 
         public async Task SincronizarClaveAsync(int idUser, CancellationToken ct = default)
@@ -114,12 +136,15 @@ namespace eGestion360Web.Services.Identidad
             }
             else
             {
-                cuenta.HashClave = user.Password;
-                cuenta.DebeCambiarClave = user.RequirePasswordChange;
                 if (esPrincipal)
                 {
-                    // Solo el usuario que dio origen a la cuenta manda sobre su correo, su nombre y su estado; un alias (por ejemplo
-                    // egaray y egaray.transgar, que son la cuenta de Emilio) cambia únicamente el acceso a su empresa.
+                    // Solo el usuario que dio origen a la cuenta manda sobre su clave, su correo, su nombre y su estado; un alias (por ejemplo
+                    // egaray y egaray.transgar, que son la cuenta de Emilio) cambia únicamente el acceso a su empresa. La fila de Users de un
+                    // alias guarda la clave de cuando se unificaron las cuentas, porque la sesión es la del usuario principal y las pantallas
+                    // de clave escriben en esa fila: copiarla aquí devolvía la cuenta a una clave vieja cada vez que se editaba el alias (pasó
+                    // el 2026-11-18). Una clave que se pone a propósito en un alias llega por SincronizarClaveAsync.
+                    cuenta.HashClave = user.Password;
+                    cuenta.DebeCambiarClave = user.RequirePasswordChange;
                     cuenta.Correo = correo;
                     cuenta.NombreUsuario = user.Username;
                     cuenta.Estado = puedeEntrar ? EstadoCuenta.Activa : EstadoCuenta.Inactiva;
@@ -161,7 +186,8 @@ namespace eGestion360Web.Services.Identidad
             }
             else
             {
-                var estado = puedeEntrar ? EstadoMembresia.Activa : EstadoMembresia.Suspendida;
+                // Lo que suspendió la consola del operador no lo reactiva un cambio del usuario (F1.9d, D85): solo la consola lo quita.
+                var estado = puedeEntrar && membresia.SuspendidaPlataformaEn == null ? EstadoMembresia.Activa : EstadoMembresia.Suspendida;
                 if (membresia.Estado != estado) { membresia.Estado = estado; membresia.FechaEstado = ahora; }
                 membresia.IdPersona = user.PersonaId;
                 membresia.ModificadoPor = user.Username;

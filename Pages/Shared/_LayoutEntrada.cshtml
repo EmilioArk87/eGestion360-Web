@@ -9,22 +9,26 @@
     <title>@ViewData["Title"] - eGestion360</title>
     <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
     <link rel="stylesheet" href="~/css/login.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/password-checklist.css" asp-append-version="true" />
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <link rel="icon" type="image/svg+xml" href="~/favicon.svg" />
+    <link rel="icon" href="~/favicon.ico" sizes="any" />
+    <meta name="theme-color" content="#1B63C9" />
 </head>
 <body class="login-body">
-    <div class="login-container">
+    <main class="login-container">
         <div class="login-card">
             <div class="login-header">
                 <div class="logo-container">
-                    <i class="fas fa-chart-line logo-icon"></i>
-                    <h2 class="login-title">eGestion360</h2>
+                    <img src="~/img/isotipo.svg" alt="" class="logo-icon" width="40" height="40" />
+                    <span class="login-title"><span class="marca-e">e</span>Gestión<span class="marca-360">360</span></span>
                 </div>
-                <p class="login-subtitle">@ViewData["Subtitulo"]</p>
+                <h1 class="login-subtitle">@ViewData["Subtitulo"]</h1>
             </div>
 
             @RenderBody()
         </div>
-    </div>
+    </main>
 
     <script src="~/lib/jquery/dist/jquery.min.js"></script>
     <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>

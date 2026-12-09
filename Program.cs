@@ -14,7 +14,7 @@ using eGestion360Web.Services.Tenancy;
 var builder = WebApplication.CreateBuilder(args);
 
 // Add services to the container.
-// El acceso anónimo a las páginas de mantenimiento (/DebugUsers, /ResetCodesHistory, config SMTP…) lo cierra PermisosPageFilter:
+// El acceso anónimo a las páginas de mantenimiento (/ValidarEmails, config SMTP…) lo cierra PermisosPageFilter:
 // una pantalla que exige permiso exige sesión (F1.6e-3; antes lo hacía AdminOnlyPageFilter, ya retirado).
 // EmpresaRequeridaPageFilter desvía a quien no trae empresa en la sesión (el administrador general) de las pantallas
 // de Flota, que operan sobre una sola empresa y ya no caen en la empresa 1 por defecto. Ver el filtro.
@@ -45,6 +45,9 @@ if (string.IsNullOrWhiteSpace(connectionString))
 // guardado, el historial por campo de Persona, PersonaDocumento, PersonaEmpresa y Empleado (decisión D9).
 // El usuario y la empresa salen de la sesión.
 builder.Services.AddScoped<IContextoAuditoria, ContextoAuditoriaHttp>();
+// F1.8 (ADR-030): auditoría de seguridad y de plataforma. Es un singleton que escribe cada evento con su propio ámbito de servicios.
+builder.Services.AddSingleton<IAuditoriaDeSeguridad, AuditoriaDeSeguridad>();
+builder.Services.AddScoped<ConstructorDeEventosDeAdministracion>();
 builder.Services.AddScoped<AuditoriaCambiosInterceptor>();
 // El interceptor del tenant va DESPUES del de auditoria: este agrega las filas de la bitacora antes de guardar (F1.2).
 builder.Services.AddScoped<TenantAlGuardarInterceptor>();
@@ -90,11 +93,17 @@ builder.Services.AddHttpContextAccessor();
 builder.Services.AddMemoryCache();
 builder.Services.AddScoped<IResolvedorDeTenant, ResolvedorDeTenantEf>();
 builder.Services.AddScoped<IDerechosDeUso, DerechosDeUso>();   // F1.7: derechos de uso y estado del tenant (caché de 30 s)
+builder.Services.AddScoped<eGestion360Web.Services.Plataforma.IServicioDeSuscriptores, eGestion360Web.Services.Plataforma.ServicioDeSuscriptores>();   // F1.9a: consola del operador (estado y plan de cada suscriptor)
+builder.Services.AddScoped<eGestion360Web.Services.Plataforma.IServicioDeAltaDeSuscriptores, eGestion360Web.Services.Plataforma.ServicioDeAltaDeSuscriptores>();   // F1.9b: alta de un suscriptor
+builder.Services.AddScoped<eGestion360Web.Services.Plataforma.IAvisoDeSoporte, eGestion360Web.Services.Plataforma.AvisoDeSoporte>();   // F1.9c: correo a quien administra el suscriptor
+builder.Services.AddScoped<eGestion360Web.Services.Plataforma.IServicioDeAccesos, eGestion360Web.Services.Plataforma.ServicioDeAccesos>();   // F1.9d: accesos de las personas desde la consola
 builder.Services.AddScoped<eGestion360Web.Services.Permisos.IEvaluadorDePermisos, eGestion360Web.Services.Permisos.EvaluadorDePermisos>();   // F1.6a: permisos efectivos (caché de 30 s); nada lo llama hasta F1.6b
 builder.Services.AddSingleton<eGestion360Web.Services.Permisos.IRequisitosDePaginas, eGestion360Web.Services.Permisos.RequisitosDePaginas>();   // F1.6e-2: qué exige cada pantalla, para ocultar lo que no se puede abrir
 builder.Services.AddScoped<eGestion360Web.Services.Permisos.IPermisosDeLaPeticion, eGestion360Web.Services.Permisos.PermisosDeLaPeticion>();
 builder.Services.AddScoped<eGestion360Web.Services.Permisos.DecisorDeVisibilidad>();
+builder.Services.AddScoped<eGestion360Web.Services.Navegacion.INavegacionService, eGestion360Web.Services.Navegacion.CatalogoDeNavegacion>();   // Menú configurable: catálogo único de navegación recortado por módulos y permisos
 builder.Services.AddScoped<eGestion360Web.Services.Permisos.IPermisosDeRol, eGestion360Web.Services.Permisos.PermisosDeRol>();   // F1.6e: la pantalla de roles guarda en rol_permisos y avisa al evaluador
+builder.Services.AddScoped<LectorDeAuditoria>();   // F1.8c: las pantallas de auditoría (solo leen)
 builder.Services.AddScoped<TenantContext>();
 builder.Services.AddScoped<ITenantContext>(sp => sp.GetRequiredService<TenantContext>());   // los procesos de fondo fijan su tenant en TenantContext
 
@@ -133,6 +142,7 @@ builder.Services.AddScoped<eGestion360Web.Services.Psicologia.IEdicionPacienteSe
 builder.Services.AddScoped<eGestion360Web.Services.Psicologia.IImportacionPsicologiaService, eGestion360Web.Services.Psicologia.ImportacionPsicologiaService>();
 builder.Services.AddScoped<eGestion360Web.Services.Psicologia.ICatalogoPsicologiaService, eGestion360Web.Services.Psicologia.CatalogoPsicologiaService>();
 builder.Services.AddScoped<eGestion360Web.Services.Psicologia.IAtencionService, eGestion360Web.Services.Psicologia.AtencionService>();
+builder.Services.AddScoped<eGestion360Web.Services.Reportes.IMotorReportes, eGestion360Web.Services.Reportes.MotorReportesService>();
 builder.Services.AddScoped<eGestion360Web.Services.Psicologia.IConstanciaService, eGestion360Web.Services.Psicologia.ConstanciaService>();
 builder.Services.AddScoped<eGestion360Web.Services.Psicologia.IProfesionalService, eGestion360Web.Services.Psicologia.ProfesionalService>();
 builder.Services.AddScoped<eGestion360Web.Services.Psicologia.IJornadaService, eGestion360Web.Services.Psicologia.ProfesionalService>();
@@ -291,6 +301,7 @@ app.UseStaticFiles();
 app.UseRouting();
 app.UseSession();
 app.UseAuthentication();   // F1.5: la identidad sale de la cookie (se valida contra la base cada pocos segundos)
+app.UseMiddleware<SoporteVencidoMiddleware>();   // F1.9c: retira el soporte vencido (y deja su salida) antes de fijar el tenant
 app.UseMiddleware<TenantMiddleware>();   // después de la autenticación: de la cookie salen la empresa y el tenant
 app.UseMiddleware<EstadoDelTenantMiddleware>();   // F1.7: estado del tenant (suspendido/cancelado) y derechos de uso de la petición
 app.UseMiddleware<SesionDesdeIdentidadMiddleware>();   // F1.5: espejo de la identidad en la sesión para el código anterior

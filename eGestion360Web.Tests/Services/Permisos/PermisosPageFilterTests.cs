@@ -119,10 +119,10 @@ namespace eGestion360Web.Tests.Services.Permisos
         private sealed record Resultado(bool Siguio, IActionResult? Respuesta, RegistroEnMemoria<PermisosPageFilter> Log, EvaluadorFalso Evaluador);
 
         private static async Task<Resultado> Correr(Type pagina, string? handler, HttpContext http, EvaluadorFalso evaluador, string? modo = "Registrar",
-            string metodo = "GET", string ruta = "/Flota/Catalogos/Vehiculos/Index")
+            string metodo = "GET", string ruta = "/Flota/Catalogos/Vehiculos/Index", eGestion360Web.Services.Auditoria.IAuditoriaDeSeguridad? auditoria = null)
         {
             var log = new RegistroEnMemoria<PermisosPageFilter>();
-            var filtro = new PermisosPageFilter(evaluador, new OpcionesFalsas(modo), log);
+            var filtro = new PermisosPageFilter(evaluador, new OpcionesFalsas(modo), log, auditoria);
             var (pageContext, contexto) = Armar(pagina, handler, http, metodo, ruta);
 
             var siguio = false;
@@ -243,6 +243,52 @@ namespace eGestion360Web.Tests.Services.Permisos
                 Assert.False(r.Siguio);
                 Assert.Equal(StatusCodes.Status403Forbidden, Assert.IsType<ContentResult>(r.Respuesta).StatusCode);
             }
+        }
+
+        // ── Acceso denegado en la auditoría (F1.8b) ───────────────────────────────────────────────────────────────────────────
+
+        [Fact]
+        public async Task Un_acceso_denegado_deja_su_evento_agregable_con_el_permiso_la_ruta_y_el_resultado_denegado()
+        {
+            var auditoria = new AuditoriaEspia();
+
+            var r = await Correr(typeof(PaginaDeVehiculos), "OnPostCrear", Usuario(idRol: 5), new EvaluadorFalso("flota.vehiculos.ver"), "Aplicar", "POST",
+                auditoria: auditoria);
+
+            Assert.False(r.Siguio);
+            var evento = Assert.Single(auditoria.Eventos);
+            Assert.Equal(eGestion360Web.Services.Auditoria.TiposDeEvento.AccesoDenegado, evento.Tipo);
+            Assert.Equal(eGestion360Web.Models.Auditoria.ResultadosDeEvento.Denegado, evento.Resultado);
+            Assert.True(evento.Agregable);
+            Assert.Equal("flota.vehiculos.crear", evento.ClaveDeAgregado);
+            Assert.Equal("permiso", evento.ObjetoTipo);
+            Assert.Equal("flota.vehiculos.crear", evento.ObjetoId);
+            Assert.Equal(2, evento.IdTenant);
+            var detalle = System.Text.Json.JsonSerializer.SerializeToElement(evento.Detalle);
+            Assert.Equal("flota.vehiculos.crear", detalle.GetProperty("permiso").GetString());
+            Assert.Equal("POST", detalle.GetProperty("metodo").GetString());
+            Assert.Equal("/Flota/Catalogos/Vehiculos/Index", detalle.GetProperty("ruta").GetString());
+        }
+
+        [Fact]
+        public async Task Quien_tiene_el_permiso_en_modo_registrar_o_sin_sesion_no_deja_evento_de_acceso_denegado()
+        {
+            var auditoria = new AuditoriaEspia();
+
+            await Correr(typeof(PaginaDeVehiculos), "OnGet", Usuario(idRol: 5), new EvaluadorFalso("flota.vehiculos.ver"), "Aplicar", auditoria: auditoria);      // pasa
+            await Correr(typeof(PaginaDeVehiculos), "OnPostCrear", Usuario(idRol: 5), new EvaluadorFalso(), "Registrar", "POST", auditoria: auditoria);              // solo avisa
+            await Correr(typeof(PaginaDeVehiculos), "OnGet", SinSesion(), new EvaluadorFalso(), "Aplicar", auditoria: auditoria);                                   // va al inicio de sesión
+
+            Assert.Empty(auditoria.Eventos);
+        }
+
+        [Fact]
+        public async Task Sin_servicio_de_auditoria_el_filtro_niega_igual()
+        {
+            var r = await Correr(typeof(PaginaDeVehiculos), "OnPostCrear", Usuario(idRol: 5), new EvaluadorFalso(), "Aplicar", "POST", auditoria: null);
+
+            Assert.False(r.Siguio);
+            Assert.Equal(StatusCodes.Status403Forbidden, Assert.IsType<ContentResult>(r.Respuesta).StatusCode);
         }
 
         // ── Modo Aplicar: niega ───────────────────────────────────────────────────────────────────────────────────────────────
@@ -633,7 +679,7 @@ namespace eGestion360Web.Tests.Services.Permisos
             return configuracion.GetSection(OpcionesDePermisos.Seccion).Get<OpcionesDePermisos>() ?? new OpcionesDePermisos();
         }
 
-        private static readonly string[] CarpetasQueAplican = { "/Admin", "/Empresas", "/UserManagement", "/DebugUsers", "/ResetCodesHistory", "/ValidarEmails" };
+        private static readonly string[] CarpetasQueAplican = { "/Admin", "/Empresas", "/UserManagement", "/ValidarEmails" };
 
         private static Type PaginaDe(string ruta) => PaginasReales().Single(p => p.Ruta == ruta).Tipo;
 
@@ -800,7 +846,7 @@ namespace eGestion360Web.Tests.Services.Permisos
             SeNiega(await CorrerConConfiguracionReal("/Admin/Invitaciones/Create", "OnGetBuscarPersonasAsync", Rol()), "Invitaciones buscar personas");
             SeNiega(await CorrerConConfiguracionReal("/Empresas/Index", "OnGetAsync", Rol()), "Empresas/Index");
             SeNiega(await CorrerConConfiguracionReal("/UserManagement", "OnPostAsync", Rol(), "POST"), "UserManagement restablecer clave");
-            SeNiega(await CorrerConConfiguracionReal("/DebugUsers", "OnGetAsync", Rol()), "DebugUsers");
+            SeNiega(await CorrerConConfiguracionReal("/ValidarEmails", "OnGetAsync", Rol()), "ValidarEmails");
 
             // Desde F1.6d también Flota: un rol sin permisos ya no abre «Nuevo vehículo».
             SeNiega(await CorrerConConfiguracionReal("/Flota/Catalogos/Vehiculos/Create", "OnGetAsync", Rol()), "Flota/Vehiculos/Create");
@@ -822,6 +868,12 @@ namespace eGestion360Web.Tests.Services.Permisos
             SeNiega(await CorrerConConfiguracionReal("/Admin/Soporte/Index", "OnPostEntrarAsync", Admin(), "POST"), "Soporte entrar");
             SeNiega(await CorrerConConfiguracionReal("/Admin/ResetPassword", "OnPostAsync", Admin(), "POST"), "Admin/ResetPassword");
             SeNiega(await CorrerConConfiguracionReal("/ValidarEmails", "OnPostPruebaCompleteAsync", Admin(), "POST"), "ValidarEmails");
+
+            // F1.9a: la consola del operador. Ningún administrador de empresa ve ni cambia suscriptores.
+            SeNiega(await CorrerConConfiguracionReal("/Admin/Suscriptores/Index", "OnGetAsync", Admin()), "Suscriptores lista");
+            SeNiega(await CorrerConConfiguracionReal("/Admin/Suscriptores/Detalle", "OnGetAsync", Admin()), "Suscriptores detalle");
+            SeNiega(await CorrerConConfiguracionReal("/Admin/Suscriptores/Detalle", "OnPostEstadoAsync", Admin(), "POST"), "Suscriptores estado");
+            SeNiega(await CorrerConConfiguracionReal("/Admin/Suscriptores/Detalle", "OnPostPlanAsync", Admin(), "POST"), "Suscriptores plan");
         }
 
         [Fact]
@@ -834,6 +886,9 @@ namespace eGestion360Web.Tests.Services.Permisos
             Pasa(await CorrerConConfiguracionReal("/Admin/Soporte/Index", "OnPostEntrarAsync", Operador(), "POST"), "Soporte entrar");
             Pasa(await CorrerConConfiguracionReal("/Admin/Outbox/Index", "OnPostResetDeadAsync", Operador(), "POST"), "Outbox gestionar");
             Pasa(await CorrerConConfiguracionReal("/Admin/Usuarios/Create", "OnGetAsync", Operador()), "Usuarios/Create");
+            Pasa(await CorrerConConfiguracionReal("/Admin/Suscriptores/Index", "OnGetAsync", Operador()), "Suscriptores lista");
+            Pasa(await CorrerConConfiguracionReal("/Admin/Suscriptores/Detalle", "OnPostEstadoAsync", Operador(), "POST"), "Suscriptores estado");
+            Pasa(await CorrerConConfiguracionReal("/Admin/Suscriptores/Detalle", "OnPostPlanAsync", Operador(), "POST"), "Suscriptores plan");
         }
 
         [Fact]
@@ -841,11 +896,11 @@ namespace eGestion360Web.Tests.Services.Permisos
         {
             SembrarRoles();
 
-            // Las cuatro de diagnóstico no tienen guarda propia de sesión: las cerraba AdminOnlyPageFilter y ahora las cierra este filtro.
+            // Las de diagnóstico no tienen guarda propia de sesión: las cerraba AdminOnlyPageFilter y ahora las cierra este filtro.
             var pantallas = new[]
             {
                 ("/Admin/Usuarios/Create", "OnGetAsync"), ("/Empresas/Index", "OnGetAsync"),
-                ("/DebugUsers", "OnGetAsync"), ("/ResetCodesHistory", "OnGetAsync"), ("/ValidarEmails", "OnGetAsync"),
+                ("/ValidarEmails", "OnGetAsync"),
                 ("/Admin/EmailConfig", "OnGetAsync"),
             };
             foreach (var (ruta, handler) in pantallas)

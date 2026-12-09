@@ -3,6 +3,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using eGestion360Web.Data;
 using eGestion360Web.Services;
+using eGestion360Web.Services.Auditoria;
 using eGestion360Web.Services.Derechos;
 using eGestion360Web.Services.Identidad;
 using eGestion360Web.Services.Personas;
@@ -29,7 +30,12 @@ namespace eGestion360Web.Tests.Infra
     {
         public bool Responde { get; set; } = true;
         public List<(string Para, string Asunto, string Html)> Enviados { get; } = new();
-        public Task<bool> SendPasswordResetCodeAsync(string email, string username, string code) => Task.FromResult(true);
+        public List<(string Para, string Codigo)> CodigosEnviados { get; } = new();
+        public Task<bool> SendPasswordResetCodeAsync(string email, string username, string code)
+        {
+            CodigosEnviados.Add((email, code));
+            return Task.FromResult(Responde);
+        }
         public Task<bool> SendPasswordResetConfirmationAsync(string email, string username) => Task.FromResult(true);
         public Task<bool> SendTestEmailAsync(string toEmail, string subject, string message) => Task.FromResult(true);
         public List<(int IdPerfil, string Para)> PruebasPorPerfil { get; } = new();
@@ -56,10 +62,18 @@ namespace eGestion360Web.Tests.Infra
         public void Invalidar(int idTenant, int? idEmpresa = null) { }
     }
 
+    /// <summary>Para lo que construye el sincronizador sin cambiar claves: si alguien le pregunta un tenant, la prueba falla.</summary>
+    public sealed class ResolvedorSinUso : IResolvedorDeTenant
+    {
+        public Task<int?> ResolverPorEmpresaAsync(int idEmpresa, CancellationToken ct = default) => throw new NotSupportedException();
+        public Task<int?> ResolverPorPersonaAsync(int idPersona, CancellationToken ct = default) => throw new NotSupportedException();
+        public Task<int?> ResolverInternoAsync(CancellationToken ct = default) => throw new NotSupportedException();
+    }
+
     public static class InvitacionesDePrueba
     {
         public static SincronizadorDeCuentas Sincronizador(ApplicationDbContext db, TimeProvider reloj)
-            => new(db, IdentidadDePrueba.Tenant(), new ValidadorDeIdentidadInerte(), NullLogger<SincronizadorDeCuentas>.Instance, reloj);
+            => new(db, IdentidadDePrueba.Tenant(), new ValidadorDeIdentidadInerte(), new ResolvedorSinUso(), NullLogger<SincronizadorDeCuentas>.Instance, reloj);
 
         /// <summary>El servicio real que vincula usuarios con personas, ya conectado a las cuentas globales.</summary>
         public static UsuarioPersonaService Personas(ApplicationDbContext db, TimeProvider reloj)
@@ -74,9 +88,9 @@ namespace eGestion360Web.Tests.Infra
         /// <paramref name="idTenantDeLaPeticion"/> y no se puede fijar otro.
         /// </param>
         public static ServicioDeInvitaciones Servicio(ApplicationDbContext db, TimeProvider reloj, IEmailService correo, IDerechosDeUso? derechos,
-            int idTenantDeLaPeticion = DatosBase.TenantA, TenantContext? contextoFijable = null)
+            int idTenantDeLaPeticion = DatosBase.TenantA, TenantContext? contextoFijable = null, IAuditoriaDeSeguridad? auditoria = null)
             => new(db, Personas(db, reloj), Sincronizador(db, reloj), new ClavesRapidas(), correo,
                 contextoFijable != null ? contextoFijable : new TenantContextFijo { IdTenant = idTenantDeLaPeticion }, IdentidadDePrueba.Opciones(),
-                NullLogger<ServicioDeInvitaciones>.Instance, derechos, reloj, contextoFijable);
+                NullLogger<ServicioDeInvitaciones>.Instance, derechos, reloj, contextoFijable, auditoria);
     }
 }

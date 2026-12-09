@@ -101,14 +101,19 @@ namespace eGestion360Web.Pages
                 exigencia = entrada.Exigencia;
             }
 
-            var cuenta = await _db.Cuentas.FirstOrDefaultAsync(c => c.IdCuenta == idCuenta && c.Estado == EstadoCuenta.Activa, ct);
-            if (cuenta == null)
+            var cuenta = await _db.Cuentas.FirstOrDefaultAsync(c => c.IdCuenta == idCuenta, ct);
+            if (cuenta == null || cuenta.Estado != EstadoCuenta.Activa)
             {
                 EntradaEnCurso.Limpiar(HttpContext.Session);
+                // Solo se audita lo que corta una entrada a medias: con la sesión iniciada no es una entrada.
+                if (cuenta != null && !EsCambio) await _autenticador.RegistrarEntradaSinSitioAsync(cuenta, null, ct);
                 return new Origen(RedirectToPage("/Login"), null, null, "", false, exigencia);
             }
 
-            return new Origen(null, cuenta, await _directorio.ContextosAsync(cuenta, ct), nombre, mfa, exigencia);
+            var lista = await _directorio.ContextosAsync(cuenta, ct);
+            if (lista.Contextos.Count == 0 && !EsCambio) await _autenticador.RegistrarEntradaSinSitioAsync(cuenta, lista, ct);
+
+            return new Origen(null, cuenta, lista, nombre, mfa, exigencia);
         }
 
         private async Task<IActionResult> EntrarAsync(Origen origen, ContextoDeAcceso contexto)

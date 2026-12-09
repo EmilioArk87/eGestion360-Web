@@ -1,0 +1,194 @@
+@page
+@model eGestion360Web.Pages.Admin.Suscriptores.NuevoModel
+@{
+    ViewData["Title"] = "Nuevo suscriptor";
+    var p = Model.Prevista;
+}
+
+<div class="container">
+    <nav aria-label="breadcrumb">
+        <ol class="breadcrumb">
+            <li class="breadcrumb-item"><a asp-page="/MainMenu">Menú Principal</a></li>
+            <li class="breadcrumb-item"><a asp-page="/Admin/Suscriptores/Index">Suscriptores</a></li>
+            <li class="breadcrumb-item active" aria-current="page">Nuevo</li>
+        </ol>
+    </nav>
+
+    <div class="d-flex align-items-start justify-content-between mb-4 flex-wrap gap-2">
+        <div>
+            <h2 class="mb-0">Nuevo suscriptor</h2>
+            <p class="text-muted mb-0">La cuenta, su plan, la primera empresa y quien la administra</p>
+        </div>
+        <a asp-page="/Admin/Suscriptores/Index" class="btn btn-outline-secondary">
+            <i class="fas fa-arrow-left me-2"></i>Volver
+        </a>
+    </div>
+
+    @if (Model.Errores.Count > 0)
+    {
+        <div class="alert alert-danger" role="alert">
+            <strong>No se ha guardado nada.</strong>
+            <ul class="mb-0">
+                @foreach (var error in Model.Errores)
+                {
+                    <li>@error</li>
+                }
+            </ul>
+        </div>
+    }
+
+    <form method="post" asp-page-handler="Revisar" autocomplete="off">
+        <div class="card border-0 shadow-sm mb-3">
+            <div class="card-body">
+                <h5 class="fw-semibold mb-3">1. Suscriptor y plan</h5>
+                <div class="row g-3">
+                    <div class="col-md-3">
+                        <label asp-for="Datos.Codigo" class="form-label"></label>
+                        <input asp-for="Datos.Codigo" class="form-control text-uppercase" maxlength="30" />
+                        <div class="form-text">Corto y sin espacios. No se cambia después.</div>
+                    </div>
+                    <div class="col-md-5">
+                        <label asp-for="Datos.Nombre" class="form-label"></label>
+                        <input asp-for="Datos.Nombre" class="form-control" maxlength="200" />
+                    </div>
+                    <div class="col-md-4">
+                        <label asp-for="Datos.IdPlanVersion" class="form-label"></label>
+                        <select asp-for="Datos.IdPlanVersion" asp-items="Model.Planes" class="form-select">
+                            <option value="">Elige un plan</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="card border-0 shadow-sm mb-3">
+            <div class="card-body">
+                <h5 class="fw-semibold mb-3">2. Primera empresa</h5>
+                <div class="row g-3">
+                    <div class="col-md-3">
+                        <label asp-for="Datos.CodigoDeEmpresa" class="form-label"></label>
+                        <input asp-for="Datos.CodigoDeEmpresa" class="form-control text-uppercase" maxlength="20" />
+                        <div class="form-text">Vacío: usa el del suscriptor.</div>
+                    </div>
+                    <div class="col-md-5">
+                        <label asp-for="Datos.RazonSocial" class="form-label"></label>
+                        <input asp-for="Datos.RazonSocial" class="form-control" maxlength="200" />
+                        <div class="form-text">Vacío: usa el nombre del suscriptor.</div>
+                    </div>
+                    <div class="col-md-4">
+                        <label asp-for="Datos.NombreComercial" class="form-label"></label>
+                        <input asp-for="Datos.NombreComercial" class="form-control" maxlength="150" />
+                    </div>
+                    <div class="col-md-3">
+                        <label asp-for="Datos.IdentificadorFiscal" class="form-label"></label>
+                        <input asp-for="Datos.IdentificadorFiscal" class="form-control" maxlength="50" />
+                    </div>
+                    <div class="col-md-3">
+                        <label asp-for="Datos.PaisIso" class="form-label"></label>
+                        <select asp-for="Datos.PaisIso" asp-items="Model.Paises" class="form-select"></select>
+                    </div>
+                    <div class="col-md-3">
+                        <label asp-for="Datos.MonedaIso" class="form-label"></label>
+                        <select asp-for="Datos.MonedaIso" asp-items="Model.Monedas" class="form-select"></select>
+                    </div>
+                    <div class="col-md-3">
+                        <label asp-for="Datos.ZonaHoraria" class="form-label"></label>
+                        <input asp-for="Datos.ZonaHoraria" class="form-control" maxlength="100" />
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="card border-0 shadow-sm mb-3">
+            <div class="card-body">
+                <h5 class="fw-semibold mb-1">3. Primer administrador</h5>
+                <p class="text-muted small">Recibe una invitación por correo y elige su contraseña. El correo debe ser uno que todavía no tenga usuario.</p>
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <label asp-for="Datos.Correo" class="form-label"></label>
+                        <input asp-for="Datos.Correo" class="form-control" type="email" maxlength="100" />
+                    </div>
+                    <div class="col-md-3">
+                        <label asp-for="Datos.PrimerNombre" class="form-label"></label>
+                        <input asp-for="Datos.PrimerNombre" class="form-control" />
+                    </div>
+                    <div class="col-md-3">
+                        <label asp-for="Datos.SegundoNombre" class="form-label"></label>
+                        <input asp-for="Datos.SegundoNombre" class="form-control" />
+                    </div>
+                    <div class="col-md-3">
+                        <label asp-for="Datos.PrimerApellido" class="form-label"></label>
+                        <input asp-for="Datos.PrimerApellido" class="form-control" />
+                    </div>
+                    <div class="col-md-3">
+                        <label asp-for="Datos.SegundoApellido" class="form-label"></label>
+                        <input asp-for="Datos.SegundoApellido" class="form-control" />
+                    </div>
+                    <div class="col-md-3">
+                        <label asp-for="Datos.FechaNacimiento" class="form-label"></label>
+                        <input asp-for="Datos.FechaNacimiento" class="form-control" type="date" />
+                    </div>
+                    <div class="w-100 m-0"></div>
+                    <div class="col-md-6">
+                        <label asp-for="Datos.TipoDocumento" class="form-label"></label>
+                        <select asp-for="Datos.TipoDocumento" asp-items="Model.TiposDocumento" class="form-select"></select>
+                    </div>
+                    <div class="col-md-3">
+                        <label asp-for="Datos.Documento" class="form-label"></label>
+                        <input asp-for="Datos.Documento" class="form-control" />
+                    </div>
+                    <div class="col-md-3">
+                        <label asp-for="Datos.PaisEmisor" class="form-label"></label>
+                        <select asp-for="Datos.PaisEmisor" asp-items="Model.Paises" class="form-select"></select>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <button type="submit" class="btn btn-primary mb-4">
+            <i class="fas fa-magnifying-glass me-2"></i>Revisar
+        </button>
+
+        @if (p != null)
+        {
+            <div class="card border-warning shadow-sm mb-4" id="revision">
+                <div class="card-body">
+                    <h5 class="fw-semibold">4. Revisa y confirma</h5>
+                    <dl class="row mb-2">
+                        <dt class="col-sm-3">Suscriptor</dt>
+                        <dd class="col-sm-9"><code>@p.Codigo</code> · @p.Nombre</dd>
+                        <dt class="col-sm-3">Plan</dt>
+                        <dd class="col-sm-9"><code>@p.Plan</code></dd>
+                        <dt class="col-sm-3">Empresa</dt>
+                        <dd class="col-sm-9"><code>@p.CodigoDeEmpresa</code> · @p.RazonSocial</dd>
+                        <dt class="col-sm-3">Administrador</dt>
+                        <dd class="col-sm-9">@p.Correo (por invitación)</dd>
+                        <dt class="col-sm-3">Módulos</dt>
+                        <dd class="col-sm-9">@(p.Modulos.Count == 0 ? "Ninguno" : string.Join(", ", p.Modulos))</dd>
+                        <dt class="col-sm-3">Roles</dt>
+                        <dd class="col-sm-9">@(p.Roles.Count == 0 ? "Ninguno" : string.Join(", ", p.Roles))</dd>
+                        <dt class="col-sm-3">Cargos</dt>
+                        <dd class="col-sm-9">@string.Join(", ", p.Cargos)</dd>
+                        <dt class="col-sm-3">Categorías de repuesto</dt>
+                        <dd class="col-sm-9">@(p.CategoriasDeRepuesto == 0 ? "Ninguna (el plan no trae Flota)" : p.CategoriasDeRepuesto.ToString())</dd>
+                    </dl>
+                    @foreach (var aviso in p.Avisos)
+                    {
+                        <div class="alert alert-warning py-2">@aviso</div>
+                    }
+                    <p class="mb-2">Un suscriptor no se borra. Para crearlo, escribe su código: <code>@p.Codigo</code></p>
+                    <div class="row g-2 align-items-center">
+                        <div class="col-sm-4">
+                            <input asp-for="Confirmacion" class="form-control text-uppercase" aria-label="Código del suscriptor para confirmar" />
+                        </div>
+                        <div class="col-sm-auto">
+                            <button type="submit" class="btn btn-success" asp-page-handler="Crear">
+                                <i class="fas fa-check me-2"></i>Crear suscriptor
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        }
+    </form>
+</div>

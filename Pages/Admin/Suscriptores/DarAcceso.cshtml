@@ -1,0 +1,216 @@
+@page
+@using eGestion360Web.Models.Plataforma
+@using eGestion360Web.Services.Plataforma
+@model eGestion360Web.Pages.Admin.Suscriptores.DarAccesoModel
+@{
+    var o = Model.Opciones;
+    ViewData["Title"] = "Dar acceso a " + o.Codigo;
+    var activo = o.Estado == EstadoTenant.Activo;
+}
+
+<div class="container">
+    <nav aria-label="breadcrumb">
+        <ol class="breadcrumb">
+            <li class="breadcrumb-item"><a asp-page="/MainMenu">Menú Principal</a></li>
+            <li class="breadcrumb-item"><a asp-page="/Admin/Suscriptores/Index">Suscriptores</a></li>
+            <li class="breadcrumb-item"><a asp-page="/Admin/Suscriptores/Accesos" asp-route-id="@o.IdTenant">Accesos de @o.Codigo</a></li>
+            <li class="breadcrumb-item active" aria-current="page">Dar acceso</li>
+        </ol>
+    </nav>
+
+    <div class="d-flex align-items-start justify-content-between mb-4 flex-wrap gap-2">
+        <div>
+            <h2 class="mb-0">Dar acceso</h2>
+            <p class="text-muted mb-0">@o.Nombre · <code>@o.Codigo</code>. Para una cuenta que ya existe; a quien no tiene cuenta se le invita desde «Invitaciones».</p>
+        </div>
+        <a asp-page="/Admin/Suscriptores/Accesos" asp-route-id="@o.IdTenant" class="btn btn-outline-secondary">
+            <i class="fas fa-arrow-left me-2"></i>Volver
+        </a>
+    </div>
+
+    @if (Model.Errores.Count > 0)
+    {
+        <div class="alert alert-danger" role="alert">
+            @foreach (var error in Model.Errores)
+            {
+                <div>@error</div>
+            }
+        </div>
+    }
+
+    @if (!activo)
+    {
+        <div class="alert alert-info">Solo se da acceso a un suscriptor activo. Este está @o.Estado.</div>
+    }
+    else
+    {
+        <form method="post">
+            <div class="card border-0 shadow-sm mb-3">
+                <div class="card-body">
+                    <h5 class="fw-semibold mb-3">1. La cuenta</h5>
+                    <label asp-for="Datos.Cuenta" class="form-label"></label>
+                    <div class="input-group" style="max-width: 34rem;">
+                        <input asp-for="Datos.Cuenta" class="form-control" maxlength="256" autocomplete="off" />
+                        <button type="submit" class="btn btn-outline-primary" asp-page-handler="Buscar" asp-route-id="@Model.Id">Comprobar</button>
+                    </div>
+                    @if (Model.Cuenta is { } cuenta)
+                    {
+                        <div class="mt-3" id="cuenta-encontrada">
+                            <strong>@cuenta.Cuenta</strong> <span class="text-muted">@cuenta.Correo</span>
+                            @if (cuenta.EsOperador)
+                            {
+                                <span class="badge bg-info text-dark">operador</span>
+                            }
+                            @if (cuenta.Impedimento != null)
+                            {
+                                <div class="alert alert-warning py-2 mt-2 mb-0">@cuenta.Impedimento</div>
+                            }
+                        </div>
+                    }
+                    else if (!string.IsNullOrWhiteSpace(Model.Datos.Cuenta))
+                    {
+                        <div class="alert alert-warning py-2 mt-3 mb-0" id="cuenta-no-encontrada">No hay una cuenta con ese correo o usuario.</div>
+                    }
+                </div>
+            </div>
+
+            <div class="card border-0 shadow-sm mb-3">
+                <div class="card-body">
+                    <h5 class="fw-semibold mb-3">2. Empresa y qué podrá hacer</h5>
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label asp-for="Datos.IdEmpresa" class="form-label"></label>
+                            <select asp-for="Datos.IdEmpresa" class="form-select">
+                                @foreach (var e in o.Empresas)
+                                {
+                                    <option value="@e.IdEmpresa">@e.Nombre</option>
+                                }
+                            </select>
+                        </div>
+                        <div class="col-md-6">
+                            <label asp-for="Datos.Acceso" class="form-label"></label>
+                            <select asp-for="Datos.Acceso" class="form-select">
+                                <option value="">Elige…</option>
+                                <option value="admin">Administrar la empresa (todos los permisos de sus módulos)</option>
+                                @foreach (var e in o.Empresas)
+                                {
+                                    var roles = o.Roles.Where(r => r.IdEmpresa == e.IdEmpresa).ToList();
+                                    if (roles.Count > 0)
+                                    {
+                                        <optgroup label="Roles de @e.Nombre">
+                                            @foreach (var r in roles)
+                                            {
+                                                <option value="@r.IdRol">@r.Nombre</option>
+                                            }
+                                        </optgroup>
+                                    }
+                                }
+                            </select>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card border-0 shadow-sm mb-3">
+                <div class="card-body">
+                    <h5 class="fw-semibold mb-1">3. Quién es esa cuenta en este suscriptor</h5>
+                    <p class="text-muted small">Elige a una persona ya registrada aquí o escribe sus datos. No se copia nada de otro suscriptor.</p>
+
+                    <label asp-for="Datos.Buscar" class="form-label">Buscar entre las personas registradas</label>
+                    <div class="input-group mb-3" style="max-width: 34rem;">
+                        <input asp-for="Datos.Buscar" class="form-control" maxlength="100" autocomplete="off" />
+                        <button type="submit" class="btn btn-outline-primary" asp-page-handler="Buscar" asp-route-id="@Model.Id">Buscar</button>
+                    </div>
+                    @if (Model.SeBusco && Model.Encontradas.Count == 0)
+                    {
+                        <p class="text-muted small">No hay personas con ese nombre o documento.</p>
+                    }
+
+                    @if (Model.Parecidas.Count > 0)
+                    {
+                        <div class="alert alert-warning" id="parecidas">
+                            <div class="fw-semibold">¿Ya está registrada esta persona?</div>
+                            <div class="small mb-2">Si es una de ellas, elígela. Si es otra, marca la casilla y vuelve a dar el acceso.</div>
+                            @foreach (var p in Model.Parecidas.Where(p => Model.Encontradas.All(e => e.IdPersona != p.IdPersona)))
+                            {
+                                <div class="form-check">
+                                    <input class="form-check-input" type="radio" name="Datos.IdPersona" id="persona-@p.IdPersona" value="@p.IdPersona" checked="@(Model.Datos.IdPersona == p.IdPersona)" />
+                                    <label class="form-check-label" for="persona-@p.IdPersona">@p.NombreCompleto @(p.FechaNacimiento?.ToString("dd/MM/yyyy"))</label>
+                                </div>
+                            }
+                            <div class="form-check mt-2">
+                                <input asp-for="Datos.EsOtraPersona" class="form-check-input" />
+                                <label asp-for="Datos.EsOtraPersona" class="form-check-label"></label>
+                            </div>
+                        </div>
+                    }
+
+                    <div id="personas-encontradas">
+                        @foreach (var p in Model.Encontradas)
+                        {
+                            <div class="form-check">
+                                <input class="form-check-input" type="radio" name="Datos.IdPersona" id="persona-@p.IdPersona" value="@p.IdPersona" checked="@(Model.Datos.IdPersona == p.IdPersona)" />
+                                <label class="form-check-label" for="persona-@p.IdPersona">@p.NombreCompleto <span class="text-muted small">@(p.Documento ?? "sin documento")</span></label>
+                            </div>
+                        }
+                    </div>
+                    <div class="form-check mb-3">
+                        <input class="form-check-input" type="radio" name="Datos.IdPersona" id="persona-nueva" value="" checked="@(Model.Datos.IdPersona == null)" />
+                        <label class="form-check-label" for="persona-nueva">Es una persona nueva en este suscriptor (escribo sus datos)</label>
+                    </div>
+
+                    <div class="row g-3">
+                        <div class="col-md-3">
+                            <label asp-for="Datos.PrimerNombre" class="form-label"></label>
+                            <input asp-for="Datos.PrimerNombre" class="form-control" autocomplete="off" />
+                        </div>
+                        <div class="col-md-3">
+                            <label asp-for="Datos.SegundoNombre" class="form-label"></label>
+                            <input asp-for="Datos.SegundoNombre" class="form-control" autocomplete="off" />
+                        </div>
+                        <div class="col-md-3">
+                            <label asp-for="Datos.PrimerApellido" class="form-label"></label>
+                            <input asp-for="Datos.PrimerApellido" class="form-control" autocomplete="off" />
+                        </div>
+                        <div class="col-md-3">
+                            <label asp-for="Datos.SegundoApellido" class="form-label"></label>
+                            <input asp-for="Datos.SegundoApellido" class="form-control" autocomplete="off" />
+                        </div>
+                        <div class="col-md-4">
+                            <label asp-for="Datos.TipoDocumento" class="form-label"></label>
+                            <select asp-for="Datos.TipoDocumento" asp-items="Model.TiposDocumento" class="form-select"></select>
+                        </div>
+                        <div class="col-md-3">
+                            <label asp-for="Datos.Documento" class="form-label"></label>
+                            <input asp-for="Datos.Documento" class="form-control" autocomplete="off" />
+                        </div>
+                        <div class="col-md-3">
+                            <label asp-for="Datos.PaisEmisor" class="form-label"></label>
+                            <select asp-for="Datos.PaisEmisor" asp-items="Model.Paises" class="form-select"></select>
+                        </div>
+                        <div class="col-md-2">
+                            <label asp-for="Datos.FechaNacimiento" class="form-label"></label>
+                            <input asp-for="Datos.FechaNacimiento" class="form-control" type="date" />
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card border-warning shadow-sm mb-4">
+                <div class="card-body">
+                    <h5 class="fw-semibold mb-3">4. Confirma</h5>
+                    <div class="mb-3">
+                        <label asp-for="Datos.Motivo" class="form-label"></label>
+                        <textarea asp-for="Datos.Motivo" class="form-control" rows="2" maxlength="@ReglasDeSuscriptor.LargoMaximoDelMotivo"></textarea>
+                        <div class="form-text">Queda en la auditoría, también la del suscriptor. No escribas datos personales.</div>
+                    </div>
+                    <div class="mb-3" style="max-width: 24rem;">
+                        <label class="form-label" for="Datos_Confirmacion">Escribe <code>@o.Codigo</code> para confirmar</label>
+                        <input asp-for="Datos.Confirmacion" class="form-control" autocomplete="off" />
+                    </div>
+                    <button type="submit" class="btn btn-primary" asp-page-handler="Dar" asp-route-id="@Model.Id">Dar el acceso</button>
+                </div>
+            </div>
+        </form>
+    }
+</div>

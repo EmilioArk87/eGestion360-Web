@@ -5,9 +5,9 @@ namespace eGestion360Web.Services
 {
     /// <summary>
     /// Reglas que debe cumplir una contraseña nueva. Vive en un solo lugar porque
-    /// se aplica en cuatro puntos de entrada: alta pública (/Register), alta por
-    /// administrador (/Admin/Usuarios/Create), cambio (/ChangePassword) y
-    /// recuperación (/ResetPassword).
+    /// se aplica en todos los puntos donde se pone una clave: aceptar una invitación,
+    /// alta por administrador (/Admin/Usuarios/Create), cambio (/ChangePassword),
+    /// recuperación (/ResetPassword) y restablecimiento por el operador.
     /// </summary>
     public static class PasswordPolicy
     {

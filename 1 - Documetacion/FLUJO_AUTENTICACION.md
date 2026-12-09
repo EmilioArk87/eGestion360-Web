@@ -10,7 +10,10 @@
 | Cambiar contraseña | `/ChangePassword` | `Pages/ChangePassword.cshtml.cs` |
 | Menú principal | `/MainMenu` | `Pages/MainMenu.cshtml.cs` |
 | Gestión de usuarios | `/UserManagement` | `Pages/UserManagement.cshtml.cs` |
-| Historial de resets | `/ResetCodesHistory` | `Pages/ResetCodesHistory.cshtml.cs` |
+| Aviso de registro cerrado | `/Register` | `Pages/Register.cshtml.cs` |
+
+No hay registro público: `/Register` solo informa, sin formulario. Las cuentas se crean por invitación o desde la
+administración.
 
 ---
 
@@ -95,15 +98,16 @@ Desde el 2026-10-10 (script 021 y decisión de Emilio del mismo día) cada usuar
    Usuario ingresa su email
         │
         ▼
-   Genera código de 6 dígitos (PasswordResetService)
-   Registra en tabla `password_reset_codes` con:
+   Genera código de 6 dígitos con el generador criptográfico (PasswordResetService)
+   Como máximo 3 códigos por usuario cada 15 minutos
+   Registra en tabla `PasswordResetCodes` con:
    - Email, código, IP del cliente, fecha expiración
         │
         ▼
    Envía email con código (EmailService)
         │
-   (Por seguridad, siempre muestra "email enviado"
-    aunque el email no exista en el sistema)
+   (La respuesta es siempre la misma, "Revisa tu correo":
+    exista o no el email y salga o no el envío)
         │
         ▼
 /ResetPassword
@@ -111,6 +115,8 @@ Desde el 2026-10-10 (script 021 y decisión de Emilio del mismo día) cada usuar
         │
         ▼
    Valida código: vigente, no usado, coincide con email
+   Al quinto intento fallido: se anulan los códigos del usuario y durante
+   15 minutos no se le emite ni se le acepta ninguno
         │
         ▼
    Actualiza contraseña con BCrypt hash
@@ -118,8 +124,14 @@ Desde el 2026-10-10 (script 021 y decisión de Emilio del mismo día) cada usuar
    Envía email de confirmación al usuario
         │
         ▼
-   Redirige a /Login
+   Ofrece ir a /Login
 ```
+
+### Límites de intentos
+
+Los lleva `Services/FrenoDeRestablecimiento.cs` por usuario (no por el correo escrito). La cuenta vive en la memoria del
+sitio: al reiniciar se olvida, pero un código ya anulado sigue anulado en la base. Los códigos vencidos se borran en cada
+solicitud de `/ForgotPassword`.
 
 ### Campos de ResetPassword
 
@@ -172,13 +184,7 @@ Accesible desde `/ChangePassword` solo para usuarios con sesión activa.
 
 ---
 
-## 5. Historial de Códigos de Reset
-
-`/ResetCodesHistory` — muestra todos los códigos generados con estado (usado, expirado, activo). Útil para auditoría y diagnóstico.
-
----
-
-## 6. Protección de Páginas
+## 5. Protección de Páginas
 
 Todas las páginas del módulo Flota y administración verifican autenticación al inicio del handler:
 
@@ -210,7 +216,7 @@ terminaba viendo y registrando datos de SIP sin darse cuenta. Ya no hay empresa 
 
 ---
 
-## 7. Servicios Involucrados
+## 6. Servicios Involucrados
 
 | Servicio | Interfaz | Responsabilidad |
 |----------|----------|-----------------|

@@ -4,6 +4,7 @@ using eGestion360Web.Data;
 using eGestion360Web.Models;
 using eGestion360Web.Models.Plataforma;
 using eGestion360Web.Services.Identidad;
+using eGestion360Web.Services.Tenancy;
 using eGestion360Web.Tests.Infra;
 
 namespace eGestion360Web.Tests.Services.Identidad
@@ -24,8 +25,36 @@ namespace eGestion360Web.Tests.Services.Identidad
 
         public void Dispose() => _bd.Dispose();
 
-        private SincronizadorDeCuentas Servicio(ApplicationDbContext db)
-            => new(db, IdentidadDePrueba.Tenant(), _validador, NullLogger<SincronizadorDeCuentas>.Instance, _reloj);
+        private SincronizadorDeCuentas Servicio(ApplicationDbContext db, TenantContext? tenant = null)
+            => new(db, tenant ?? IdentidadDePrueba.Tenant(), _validador, _bd.Resolvedor, NullLogger<SincronizadorDeCuentas>.Instance, _reloj);
+
+        [Fact]
+        public async Task Antes_de_cambiar_una_clave_la_peticion_queda_en_el_tenant_de_la_empresa_del_usuario()
+        {
+            using var db = _bd.Crear();
+            var tenant = IdentidadDePrueba.Tenant();
+            tenant.FijarPlataforma();   // como una pantalla sin sesión o del operador
+
+            await Servicio(db, tenant).FijarTenantDelUsuarioAsync(NuevoUsuario(db, "con.empresa"));
+
+            Assert.Equal(DatosBase.TenantA, tenant.IdTenant);
+            Assert.Equal(DatosBase.EmpresaA, tenant.IdEmpresa);
+            Assert.False(tenant.EsPlataforma);
+        }
+
+        [Fact]
+        public async Task Un_usuario_sin_empresa_o_con_una_que_ya_no_existe_no_cambia_el_tenant_de_la_peticion()
+        {
+            using var db = _bd.Crear();
+            var tenant = IdentidadDePrueba.Tenant();
+            tenant.FijarPlataforma();
+
+            await Servicio(db, tenant).FijarTenantDelUsuarioAsync(new User { Username = "plataforma", EmpresaId = null });
+            await Servicio(db, tenant).FijarTenantDelUsuarioAsync(new User { Username = "huerfano", EmpresaId = 987654 });
+
+            Assert.Null(tenant.IdTenant);
+            Assert.True(tenant.EsPlataforma);
+        }
 
         private static User NuevoUsuario(ApplicationDbContext db, string nombre, string rol = "empresa_user", int? idEmpresa = DatosBase.EmpresaA,
             int? idRol = null, bool conPersona = true, bool activo = true, string? correo = null, bool cambiarClave = false)
@@ -194,7 +223,7 @@ namespace eGestion360Web.Tests.Services.Identidad
         }
 
         [Fact]
-        public async Task Un_alias_cambia_solo_su_acceso_y_la_clave_no_el_correo_ni_el_estado_de_la_cuenta()
+        public async Task Un_alias_cambia_solo_su_acceso_no_la_clave_el_correo_ni_el_estado_de_la_cuenta()
         {
             using var db = _bd.Crear();
             // La cuenta de Emilio: principal "operador" y un alias "egaray" que trabaja en la empresa A.
@@ -205,8 +234,11 @@ namespace eGestion360Web.Tests.Services.Identidad
             db.CuentaAlias.Add(new CuentaAlias { IdCuenta = cuenta.IdCuenta, Alias = "egaray", Tipo = TipoAlias.Usuario, PuedeIniciarSesion = true, IdUserLegado = egaray.Id, CreadoPor = "p", FechaCreacion = IdentidadDePrueba.Ahora });
             db.SaveChanges();
             var correoAntes = cuenta.Correo;
+            var claveAntes = cuenta.HashClave;
 
-            egaray.Password = IdentidadDePrueba.Hash("Clave-De-Egaray-1");
+            // La fila del alias guarda una clave vieja (la sesión es la del principal y las pantallas de clave escriben en su fila).
+            egaray.Password = IdentidadDePrueba.Hash("Clave-Vieja-De-Egaray-1");
+            egaray.RequirePasswordChange = true;
             egaray.IsActive = false;                     // desactivar el alias NO desactiva la cuenta de Emilio
             db.SaveChanges();
             await Servicio(db).SincronizarAsync(egaray.Id);
@@ -215,8 +247,13 @@ namespace eGestion360Web.Tests.Services.Identidad
             Assert.Equal(correoAntes, despues.Correo);
             Assert.Equal("operador", despues.NombreUsuario);
             Assert.Equal(EstadoCuenta.Activa, despues.Estado);
-            Assert.Equal(egaray.Password, despues.HashClave);
+            Assert.Equal(claveAntes, despues.HashClave);       // editar el alias no devuelve la cuenta a su clave vieja (2026-11-18)
+            Assert.False(despues.DebeCambiarClave);
             Assert.False(db.AccesosEmpresa.Single().Activo);   // el acceso del alias sí se apaga
+
+            // Una clave que se le pone a propósito al alias (restablecerla desde la gestión de usuarios) sí llega a la cuenta.
+            await Servicio(db).SincronizarClaveAsync(egaray.Id);
+            Assert.Equal(egaray.Password, db.Cuentas.Single().HashClave);
         }
 
         [Fact]

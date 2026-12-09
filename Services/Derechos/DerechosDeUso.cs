@@ -102,13 +102,16 @@ namespace eGestion360Web.Services.Derechos
         // Los dos conteos usan el filtro de tenant de siempre (y la RLS de la base): cuentan lo del tenant de la petición, que es
         // el que agrega el usuario o la empresa. El código de la aplicación no se salta los filtros (AmbitoDePlataformaTests).
 
-        /// <summary>Usuarios activos cuya empresa (no eliminada) es del tenant.</summary>
-        private Task<int> ContarUsuariosActivosAsync(int idTenant, CancellationToken ct)
-            => (from u in _db.Users.AsNoTracking()
-                where u.IsActive && u.EmpresaId != null
-                join e in _db.Empresas.AsNoTracking() on u.EmpresaId equals e.IdEmpresa
-                where e.IdTenant == idTenant && !e.Eliminado
-                select u.Id).CountAsync(ct);
+        /// <summary>Usuarios activos cuya empresa (no eliminada) es del tenant, más los accesos que dio la consola (F1.9d).</summary>
+        private async Task<int> ContarUsuariosActivosAsync(int idTenant, CancellationToken ct)
+        {
+            var deUsuarios = await (from u in _db.Users.AsNoTracking()
+                                    where u.IsActive && u.EmpresaId != null
+                                    join e in _db.Empresas.AsNoTracking() on u.EmpresaId equals e.IdEmpresa
+                                    where e.IdTenant == idTenant && !e.Eliminado
+                                    select u.Id).CountAsync(ct);
+            return deUsuarios + await UsuariosDeLaConsola.Activas(_db).CountAsync(m => m.IdTenant == idTenant, ct);
+        }
 
         /// <summary>Empresas no eliminadas del tenant.</summary>
         private Task<int> ContarEmpresasAsync(int idTenant, CancellationToken ct)

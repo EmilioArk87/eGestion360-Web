@@ -23,6 +23,8 @@ namespace eGestion360Web.Tests.Services.Tenancy
             var http = SesionFalsa.Contexto(rol, empresa);
             if (tenantDeSoporte != null) http.Session.SetString(AuthHelper.ClaveTenantDeSoporte, tenantDeSoporte);
             if (codigo != null) http.Session.SetString(AuthHelper.ClaveCodigoTenantDeSoporte, codigo);
+            if (tenantDeSoporte != null)
+                http.Session.SetString(AuthHelper.ClaveVenceDeSoporte, DateTime.UtcNow.AddHours(1).ToString("O"));
             return http;
         }
 
@@ -179,6 +181,17 @@ namespace eGestion360Web.Tests.Services.Tenancy
             var redireccion = Assert.IsType<RedirectToPageResult>(contexto.Result);
             Assert.Equal("/Admin/Soporte/Index", redireccion.PageName);
             Assert.Equal("/Admin/Usuarios/Edit?id=7", redireccion.RouteValues!["volver"]);
+        }
+
+        [Fact]
+        public void Con_el_soporte_vencido_la_pantalla_manda_a_entrar_otra_vez()
+        {
+            var http = Sesion("admin");
+            http.Session.SetString(AuthHelper.ClaveVenceDeSoporte, DateTime.UtcNow.AddMinutes(-1).ToString("O"));
+
+            var redireccion = Assert.IsType<RedirectToPageResult>(Ejecutar("/Admin/Usuarios/Edit", http).Result);
+
+            Assert.Equal("/Admin/Soporte/Index", redireccion.PageName);
         }
 
         [Theory]

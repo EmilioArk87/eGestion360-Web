@@ -64,6 +64,7 @@ namespace eGestion360Web.Services.Tenancy
             _idTenant = idTenant;
             _idEmpresa = idEmpresa;
             _plataforma = plataforma;
+            AltaEnCurso = false;
         }
 
         /// <summary>Trabaja en ámbito de plataforma: ve todos los tenants. Para procesos de fondo que los recorren.</summary>
@@ -73,6 +74,21 @@ namespace eGestion360Web.Services.Tenancy
             _idTenant = null;
             _idEmpresa = null;
             _plataforma = true;
+            AltaEnCurso = false;
+        }
+
+        /// <summary>Verdadero mientras se da de alta un suscriptor y su tenant todavía no existe (F1.9b).</summary>
+        public bool AltaEnCurso { get; private set; }
+
+        /// <summary>
+        /// Alta de un suscriptor (F1.9b): sin tenant y sin ámbito de plataforma hasta que su fila exista. La conexión que se abra así no ve
+        /// ni escribe filas de ningún tenant, y se completa una sola vez con
+        /// <see cref="ContextoDeSesionInterceptor.FijarTenantNuevoAsync"/>.
+        /// </summary>
+        public void PrepararAltaDeTenant()
+        {
+            Fijar(null, null);
+            AltaEnCurso = true;
         }
 
         private int? LeerEntero(string clave)

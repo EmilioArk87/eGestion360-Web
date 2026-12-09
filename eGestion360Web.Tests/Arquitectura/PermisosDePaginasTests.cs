@@ -21,7 +21,7 @@ namespace eGestion360Web.Tests.Arquitectura
             // Antes de tener sesión o públicas.
             "/About", "/AceptarInvitacion", "/Contact", "/Error", "/ForgotPassword", "/Index", "/Login", "/Products", "/Register", "/ResetPassword", "/SinAcceso",
             // De la propia cuenta.
-            "/ChangePassword", "/Logout", "/Mfa", "/MfaAlta", "/SeleccionarContexto",
+            "/ChangePassword", "/Logout", "/Mfa", "/MfaAlta", "/SeleccionarContexto", "/Preferencias/EstiloMenu",
             // Centros de navegación: cada opción que ofrecen pide su propio permiso.
             "/MainMenu", "/Catalogos/Index", "/Flota/Index", "/Flota/Catalogos/Index", "/Flota/Gastos/Index", "/Flota/Operacion/Index", "/Flota/MantenimientoDatos/Index",
             "/Psicologia/Index", "/Psicologia/Catalogos/Index",
@@ -240,8 +240,8 @@ namespace eGestion360Web.Tests.Arquitectura
             var sinPantalla = new[]
             {
                 "administracion.usuarios.ver",
-                // Módulo de Psicología (script 043): cada permiso se quita de aquí cuando su página existe (F4 a F6 del plan).
-                "psicologia.pacientes.editar",
+                // Consola del operador (script 049): cada uno se quita de aquí cuando su pantalla existe (F1.9d).
+                "plataforma.accesos.ver", "plataforma.accesos.editar",
             };
 
             var huerfanos = CatalogoDePermisos.Todos.Select(p => p.Codigo).Where(c => !pedidos.Contains(c) && !sinPantalla.Contains(c)).ToList();

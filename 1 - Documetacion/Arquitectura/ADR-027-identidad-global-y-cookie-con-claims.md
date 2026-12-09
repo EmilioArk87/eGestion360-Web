@@ -22,13 +22,32 @@ rol o una baja no se notaban hasta que la persona volviera a entrar.
 | D50 | La sesión queda como **espejo** para el código anterior | `SesionDesdeIdentidadMiddleware` copia la identidad a las claves que leen unas 50 pantallas (`Username` para el «creado por», `UserId`, `Role`, `Email`, `EmpresaId`...) y guarda los módulos y permisos de la empresa. Se rehace sola tras un reinicio y se vacía si la cookie ya no sirve. Nada más escribe esas claves (lo vigila una prueba). |
 | D50 | La cookie se **compara con la base** cada 30 s | `ValidadorDeIdentidad` lee cuenta, membresía y acceso (3 consultas pequeñas por persona cada 30 s). Cuenta desactivada, membresía suspendida o acceso inactivo: la cookie se rechaza en la petición siguiente. Rol, rol de empresa o cambio de clave pendiente distinto: la cookie se renueva con lo nuevo, sin cerrar la sesión. |
 | D44 | El correo es el identificador; el usuario y los alias de usuario se siguen aceptando | Un alias de correo no inicia sesión. En la auditoría («creado por») queda el nombre con el que se entró (`egaray.transgar`, o el usuario de la cuenta si se entró con el correo). |
-| D46 | **5 fallos** bloquean la cuenta **15 minutos** | El bloqueo se levanta solo y un acierto o una clave nueva limpia el contador. Una cuenta bloqueada, una clave equivocada y una cuenta inexistente muestran el **mismo** mensaje: no se revela cuáles cuentas existen. Un código de MFA equivocado cuenta como fallo de clave. |
+| D46 | **5 fallos** bloquean la cuenta **15 minutos** | El bloqueo se levanta solo y una entrada completa o una clave nueva limpia el contador: con segundo factor, la clave correcta sola no lo limpia (ver [la corrección del 2026-11-30](#d46-el-contador-y-el-segundo-factor)). Una cuenta bloqueada, una clave equivocada y una cuenta inexistente muestran el **mismo** mensaje: no se revela cuáles cuentas existen. Un código de MFA equivocado cuenta como fallo de clave. |
 | D47 | El **operador** debe activar la verificación en dos pasos desde el primer día; el **administrador de empresa** tiene una ventana de gracia | Operador sin MFA: entra solo después de activarla. Administrador de empresa: solo se le avisa hasta la fecha `Identidad:MfaObligatoriaAdminTenantDesde` (vacía: nunca se le exige todavía; se fija al publicar, 14 días después). Cualquiera puede activarla antes (menú del usuario). Quien la tiene activa debe escribir un código en cada inicio de sesión. 10 códigos de recuperación de un solo uso (solo su hash). |
 | D49 | **Otp.NET** y **QRCoder** | TOTP RFC 6238 (SHA-1, 6 dígitos, 30 s, ventana de ±1 paso); un código ya usado no sirve otra vez. Probado con los vectores oficiales de la RFC. |
 | D48 | Las llaves de Data Protection viven en `saas.llaves_proteccion_datos` | La cookie, la sesión, los tokens antifalsificación y los secretos de MFA siguen válidos tras reiniciar o reciclar el sitio. Sin cifrar mientras la base sea de la aplicación (Somee); en Azure pasan a Key Vault. |
 | — | El inicio de sesión tiene **tres pasos** y la identidad solo existe al final | 1) clave → *entrada en curso* en la sesión (10 min, no da acceso a nada); 2) código de MFA si corresponde; 3) elegir dónde trabajar (si solo hay un sitio, entra directo) y recién entonces se emite la cookie. Las páginas de los pasos 2 y 3 desvían al paso que falta: no se puede saltar el segundo factor. |
 | — | Un **sitio** es la plataforma (solo operador) o una empresa de un tenant con su rol | La lista se vuelve a leer de la base en cada elección; el formulario nunca decide el tenant (ADR-001). «Cambiar de sitio» con la sesión iniciada revalida y conserva el segundo factor. Los accesos (tabla de tenant) se leen fijando el tenant de cada membresía, una por una. |
 | — | **Users sigue siendo donde se escribe** hasta F1.10; las cuentas lo siguen | `SincronizadorDeCuentas` copia a la cuenta lo que cambia en un usuario (clave, estado, correo, empresa, rol, persona), al crear, editar, vincular una persona y restablecer o cambiar una clave. Una clave nueva levanta el bloqueo. Así volver al código anterior no pierde claves ni usuarios nuevos. El alias de una cuenta (por ejemplo `egaray`) solo cambia su acceso y la clave, no el correo ni el estado de la cuenta. |
+
+### D46: el contador y el segundo factor
+
+Corrección del 2026-11-30, solo código (commit `fbad8ba`, sin script). El bloqueo no cumplía D46 con el segundo factor:
+
+- La clave correcta ponía el contador a cero aunque faltara el código, así que, alternándola con códigos equivocados, la cuenta no llegaba a bloquearse.
+- `/Mfa` no miraba si la cuenta estaba bloqueada: una entrada a medias seguía comprobando códigos.
+- El contador se leía y se escribía en dos pasos, de modo que varios intentos enviados a la vez podían contarse como uno (visto en el código).
+
+Cómo queda:
+
+- Cada intento se **toma** antes de comprobar la clave o el código (`IBloqueoDeCuentas.TomarIntentoAsync`) y se resuelve después: si falla (`RegistrarFalloAsync`) puede bloquear; si es correcto pero la entrada no termina ahí (`DevolverIntentoAsync`), deja de contar; si la entrada se completa (`LimpiarAsync`), se limpia. Sin intentos libres no se comprueba nada.
+- Con segundo factor activo, las claves y los códigos equivocados suman juntos hasta que se acierta un código, de la aplicación o de recuperación. Sin segundo factor, la clave correcta limpia el contador, como antes.
+- Una cuenta inactiva con la clave correcta ni suma ni borra, como antes.
+- Cada paso es una sola sentencia en la base: de varios intentos simultáneos solo se comprueban los permitidos y el bloqueo se registra una vez. No se agregan columnas; `ultimo_fallo` pasa a guardar la fecha del último intento tomado o del bloqueo.
+- Un intento que nadie resuelve (una petición cortada a mitad) queda contado. Si con ellos se agotan los intentos sin que llegue a haber bloqueo, el contador vuelve a empezar 15 minutos después del último.
+- Efecto conocido: quien ya tenga cuatro fallos y envíe dos veces seguidas puede ver rechazado el segundo envío.
+
+Publicada el 2026-11-30. Ese día se probó en producción, con una cuenta de prueba: cuatro códigos equivocados, la clave correcta otra vez y un quinto código equivocado bloquearon la cuenta; bloqueada, la clave correcta dio el mensaje genérico; vencido el bloqueo, entró con su código. Los intentos simultáneos solo se probaron en local.
 
 ## Alternativas consideradas
 

@@ -9,8 +9,10 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using eGestion360Web.Data;
 using eGestion360Web.Models;
+using eGestion360Web.Models.Plataforma;
 using eGestion360Web.Pages.Empresas;
 using eGestion360Web.Services;
+using eGestion360Web.Services.Plataforma;
 using eGestion360Web.Services.Tenancy;
 using eGestion360Web.Tests.Infra;
 using static eGestion360Web.Tests.SqlServer.Rls.EntornoRlsReal;
@@ -147,6 +149,73 @@ namespace eGestion360Web.Tests.SqlServer.Rls
             Assert.Equal(33504, Assert.IsType<SqlException>(error.GetBaseException()).Number);
         }
 
+        /// <summary>
+        /// F1.9c: los accesos son una tabla de tenant. El aviso de una entrada de soporte se pide desde una petición de plataforma (sin
+        /// tenant en la conexión) y tiene que encontrar igual a quien administra el suscriptor.
+        /// </summary>
+        [FactSqlServer]
+        public async Task El_aviso_de_soporte_encuentra_a_quien_administra_el_tenant_desde_una_peticion_de_plataforma()
+        {
+            await using var servicios = Servicios();
+            const string direccion = "admin.aviso@cliente.hn";
+            int idCuenta, idMembresia;
+
+            await using (var ambito = servicios.CreateAsyncScope())
+            {
+                ambito.ServiceProvider.GetRequiredService<TenantContext>().Fijar(DatosBase.TenantB, null);
+                var db = ambito.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+                var ahora = DateTime.UtcNow;
+                var cuenta = new Cuenta
+                {
+                    UidPublico = Guid.NewGuid(), Correo = direccion, NombreUsuario = direccion, HashClave = "x",
+                    Estado = EstadoCuenta.Activa, CreadoPor = "pruebas", FechaCreacion = ahora,
+                };
+                db.Cuentas.Add(cuenta);
+                await db.SaveChangesAsync();
+                var membresia = new Membresia
+                {
+                    IdCuenta = cuenta.IdCuenta, IdTenant = DatosBase.TenantB, Estado = EstadoMembresia.Activa, FechaEstado = ahora,
+                    CreadoPor = "pruebas", FechaCreacion = ahora,
+                };
+                db.Membresias.Add(membresia);
+                await db.SaveChangesAsync();
+                db.AccesosEmpresa.Add(new AccesoEmpresa
+                {
+                    IdTenant = DatosBase.TenantB, IdMembresia = membresia.IdMembresia, IdEmpresa = DatosBase.EmpresaB,
+                    RolLegado = AuthHelper.EmpresaAdminRole, EsPrincipal = true, Activo = true, CreadoPor = "pruebas", FechaCreacion = ahora,
+                });
+                await db.SaveChangesAsync();
+                (idCuenta, idMembresia) = (cuenta.IdCuenta, membresia.IdMembresia);
+            }
+
+            try
+            {
+                var correo = new CorreoEspia();
+                await using var ambito = servicios.CreateAsyncScope();
+                var tenant = ambito.ServiceProvider.GetRequiredService<TenantContext>();
+                tenant.FijarPlataforma();
+                var db = ambito.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+                var aviso = new AvisoDeSoporte(db, correo, NullLogger<AvisoDeSoporte>.Instance, tenant);
+
+                // Sin pasar al tenant, la base no entrega ningún acceso.
+                Assert.Empty(await db.AccesosEmpresa.IgnoreQueryFilters().AsNoTracking().Where(a => a.IdMembresia == idMembresia).ToListAsync());
+
+                var r = await aviso.AvisarEntradaAsync(new EntradaDeSoporte(DatosBase.TenantB, "B", "Revisar", 60, DateTime.UtcNow, null));
+
+                Assert.Equal(new ResultadoDeAviso(1, 1), r);
+                Assert.Equal(direccion, Assert.Single(correo.Enviados).Para);
+                Assert.True(tenant.EsPlataforma);
+            }
+            finally
+            {
+                // La base se comparte con las demás pruebas de la colección.
+                await ConContexto(Entorno.Cadena, DatosBase.TenantB, "tenant",
+                    $"DELETE FROM dbo.accesos_empresa WHERE id_membresia = {idMembresia}; " +
+                    $"DELETE FROM saas.membresias WHERE id_membresia = {idMembresia}; " +
+                    $"DELETE FROM saas.cuentas WHERE id_cuenta = {idCuenta};");
+            }
+        }
+
         /// <summary>Corre el middleware real con la sesión dada y, dentro de la petición, cuenta los cargos que entrega la base.</summary>
         private async Task<int[]> TenantsDeLosCargosVistosEnLaPeticion(HttpContext http)
         {
@@ -182,6 +251,15 @@ namespace eGestion360Web.Tests.SqlServer.Rls
         public async Task Sin_tenant_de_soporte_el_administrador_general_no_ve_datos_de_ningun_tenant()
         {
             Assert.Empty(await TenantsDeLosCargosVistosEnLaPeticion(SesionFalsa.Contexto("admin")));
+        }
+
+        [FactSqlServer]
+        public async Task Con_el_soporte_vencido_la_base_ya_no_entrega_datos_de_ese_tenant()
+        {
+            var http = SesionFalsa.Contexto("admin");
+            AuthHelper.EntrarEnSoporte(http, DatosBase.TenantB, "TENANT_B", DateTime.UtcNow.AddMinutes(-1));
+
+            Assert.Empty(await TenantsDeLosCargosVistosEnLaPeticion(http));
         }
 
         [FactSqlServer]
