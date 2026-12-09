@@ -22,6 +22,8 @@ namespace eGestion360Web.Tests.Arquitectura
 
         private static string S047() => Leer("2 - Script SQL", "047_motor_reportes_versionados.sql");
 
+        private static string S061() => Leer("2 - Script SQL", "061_constancia_licencia_v3_bajar_5mm.sql");
+
         private static string SinComentarios(string sql) => Regex.Replace(Regex.Replace(sql, @"/\*[\s\S]*?\*/", " "), @"--[^\r\n]*", " ");
 
         private static string SinRollback(string sql) => sql[..sql.LastIndexOf("/*", StringComparison.Ordinal)];
@@ -97,6 +99,37 @@ namespace eGestion360Web.Tests.Arquitectura
                 Assert.Contains("OBJECT_ID(N'dbo.rep_reportes', N'U') IS NOT NULL THEN 1 ELSE 0 END) AS con047", v);
                 Assert.Contains("20 * c.con047", v);   // los 20 predicados
             }
+        }
+
+        [Fact]
+        public void El_061_publica_la_version_de_la_constancia_con_la_fecha_y_las_pruebas_5_mm_debajo_de_la_del_056()
+        {
+            var s = S061();
+            Assert.True(s.All(c => c < 128), "El script 061 debe ser ASCII puro.");
+            Assert.Contains("PRECHECK 061", s);
+            Assert.Contains("CAMBIO 061 aplicado", s);
+            Assert.Contains("ROLLBACK 061 detenido", s);
+            // El 052 partia de la version 1 sin contar con el 056 y nunca se aplico: lo reemplaza el 061.
+            Assert.False(File.Exists(Path.Combine(Raiz(), "2 - Script SQL", "052_constancia_licencia_v2.sql")), "El 052 lo reemplaza el 061.");
+
+            var codigo = SinComentarios(SinRollback(s));
+            // Parte de la version del 056 (35.5 y 204.5) y solo cambian esas dos rutas del JSON; la plantilla se copia tal cual.
+            Assert.Contains("<> 35.5", codigo);
+            Assert.Contains("<> 204.5", codigo);
+            Assert.Contains("JSON_MODIFY(JSON_MODIFY(@cfgOrigen, '$.fecha.base_mm', 40.5), '$.pruebas.arriba_mm', 209.5)", codigo);
+            Assert.Contains("v.contenido_plantilla, @cfgNueva", codigo);
+            // Filas globales: con ambito de plataforma, restituido al terminar y en el CATCH.
+            Assert.Contains("@key = N'ambito', @value = N'plataforma'", codigo);
+            Assert.Equal(2, Regex.Matches(codigo, @"@key = N'ambito', @value = @ambitoOriginal").Count);
+            // Solo datos: ni estructura ni politica (fuera de su tabla temporal de marca), y nada se borra.
+            Assert.DoesNotMatch(@"\b(CREATE|ALTER|DROP)\s+(?!TABLE\s+#)", codigo);
+            Assert.DoesNotMatch(@"\b(TRUNCATE|DELETE)\b", codigo);
+            // OPENJSON exige nivel de compatibilidad 130: las medidas se comparan con JSON_VALUE.
+            Assert.DoesNotContain("OPENJSON(", codigo);
+
+            var indice = Leer("1 - Documetacion", "INDICE_SCRIPTS_SQL.md");
+            Assert.Contains("| 061 | 061_constancia_licencia_v3_bajar_5mm.sql |", indice);
+            Assert.DoesNotContain("052_constancia_licencia_v2.sql |", indice);
         }
     }
 }
