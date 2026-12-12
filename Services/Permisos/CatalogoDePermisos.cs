@@ -156,14 +156,26 @@ namespace eGestion360Web.Services.Permisos
             new("plataforma", "suscriptores", "plan", AmbitoDePermiso.Plataforma, null, "Cambiar el plan de un suscriptor"),
             new("plataforma", "accesos", "ver", AmbitoDePermiso.Plataforma, null, "Ver las cuentas y los accesos de cada suscriptor"),
             new("plataforma", "accesos", "editar", AmbitoDePermiso.Plataforma, null, "Suspender, reactivar y conceder accesos a un suscriptor"),
+
+            // Reportes y formatos (ADR-031 Fase 2, RP14; script 060; orden 100 a 105). Esperan sus pantallas (etapa R2d).
+            new("plataforma", "reportes", "ver", AmbitoDePermiso.Plataforma, null, "Ver los reportes globales, sus versiones y su bitácora, y comparar versiones"),
+            new("plataforma", "reportes", "editar", AmbitoDePermiso.Plataforma, null, "Dar de alta reportes globales y diseñar y probar su borrador"),
+            new("plataforma", "reportes", "publicar", AmbitoDePermiso.Plataforma, null, "Publicar, revertir, archivar, activar y desactivar los reportes globales"),
+            new("administracion", "reportes", "ver", AmbitoDePermiso.Empresa, null, "Ver los reportes y formatos de la empresa, sus versiones y su bitácora"),
+            new("administracion", "reportes", "editar", AmbitoDePermiso.Empresa, null, "Dar de alta reportes propios de la empresa, personalizar los globales y diseñar y probar su borrador"),
+            new("administracion", "reportes", "publicar", AmbitoDePermiso.Empresa, null, "Publicar, revertir, archivar, activar y desactivar los reportes de la empresa"),
         };
 
         /// <summary>
         /// Permisos de la empresa que solo tiene el administrador de la empresa (y el operador): no se ofrecen para marcar en un rol y,
         /// si un rol los tuviera por otro camino, el evaluador no los concede. La auditoría del tenant la ve solo su administrador
-        /// (decisión de Emilio del 2026-11-21, F1.8c).
+        /// (decisión de Emilio del 2026-11-21, F1.8c). Diseñar y publicar los reportes de la empresa también son solo suyos, porque
+        /// cambian lo que imprimen los demás usuarios (ADR-031 Fase 2, RP14); ver los reportes sí se puede dar a un rol.
         /// </summary>
-        public static readonly IReadOnlyList<string> SoloDelAdministrador = new[] { "administracion.auditoria.ver" };
+        public static readonly IReadOnlyList<string> SoloDelAdministrador = new[]
+        {
+            "administracion.auditoria.ver", "administracion.reportes.editar", "administracion.reportes.publicar",
+        };
 
         private static readonly IReadOnlyDictionary<string, DefinicionDePermiso> PorCodigo
             = Todos.ToDictionary(p => p.Codigo, StringComparer.Ordinal);

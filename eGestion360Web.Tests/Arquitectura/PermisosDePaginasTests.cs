@@ -242,6 +242,9 @@ namespace eGestion360Web.Tests.Arquitectura
                 "administracion.usuarios.ver",
                 // Consola del operador (script 049): cada uno se quita de aquí cuando su pantalla existe (F1.9d).
                 "plataforma.accesos.ver", "plataforma.accesos.editar",
+                // Reportes y formatos (script 060, ADR-031 Fase 2): cada uno se quita de aquí cuando su pantalla existe (etapa R2d).
+                "plataforma.reportes.ver", "plataforma.reportes.editar", "plataforma.reportes.publicar",
+                "administracion.reportes.ver", "administracion.reportes.editar", "administracion.reportes.publicar",
             };
 
             var huerfanos = CatalogoDePermisos.Todos.Select(p => p.Codigo).Where(c => !pedidos.Contains(c) && !sinPantalla.Contains(c)).ToList();

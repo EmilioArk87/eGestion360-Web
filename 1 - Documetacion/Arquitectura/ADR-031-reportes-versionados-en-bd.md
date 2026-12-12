@@ -32,9 +32,13 @@ Se quiere que el diseño, las medidas y los textos de cada reporte se guarden en
 | RP8 | **Bitácora y ejecuciones inmutables** | `dbo.rep_reporte_bitacora` (mixta) registra cada acción sobre definiciones y versiones. `dbo.rep_ejecuciones` (de tenant, `seg.fn_tenant_actual`) registra cada generación con la versión exacta (`id_version` y `numero_version`). Las dos rechazan `UPDATE` y `DELETE` con un disparador `INSTEAD OF`, como la auditoría (045). La vista previa de un borrador no deja ejecución |
 | RP9 | **Convivencia con Psicología** | `psi.impresiones` no cambia en la Fase 1. Al conectar el motor, la impresión registra además una fila en `dbo.rep_ejecuciones`, y `version_plantilla` pasa a guardar el `numero_version` real de la BD |
 
-### Pendiente de decidir antes de codificar las pantallas
+### Fase 2: pantallas para ver, diseñar y publicar (en curso)
 
-- **Permisos de edición (Fase 2):** ¿el administrador de cada tenant puede clonar y editar sus plantillas (`reportes.plantillas.*`) o solo el operador de plataforma edita versiones por tenant? La RLS de RP4 permite las dos; lo que cambia es el catálogo de permisos y quién ve las pantallas. Si los tenants editan, hay que limitar el HTML que aceptan (sin `<script>` ni manejadores `on*`), porque la plantilla se muestra a otros usuarios del tenant.
+El detalle de la Fase 2 (decisiones RP10 a RP22, etapas R2a a R2f) está en el plan «Gestión de reportes», https://claude.ai/artifact/2HiwiqUydicq16G3fXQ67L (privado; solo lo abre quien tenga acceso). Lo decidido hasta el 2026-12-11:
+
+- **RP10 (permisos de edición), decidida C:** editan el operador (los reportes globales) y el administrador de cada empresa (sus reportes propios y sus personalizaciones).
+- **RP16, decidida pdfme:** los reportes se diseñan con un diseñador visual en milímetros (pdfme, MIT) y se guarda un JSON, no HTML; el filtro de HTML que pedía RP10 se reemplaza por la validación del JSON.
+- **RP14 (permisos), etapa R2a:** script `060_permisos_reportes.sql`, órdenes 100 a 105: `plataforma.reportes.ver`, `.editar` y `.publicar` (operador) y `administracion.reportes.ver`, `.editar` y `.publicar` (empresa). `administracion.reportes.editar` y `.publicar` los tiene solo el administrador de la empresa (`CatalogoDePermisos.SoloDelAdministrador`), porque cambian lo que imprimen los demás usuarios.
 
 
 ## El modelo de datos (script 047)

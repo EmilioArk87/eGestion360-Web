@@ -61,6 +61,7 @@ namespace eGestion360Web.Services.Permisos
         private static readonly Dictionary<string, string> NombresDeRecursos = new(StringComparer.Ordinal)
         {
             ["administracion.usuarios"] = "Usuarios", ["administracion.roles"] = "Roles y permisos", ["administracion.invitaciones"] = "Invitaciones",
+            ["administracion.reportes"] = "Reportes y formatos",
             ["flota.vehiculos"] = "Vehículos", ["flota.personas"] = "Personal", ["flota.catalogos"] = "Catálogos de flota", ["flota.mantenimiento"] = "Mantenimiento",
             ["flota.repuestos"] = "Repuestos", ["flota.seguros"] = "Seguros", ["flota.combustible"] = "Combustible", ["flota.peajes"] = "Peajes",
             ["flota.salarios"] = "Salarios", ["flota.salidas"] = "Control de salidas", ["flota.kpi"] = "Indicadores (KPI)",
@@ -88,7 +89,7 @@ namespace eGestion360Web.Services.Permisos
                 .ToListAsync(ct);
             var codigos = modulos.Select(m => m.Codigo).ToList();
 
-            // Los permisos que solo tiene el administrador de la empresa (la auditoría, F1.8c) no se ofrecen para un rol.
+            // Los permisos que solo tiene el administrador de la empresa (la auditoría, F1.8c; diseñar y publicar reportes, RP14) no se ofrecen para un rol.
             var soloDelAdministrador = CatalogoDePermisos.SoloDelAdministrador.ToList();
             var permisos = await _db.Permisos.AsNoTracking()
                 .Where(p => p.Activo && (p.Ambito == AmbitoDePermiso.Empresa || (p.Ambito == AmbitoDePermiso.Modulo && codigos.Contains(p.Modulo))))
