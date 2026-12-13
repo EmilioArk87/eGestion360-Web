@@ -1,11 +1,7 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
-using Microsoft.EntityFrameworkCore;
-using eGestion360Web.Data;
-using eGestion360Web.Models.Psicologia;
 using eGestion360Web.Services;
 using eGestion360Web.Services.Permisos;
-using eGestion360Web.Services.Personas;
 using eGestion360Web.Services.Psicologia;
 using eGestion360Web.Services.Reportes;
 
@@ -20,14 +16,14 @@ namespace eGestion360Web.Pages.Psicologia.Constancias
     [RequierePermiso("psicologia.documentos.imprimir")]
     public class ImprimirModel : PageModel
     {
-        private readonly ApplicationDbContext _db;
+        private readonly FuenteConstanciaPsicologia _fuente;
         private readonly IConstanciaService _constancias;
         private readonly IMotorReportes _motor;
         private readonly ILogger<ImprimirModel> _log;
 
-        public ImprimirModel(ApplicationDbContext db, IConstanciaService constancias, IMotorReportes motor, ILogger<ImprimirModel> log)
+        public ImprimirModel(FuenteConstanciaPsicologia fuente, IConstanciaService constancias, IMotorReportes motor, ILogger<ImprimirModel> log)
         {
-            _db = db;
+            _fuente = fuente;
             _constancias = constancias;
             _motor = motor;
             _log = log;
@@ -81,44 +77,21 @@ namespace eGestion360Web.Pages.Psicologia.Constancias
 
         private async Task<bool> CargarAsync(int id)
         {
-            var idEmpresa = AuthHelper.GetEmpresaId(HttpContext) ?? 0;
-            var c = await _db.Constancias.AsNoTracking()
-                .Where(x => x.IdConstancia == id && x.IdEmpresa == idEmpresa)
-                .Select(x => new
-                {
-                    x.IdConstancia, x.IdPaciente, x.NumeroConstancia, x.FechaEmision, x.Estado, x.Resultado, x.Tipo.Plantilla,
-                    x.Paciente.Vinculo.Persona.Nombres, x.Paciente.Vinculo.Persona.Apellidos, x.Paciente.Vinculo.Persona.Sexo,
-                    // La hoja dice "con DNI": solo un documento de tipo DNI (el principal primero), nunca un pasaporte u otro.
-                    Dni = x.Paciente.Vinculo.Persona.Documentos
-                        .Where(d => !d.Eliminado && d.TipoDocumento == DocumentosIdentidad.Dni)
-                        .OrderByDescending(d => d.EsPrincipal).ThenBy(d => d.IdPersonaDocumento)
-                        .Select(d => d.Numero).FirstOrDefault(),
-                    Pruebas = x.Pruebas.OrderBy(p => p.Prueba.Nombre).Select(p => new { p.Prueba.Nombre, p.Prueba.Codigo }).ToList(),
-                    Impresiones = _db.ImpresionesPsicologia.Count(i => i.IdConstancia == x.IdConstancia)
-                })
-                .FirstOrDefaultAsync();
+            var c = await _fuente.CargarConstanciaAsync(AuthHelper.GetEmpresaId(HttpContext) ?? 0, id, HttpContext.RequestAborted);
             if (c == null) return false;
 
             IdConstancia = c.IdConstancia;
             IdPaciente = c.IdPaciente;
-            Numero = c.NumeroConstancia;
-            Paciente = $"{c.Nombres} {c.Apellidos}".Trim();
+            Numero = c.Numero;
+            Paciente = c.Paciente;
             Impresiones = c.Impresiones;
-            Plantilla = PlantillasConstancia.Buscar(c.Plantilla);
+            Plantilla = c.Plantilla;
+            Texto = c.Texto;
+            Impedimento = c.Registro.Impedimento
+                          ?? (Plantilla == null ? "Este tipo de constancia todavía no tiene formato de impresión." : null);
 
-            if (c.Estado != EstadosConstancia.Emitida) Impedimento = $"La constancia {c.NumeroConstancia} está anulada: no se imprime.";
-            else if (Plantilla == null) Impedimento = "Este tipo de constancia todavía no tiene formato de impresión.";
-
-            if (Plantilla?.Codigo == PlantillasConstancia.LicenciaConducir)
-            {
-                var dni = c.Dni == null ? null : DocumentosIdentidad.FormatearDni(DocumentosIdentidad.NormalizarNumero(c.Dni));
-                Texto = RedaccionDeConstancias.LicenciaConducir(c.FechaEmision, Paciente, c.Sexo, dni, c.Resultado,
-                    c.Pruebas.Select(p => (p.Nombre, p.Codigo)));
-
-                if (Impedimento == null && Plantilla.CodigoReporte != null)
-                    await GenerarConElMotorAsync(Plantilla.CodigoReporte,
-                        ConstanciaPsicologiaDataSource.Modelo(c.FechaEmision, Paciente, c.Sexo, dni, c.Resultado, c.Pruebas.Select(p => (p.Nombre, p.Codigo)), Guia));
-            }
+            if (Impedimento == null && Texto != null && Plantilla?.CodigoReporte != null)
+                await GenerarConElMotorAsync(Plantilla.CodigoReporte, new Dictionary<string, object?>(c.Registro.Modelo) { ["modo_guia"] = Guia });
             return true;
         }
 

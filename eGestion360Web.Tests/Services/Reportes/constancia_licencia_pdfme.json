@@ -1,0 +1,25 @@
+{
+  "basePdf": {"width":215.9,"height":279.4,"padding":[0,0,0,0]},
+  "schemas": [[
+    {"name":"guia_colegio","type":"text","content":"COLEGIO DE PSICÓLOGOS DE HONDURAS","position":{"x":40,"y":12},"width":140,"height":7,"fontSize":14,"alignment":"left","verticalAlignment":"top","lineHeight":1,"characterSpacing":0,"fontColor":"#9aa0a6","readOnly":true},
+    {"name":"guia_raya_dia","type":"line","position":{"x":14,"y":39.5},"width":11,"height":0.3,"rotate":0,"opacity":1,"readOnly":true,"color":"#9aa0a6"},
+    {"name":"guia_de","type":"text","content":"de","position":{"x":25,"y":35.8},"width":8,"height":5,"fontSize":10,"alignment":"center","verticalAlignment":"top","lineHeight":1,"characterSpacing":0,"fontColor":"#9aa0a6","readOnly":true},
+    {"name":"guia_raya_mes","type":"line","position":{"x":33,"y":39.5},"width":35,"height":0.3,"rotate":0,"opacity":1,"readOnly":true,"color":"#9aa0a6"},
+    {"name":"guia_del20","type":"text","content":"del 20","position":{"x":68,"y":35.8},"width":12,"height":5,"fontSize":10,"alignment":"center","verticalAlignment":"top","lineHeight":1,"characterSpacing":0,"fontColor":"#9aa0a6","readOnly":true},
+    {"name":"guia_raya_anio","type":"line","position":{"x":80,"y":39.5},"width":12,"height":0.3,"rotate":0,"opacity":1,"readOnly":true,"color":"#9aa0a6"},
+    {"name":"guia_titulo","type":"text","content":"CONSTANCIA DE EXAMEN PSICOLÓGICO PARA SOLICITUD DE LICENCIA DE CONDUCIR","position":{"x":12,"y":46},"width":192,"height":6,"fontSize":10,"alignment":"left","verticalAlignment":"top","lineHeight":1,"characterSpacing":0,"fontColor":"#9aa0a6","readOnly":true},
+    {"name":"guia_renglon_1","type":"line","position":{"x":12,"y":85},"width":191.9,"height":0.3,"rotate":0,"opacity":1,"readOnly":true,"color":"#9aa0a6"},
+    {"name":"guia_renglon_2","type":"line","position":{"x":12,"y":99},"width":191.9,"height":0.3,"rotate":0,"opacity":1,"readOnly":true,"color":"#9aa0a6"},
+    {"name":"guia_renglon_3","type":"line","position":{"x":12,"y":113},"width":191.9,"height":0.3,"rotate":0,"opacity":1,"readOnly":true,"color":"#9aa0a6"},
+    {"name":"guia_renglon_4","type":"line","position":{"x":12,"y":127},"width":191.9,"height":0.3,"rotate":0,"opacity":1,"readOnly":true,"color":"#9aa0a6"},
+    {"name":"guia_valor","type":"text","content":"VALOR L. 200.00","position":{"x":85,"y":203},"width":50,"height":5,"fontSize":10,"alignment":"left","verticalAlignment":"top","lineHeight":1,"characterSpacing":0,"fontColor":"#9aa0a6","readOnly":true},
+    {"name":"guia_pruebas","type":"text","content":"PRUEBAS PSICOLÓGICAS APLICADAS:","position":{"x":13,"y":209.5},"width":95,"height":5,"fontSize":10,"alignment":"left","verticalAlignment":"top","lineHeight":1,"characterSpacing":0,"fontColor":"#9aa0a6","readOnly":true},
+    {"name":"guia_renglon_p1","type":"line","position":{"x":12,"y":216.5},"width":191.9,"height":0.3,"rotate":0,"opacity":1,"readOnly":true,"color":"#9aa0a6"},
+    {"name":"guia_renglon_p2","type":"line","position":{"x":12,"y":225.5},"width":191.9,"height":0.3,"rotate":0,"opacity":1,"readOnly":true,"color":"#9aa0a6"},
+    {"name":"fecha_dia","type":"text","content":"8","position":{"x":14,"y":35.8},"width":11,"height":5,"fontSize":13,"alignment":"center","verticalAlignment":"top","lineHeight":1,"characterSpacing":0,"fontColor":"#000000"},
+    {"name":"fecha_mes","type":"text","content":"diciembre","position":{"x":33,"y":35.8},"width":35,"height":5,"fontSize":13,"alignment":"center","verticalAlignment":"top","lineHeight":1,"characterSpacing":0,"fontColor":"#000000"},
+    {"name":"fecha_anio","type":"text","content":"26","position":{"x":80,"y":35.8},"width":12,"height":5,"fontSize":13,"alignment":"center","verticalAlignment":"top","lineHeight":1,"characterSpacing":0,"fontColor":"#000000"},
+    {"name":"cuerpo","type":"text","content":"Por este medio se hace constar que {tratamiento} {nombre}, con DNI {dni || '________________'}, {resultado == 'no_apto' ? 'no reúne las condiciones psicológicas requeridas, NO APTO para conducir.' : 'posee personalidad estable, APTO para conducir.'}","position":{"x":26,"y":74},"width":160,"height":56,"fontSize":15,"alignment":"left","verticalAlignment":"top","lineHeight":2.646,"characterSpacing":0,"fontColor":"#000000","readOnly":true},
+    {"name":"pruebas","type":"text","content":"Prueba Psicológica de Manejo (PPM)","position":{"x":111,"y":209.5},"width":92,"height":18,"fontSize":12,"alignment":"left","verticalAlignment":"top","lineHeight":2.126,"characterSpacing":0,"fontColor":"#000000"}
+  ]]
+}

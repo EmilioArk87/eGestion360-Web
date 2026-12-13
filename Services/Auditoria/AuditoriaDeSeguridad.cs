@@ -87,6 +87,13 @@ namespace eGestion360Web.Services.Auditoria
         public const string ColaReintento = "cola.reintento";
         public const string ColaProcesadoManual = "cola.procesado_manual";
 
+        // Reportes (ADR-031, RP15 y RP21): los pide el servicio de gestión en la misma transacción. Del global, en la plataforma; del propio de una
+        // empresa, en su tenant.
+        public const string ReporteCreado = "reporte.creado";
+        public const string ReportePublicado = "reporte.publicado";
+        public const string ReporteRevertido = "reporte.revertido";
+        public const string ReporteEstado = "reporte.estado";
+
         // Consulta de la propia auditoría (F1.8c): cada exportación a Excel o impresión deja su fila. Ver la pantalla no deja nada.
         public const string AuditoriaExportada = "auditoria.exportada";
         public const string AuditoriaPlataformaExportada = "auditoria.plataforma_exportada";
@@ -139,6 +146,11 @@ namespace eGestion360Web.Services.Auditoria
             [TasasOficialRechazada] = DestinoDeEvento.Plataforma,
             [ColaReintento] = DestinoDeEvento.Plataforma,
             [ColaProcesadoManual] = DestinoDeEvento.Plataforma,
+
+            [ReporteCreado] = DestinoDeEvento.SegunTenant,
+            [ReportePublicado] = DestinoDeEvento.SegunTenant,
+            [ReporteRevertido] = DestinoDeEvento.SegunTenant,
+            [ReporteEstado] = DestinoDeEvento.SegunTenant,
 
             [AuditoriaExportada] = DestinoDeEvento.Tenant,
             [AuditoriaPlataformaExportada] = DestinoDeEvento.Plataforma,

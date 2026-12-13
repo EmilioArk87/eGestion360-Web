@@ -257,12 +257,16 @@ namespace eGestion360Web.Tests.Arquitectura
             Assert.All(deSuscriptores, t => Assert.Equal(DestinoDeEvento.Ambos, TiposDeEvento.DestinoDe(t)));
             Assert.All(delOperador, t => Assert.Equal(DestinoDeEvento.Plataforma, TiposDeEvento.DestinoDe(t)));
 
+            // ADR-031 (RP15): del reporte global, en la plataforma; del propio de una empresa, en su tenant.
+            var deReportes = new[] { TiposDeEvento.ReporteCreado, TiposDeEvento.ReportePublicado, TiposDeEvento.ReporteRevertido, TiposDeEvento.ReporteEstado };
+            Assert.All(deReportes, t => Assert.Equal(DestinoDeEvento.SegunTenant, TiposDeEvento.DestinoDe(t)));
+
             // F1.8c: exportar la auditoría deja su fila en la misma tabla que se exportó.
             Assert.Equal(DestinoDeEvento.Tenant, TiposDeEvento.DestinoDe(TiposDeEvento.AuditoriaExportada));
             Assert.Equal(DestinoDeEvento.Plataforma, TiposDeEvento.DestinoDe(TiposDeEvento.AuditoriaPlataformaExportada));
 
             var todos = deLaCuenta.Append(TiposDeEvento.ContextoElegido).Concat(deAdministracion).Concat(deSoporte).Concat(delOperador)
-                .Concat(deSuscriptores).Append(TiposDeEvento.AuditoriaExportada).Append(TiposDeEvento.AuditoriaPlataformaExportada).ToList();
+                .Concat(deSuscriptores).Concat(deReportes).Append(TiposDeEvento.AuditoriaExportada).Append(TiposDeEvento.AuditoriaPlataformaExportada).ToList();
             Assert.Equal(todos.Count, todos.Distinct().Count());
             Assert.Equal(todos.Order(StringComparer.Ordinal).ToList(), TiposDeEvento.Todos.Order(StringComparer.Ordinal).ToList());
         }

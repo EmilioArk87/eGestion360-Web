@@ -34,12 +34,19 @@ Se quiere que el diseño, las medidas y los textos de cada reporte se guarden en
 
 ### Fase 2: pantallas para ver, diseñar y publicar (en curso)
 
-El detalle de la Fase 2 (decisiones RP10 a RP22, etapas R2a a R2f) está en el plan «Gestión de reportes», https://claude.ai/artifact/2HiwiqUydicq16G3fXQ67L (privado; solo lo abre quien tenga acceso). Lo decidido hasta el 2026-12-11:
+El detalle de la Fase 2 (decisiones RP10 a RP22, etapas R2a a R2f) está en el plan «Gestión de reportes», https://claude.ai/artifact/2HiwiqUydicq16G3fXQ67L (privado; solo lo abre quien tenga acceso). Lo decidido hasta el 2026-12-12:
 
 - **RP10 (permisos de edición), decidida C:** editan el operador (los reportes globales) y el administrador de cada empresa (sus reportes propios y sus personalizaciones).
 - **RP16, decidida pdfme:** los reportes se diseñan con un diseñador visual en milímetros (pdfme, MIT) y se guarda un JSON, no HTML; el filtro de HTML que pedía RP10 se reemplaza por la validación del JSON.
 - **RP14 (permisos), etapa R2a:** script `060_permisos_reportes.sql`, órdenes 100 a 105: `plataforma.reportes.ver`, `.editar` y `.publicar` (operador) y `administracion.reportes.ver`, `.editar` y `.publicar` (empresa). `administracion.reportes.editar` y `.publicar` los tiene solo el administrador de la empresa (`CatalogoDePermisos.SoloDelAdministrador`), porque cambian lo que imprimen los demás usuarios.
 - **RP18 y RP20 (pdfme dentro de la app), etapa R2b:** el PDF se arma en el navegador y la app sirve su propia copia de pdfme 6.2.8 en `wwwroot/lib/pdfme`, con sus licencias y la fuente Arimo, que mide lo mismo que Arial. Nada se carga de un sitio externo. La arma `herramientas/pdfme/armar.mjs` (guía en `herramientas/pdfme/LEEME.md`); Node se necesita solo en el equipo de desarrollo. `PaquetePdfmeTests` comprueba por huella que lo servido es lo armado.
+- **RP12, RP15, RP17, RP19 y RP21 (servicio de gestión), etapa R2c:** solo código en `Services/Reportes/`; todavía sin pantallas. No cambia lo que se imprime.
+  - **Motor de cada versión (RP17):** `configuracion_json` dice `{"motor":"pdfme","version_pdfme":"6.2.8"}`; sin motor, es Scriban. Hasta la etapa R2e, `MotorReportesService` no usa una versión de pdfme: la imprimiría como texto.
+  - **Fuentes (RP19 y RP22):** `IFuenteDeReporte` declara los campos, un ejemplo inventado, el permiso de impresión, la carga por empresa con sus impedimentos y la fila del registro propio del módulo. `FuenteConstanciaPsicologia` es la primera; la página `Imprimir` de las constancias ya lee sus datos de ella.
+  - **Validación (RP12):** `ValidadorDePlantillaPdfme` revisa en el servidor el JSON al guardar y al publicar: tipos permitidos, nombres únicos, campos de la fuente, todo dentro de la hoja, solo letras de la app e imágenes PNG o JPG incrustadas de hasta 500 KB. En un texto fijo admite `{campo}`, `{campo || 'texto'}` y `{campo == 'valor' ? 'uno' : 'otro'}`; lo demás se rechaza, porque pdfme lo imprimiría mal sin avisar.
+  - **Gestión:** `IGestionDeReportes` da de alta, abre, guarda y descarta el borrador, publica, revierte, archiva y activa o desactiva. La plataforma solo trabaja los globales y cada empresa solo los suyos; de un global, la empresa lee lo publicado y lo personaliza. Cada acción y su fila en la bitácora van en la misma transacción, y las que cambian lo que se imprime dejan también su evento de auditoría (RP15, ADR-030).
+  - **Dos personas a la vez:** quien guarda, descarta o publica manda la huella del borrador que vio; quien revierte, la versión activa que vio. Si ya cambió, no se pisa.
+  - **Códigos (RP21):** salen del nombre, con hasta 40 caracteres. Los propios de una empresa empiezan con `emp_` y los globales no pueden, así que uno nunca tapa al otro; una personalización conserva el código del global.
 
 
 ## El modelo de datos (script 047)
@@ -66,7 +73,7 @@ El script siembra el reporte global `psi_constancia_licencia` con su versión 1 
 
 - **Paquete:** `Scriban` 7.6.1.
 - **Modelos:** `Models/Reportes/Reportes.cs` (`Reporte`, `ReporteVersion`, `ReporteBitacora`, `ReporteEjecucion` y las constantes de estado, salida y acción) y `Data/Configuracion/ReportesConfiguracion.cs` (índices únicos filtrados, la huella como columna calculada y los disparadores declarados).
-- **Servicios:** `Services/Reportes/`. `ScribanReporteRenderer` compila y genera con tope de vueltas, de recursión y de salida, sin `include` y con cultura invariable. `MotorReportesService` (`IMotorReportes`) resuelve tenant → global, guarda la plantilla compilada por `id_version` y arma la fila de ejecución. `ConstanciaPsicologiaDataSource` es la fuente `psi.constancia`: da a los datos que ya lee la pantalla la forma que espera la plantilla. Una interfaz común de fuentes (`IReporteDataSource`) queda para cuando haya una segunda fuente.
+- **Servicios:** `Services/Reportes/`. `ScribanReporteRenderer` compila y genera con tope de vueltas, de recursión y de salida, sin `include` y con cultura invariable. `MotorReportesService` (`IMotorReportes`) resuelve tenant → global, guarda la plantilla compilada por `id_version` y arma la fila de ejecución. `ConstanciaPsicologiaDataSource` es la fuente `psi.constancia`: da a los datos que ya lee la pantalla la forma que espera la plantilla. La interfaz común de fuentes (`IFuenteDeReporte`) llegó en la Fase 2, etapa R2c.
 - **Constancias:** `Imprimir` usa la versión activa del motor si la hay y, si no (el 047 sin aplicar, el reporte inactivo o una plantilla que falla), la hoja de siempre en Razor. Al registrar, `psi.impresiones.version_plantilla` guarda el número de la versión publicada y `dbo.rep_ejecuciones` recibe su fila en el mismo `SaveChanges`. El orden de publicación es libre: el código funciona con o sin el 047.
 - **Verificadores:** `verificar_despues_f15.sql` y `verificar_despues_f17.sql` suman las tablas, claves y predicados del 047 (`con047`) para que la comprobación diaria no dé FALLA cuando se aplique.
 

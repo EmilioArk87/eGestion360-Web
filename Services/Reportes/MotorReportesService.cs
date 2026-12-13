@@ -92,6 +92,14 @@ namespace eGestion360Web.Services.Reportes
                 return null;
             }
 
+            // Este motor solo genera HTML con Scriban. Una versión de pdfme es un JSON: compilarla lo imprimiría como texto.
+            if (MotorDePlantilla.De(version.ConfiguracionJson) is var motor && motor != MotorDePlantilla.Scriban)
+            {
+                _log.LogWarning("La versión {NumeroVersion} del reporte {Codigo} es de {Motor}, que esta pantalla no genera; se usa el formato en código.",
+                    version.NumeroVersion, codigo, motor);
+                return null;
+            }
+
             PlantillaCompilada compilada;
             try
             {

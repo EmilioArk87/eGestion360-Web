@@ -156,6 +156,19 @@ transacción que el cambio: la membresía no la mira el interceptor. Si no se pu
 
 Dar un acceso deja además `acceso.cambiado` (el alta de su fila en la empresa), que saca el interceptor.
 
+## Reportes: los cambios que alteran lo que se imprime
+
+Cuatro eventos más, de la Fase 2 del motor de reportes ([ADR-031](ADR-031-reportes-versionados-en-bd.md), RP15 y RP21). Los agrega el servicio de gestión de reportes en la misma transacción que el cambio. El de un reporte global queda en la plataforma; el de un reporte propio de una empresa, en su tenant (y también en la plataforma si lo hizo el operador). Guardar, descartar o archivar una versión no cambia lo que se imprime: queda solo en `rep_reporte_bitacora`.
+
+| Evento | Cuándo | Detalle |
+|---|---|---|
+| `reporte.creado` | Se da de alta un reporte | Código del reporte, nombre y fuente de datos |
+| `reporte.publicado` | Se publica un borrador, que pasa a ser la versión activa | Código del reporte, versión, versión anterior y motivo |
+| `reporte.revertido` | Se vuelve a una versión publicada antes | Lo mismo |
+| `reporte.estado` | Se activa o se desactiva un reporte | Código del reporte, cómo queda y el motivo si lo hay |
+
+Los correos que lleve el motivo se enmascaran. No hace falta script: la columna `tipo` solo comprueba la forma del nombre.
+
 ## Alternativas consideradas
 
 | # | Alternativa | Por qué no |

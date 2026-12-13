@@ -233,6 +233,19 @@ namespace eGestion360Web.Tests.Services.Reportes
         }
 
         [Fact]
+        public async Task Una_version_del_disenador_no_se_imprime_como_texto_con_este_motor()
+        {
+            var (_, idVersion) = await NuevoReporte(null, PlantillaPdfme.HojaCartaEnBlanco);
+            using (var db = _bd.Crear())
+            {
+                (await db.ReporteVersiones.SingleAsync(v => v.IdVersion == idVersion)).ConfiguracionJson = MotorDePlantilla.ConfiguracionPdfme;
+                await db.SaveChangesAsync();
+            }
+            using var leer = _bd.CrearComo(DatosBase.TenantA);
+            Assert.Null(await Motor(leer, DatosBase.TenantA).ResolverAsync(Codigo));
+        }
+
+        [Fact]
         public async Task La_ejecucion_lleva_la_version_exacta_y_el_tenant_de_su_empresa()
         {
             var (reporte, version) = await NuevoReporte(null, "global");

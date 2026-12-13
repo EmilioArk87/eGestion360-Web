@@ -143,6 +143,11 @@ builder.Services.AddScoped<eGestion360Web.Services.Psicologia.IImportacionPsicol
 builder.Services.AddScoped<eGestion360Web.Services.Psicologia.ICatalogoPsicologiaService, eGestion360Web.Services.Psicologia.CatalogoPsicologiaService>();
 builder.Services.AddScoped<eGestion360Web.Services.Psicologia.IAtencionService, eGestion360Web.Services.Psicologia.AtencionService>();
 builder.Services.AddScoped<eGestion360Web.Services.Reportes.IMotorReportes, eGestion360Web.Services.Reportes.MotorReportesService>();
+// Fuentes de datos de los reportes (ADR-031, RP19 y RP22): cada módulo registra la suya aquí.
+builder.Services.AddScoped<eGestion360Web.Services.Reportes.FuenteConstanciaPsicologia>();
+builder.Services.AddScoped<eGestion360Web.Services.Reportes.IFuenteDeReporte>(sp => sp.GetRequiredService<eGestion360Web.Services.Reportes.FuenteConstanciaPsicologia>());
+builder.Services.AddScoped<eGestion360Web.Services.Reportes.RegistroDeFuentes>();
+builder.Services.AddScoped<eGestion360Web.Services.Reportes.IGestionDeReportes, eGestion360Web.Services.Reportes.GestionDeReportes>();
 builder.Services.AddScoped<eGestion360Web.Services.Psicologia.IConstanciaService, eGestion360Web.Services.Psicologia.ConstanciaService>();
 builder.Services.AddScoped<eGestion360Web.Services.Psicologia.IProfesionalService, eGestion360Web.Services.Psicologia.ProfesionalService>();
 builder.Services.AddScoped<eGestion360Web.Services.Psicologia.IJornadaService, eGestion360Web.Services.Psicologia.ProfesionalService>();
