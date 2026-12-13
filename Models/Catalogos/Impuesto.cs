@@ -43,6 +43,11 @@ namespace eGestion360Web.Models.Catalogos
         [Column("es_retencion")]
         public bool EsRetencion { get; set; }
 
+        /// <summary>Gravado con alícuota cero (exportaciones, Art. 12), distinto de exento. Solo con tasa 0 (script 055).</summary>
+        [Display(Name = "Alícuota cero")]
+        [Column("es_tasa_cero")]
+        public bool EsTasaCero { get; set; }
+
         [Display(Name = "Vigente desde")]
         [Column("vigente_desde")]
         public DateTime VigenteDesde { get; set; }

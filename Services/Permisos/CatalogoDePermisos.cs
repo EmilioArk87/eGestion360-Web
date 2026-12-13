@@ -164,6 +164,22 @@ namespace eGestion360Web.Services.Permisos
             new("administracion", "reportes", "ver", AmbitoDePermiso.Empresa, null, "Ver los reportes y formatos de la empresa, sus versiones y su bitácora"),
             new("administracion", "reportes", "editar", AmbitoDePermiso.Empresa, null, "Dar de alta reportes propios de la empresa, personalizar los globales y diseñar y probar su borrador"),
             new("administracion", "reportes", "publicar", AmbitoDePermiso.Empresa, null, "Publicar, revertir, archivar, activar y desactivar los reportes de la empresa"),
+
+            // Configuración fiscal de Facturación (script 054; orden 106 y 107)
+            new("facturacion", "fiscal", "ver", AmbitoDePermiso.Modulo, null, "Ver la configuración fiscal: emisor, establecimientos, puntos de emisión y CAI"),
+            new("facturacion", "fiscal", "editar", AmbitoDePermiso.Modulo, null, "Cambiar la configuración fiscal y registrar o cancelar CAI"),
+
+            // Catálogos que usa la factura (script 059; orden 108 a 117).
+            new("catalogos", "impuestos", "ver", AmbitoDePermiso.Modulo, null, "Ver los impuestos"),
+            new("catalogos", "impuestos", "editar", AmbitoDePermiso.Modulo, null, "Crear, cambiar y desactivar impuestos"),
+            new("catalogos", "formas_pago", "ver", AmbitoDePermiso.Modulo, null, "Ver las formas de pago"),
+            new("catalogos", "formas_pago", "editar", AmbitoDePermiso.Modulo, null, "Crear, cambiar y desactivar formas de pago"),
+            new("catalogos", "condiciones_pago", "ver", AmbitoDePermiso.Modulo, null, "Ver las condiciones de pago"),
+            new("catalogos", "condiciones_pago", "editar", AmbitoDePermiso.Modulo, null, "Crear, cambiar y desactivar condiciones de pago"),
+            new("catalogos", "productos", "ver", AmbitoDePermiso.Modulo, null, "Ver los productos y servicios"),
+            new("catalogos", "productos", "crear", AmbitoDePermiso.Modulo, null, "Crear productos y servicios"),
+            new("catalogos", "productos", "editar", AmbitoDePermiso.Modulo, null, "Editar y desactivar productos y servicios"),
+            new("catalogos", "productos", "eliminar", AmbitoDePermiso.Modulo, null, "Eliminar productos y servicios"),
         };
 
         /// <summary>

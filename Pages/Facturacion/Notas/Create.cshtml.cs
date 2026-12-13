@@ -25,7 +25,7 @@ namespace eGestion360Web.Pages.Facturacion.Notas
         public class NotaInput
         {
             public int IdFacturaOrigen { get; set; }
-            public DateTime FechaEmision { get; set; } = DateTime.Today;
+            public DateTime FechaEmision { get; set; } = ZonaHorariaHonduras.Hoy().ToDateTime(TimeOnly.MinValue);
             public decimal Monto { get; set; }
             public string Motivo { get; set; } = string.Empty;
             public string? Observaciones { get; set; }
@@ -103,7 +103,7 @@ namespace eGestion360Web.Pages.Facturacion.Notas
                 .Select(f => new FacturaOption
                 {
                     Id      = f.IdFactura,
-                    Display = f.Serie + "-" + (f.Numero ?? 0).ToString("D6") + " · " + f.Cliente.RazonSocial,
+                    Display = NumeracionFiscal.Visible(f.Serie, f.Numero) + " · " + f.Cliente.RazonSocial,
                     Saldo   = f.SaldoPendiente,
                     Total   = f.Total,
                     Moneda  = f.Moneda,

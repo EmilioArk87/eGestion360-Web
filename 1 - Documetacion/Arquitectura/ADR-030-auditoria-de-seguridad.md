@@ -156,6 +156,19 @@ transacción que el cambio: la membresía no la mira el interceptor. Si no se pu
 
 Dar un acceso deja además `acceso.cambiado` (el alta de su fila en la empresa), que saca el interceptor.
 
+## Configuración fiscal de Facturación (script 054)
+
+Seis eventos del **tenant**, de mejor esfuerzo y ya hecho el cambio. El CAI y el RTN son datos impresos en cada factura, no secretos.
+
+| Evento | Cuándo | Detalle |
+|---|---|---|
+| `fiscal.emisor` | Guardar los datos del emisor de una empresa | RTN y razón social |
+| `fiscal.establecimiento` | Crear o cambiar un establecimiento | Código fiscal, nombre y si está activo |
+| `fiscal.punto_emision` | Crear o cambiar un punto de emisión | Códigos, nombre, tipo y si está activo |
+| `fiscal.cai_registrado` | Registrar una autorización | CAI, tipo de documento, modalidad, rango, correlativo que sigue y fecha límite |
+| `fiscal.cai_cancelado` | Cancelar una autorización | CAI, correlativo en el que quedó y el motivo |
+| `fiscal.formulario_anulado` | Anular un formulario preimpreso | Número de 16 dígitos, CAI y el motivo |
+
 ## Alternativas consideradas
 
 | # | Alternativa | Por qué no |

@@ -39,7 +39,22 @@ namespace eGestion360Web.Pages.Facturacion.Pagos
         {
             public int IdFactura { get; set; }
             public decimal Monto { get; set; }
+
+            /// <summary>La casilla de la fila. La aplicación no la usa: sirve para repintar la tabla igual tras un rechazo.</summary>
+            public bool Marcada { get; set; }
         }
+
+        /// <summary>
+        /// Lo capturado para una factura antes de un rechazo; en una pantalla nueva viene en cero. Se busca por
+        /// identificador y no por posición: entre un envío y otro la lista de pendientes puede cambiar.
+        /// </summary>
+        public AplicacionItem Capturado(int idFactura)
+            => Aplicaciones.FirstOrDefault(a => a.IdFactura == idFactura) ?? new AplicacionItem { IdFactura = idFactura };
+
+        /// <summary>Una factura que tenía monto capturado ya no está en la lista.</summary>
+        public bool FaltanFacturasConMonto
+            => Pago is { SaldoFavor: > 0 }
+               && Aplicaciones.Any(a => a.Monto > 0 && FacturasPendientes.All(f => f.IdFactura != a.IdFactura));
 
         public async Task<IActionResult> OnGetAsync(int id)
         {
@@ -61,8 +76,9 @@ namespace eGestion360Web.Pages.Facturacion.Pagos
 
             if (apl.Count == 0)
             {
-                TempData["PagosError"] = "Indique al menos una aplicación con monto > 0.";
-                return RedirectToPage("Aplicar", new { id });
+                ModelState.AddModelError(string.Empty, "Indique al menos una aplicación con monto > 0.");
+                if (!await CargarAsync(id)) return RedirectToPage("Index");
+                return Page();
             }
 
             var r = await _pagos.AplicarSaldoAFavorAsync(new AplicarPagoInput
@@ -103,7 +119,7 @@ namespace eGestion360Web.Pages.Facturacion.Pagos
                 .Select(f => new FacturaPendiente
                 {
                     IdFactura = f.IdFactura,
-                    Doc       = f.Serie + "-" + (f.Numero ?? 0).ToString("D6"),
+                    Doc       = NumeracionFiscal.Visible(f.Serie, f.Numero),
                     FechaEmision = f.FechaEmision,
                     FechaVencimiento = f.FechaVencimiento,
                     Total = f.Total,

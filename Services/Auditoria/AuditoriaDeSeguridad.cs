@@ -91,6 +91,14 @@ namespace eGestion360Web.Services.Auditoria
         public const string AuditoriaExportada = "auditoria.exportada";
         public const string AuditoriaPlataformaExportada = "auditoria.plataforma_exportada";
 
+        // Configuración fiscal de Facturación (script 054): lo que decide con qué número y CAI se factura.
+        public const string FiscalEmisor = "fiscal.emisor";
+        public const string FiscalEstablecimiento = "fiscal.establecimiento";
+        public const string FiscalPuntoEmision = "fiscal.punto_emision";
+        public const string FiscalCaiRegistrado = "fiscal.cai_registrado";
+        public const string FiscalCaiCancelado = "fiscal.cai_cancelado";
+        public const string FiscalFormularioAnulado = "fiscal.formulario_anulado";
+
         private static readonly IReadOnlyDictionary<string, DestinoDeEvento> Destinos = new Dictionary<string, DestinoDeEvento>(StringComparer.Ordinal)
         {
             [SesionEntrada] = DestinoDeEvento.Plataforma,
@@ -142,6 +150,13 @@ namespace eGestion360Web.Services.Auditoria
 
             [AuditoriaExportada] = DestinoDeEvento.Tenant,
             [AuditoriaPlataformaExportada] = DestinoDeEvento.Plataforma,
+
+            [FiscalEmisor] = DestinoDeEvento.Tenant,
+            [FiscalEstablecimiento] = DestinoDeEvento.Tenant,
+            [FiscalPuntoEmision] = DestinoDeEvento.Tenant,
+            [FiscalCaiRegistrado] = DestinoDeEvento.Tenant,
+            [FiscalCaiCancelado] = DestinoDeEvento.Tenant,
+            [FiscalFormularioAnulado] = DestinoDeEvento.Tenant,
         };
 
         public static IReadOnlyCollection<string> Todos => Destinos.Keys.ToArray();

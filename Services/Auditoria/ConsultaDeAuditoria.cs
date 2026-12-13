@@ -232,6 +232,12 @@ namespace eGestion360Web.Services.Auditoria
             [TiposDeEvento.ColaProcesadoManual] = "Cola de eventos: procesado a mano",
             [TiposDeEvento.AuditoriaExportada] = "Auditoría exportada",
             [TiposDeEvento.AuditoriaPlataformaExportada] = "Auditoría de la plataforma exportada",
+            [TiposDeEvento.FiscalEmisor] = "Facturación: datos del emisor",
+            [TiposDeEvento.FiscalEstablecimiento] = "Facturación: establecimiento",
+            [TiposDeEvento.FiscalPuntoEmision] = "Facturación: punto de emisión",
+            [TiposDeEvento.FiscalCaiRegistrado] = "Facturación: CAI registrado",
+            [TiposDeEvento.FiscalCaiCancelado] = "Facturación: CAI cancelado",
+            [TiposDeEvento.FiscalFormularioAnulado] = "Facturación: formulario anulado",
         };
 
         /// <summary>El nombre en español de un tipo de evento; si no lo tiene, el propio tipo.</summary>

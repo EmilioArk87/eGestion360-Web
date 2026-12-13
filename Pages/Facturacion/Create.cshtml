@@ -18,8 +18,48 @@
         <a asp-page="Index" class="btn btn-outline-secondary"><i class="fas fa-arrow-left me-2"></i>Volver</a>
     </div>
 
+    <partial name="_AvisoNoFiscal" />
+
     <form method="post" id="frm-factura">
         <div asp-validation-summary="All" class="alert alert-danger" style="display: @(ViewData.ModelState.ErrorCount > 0 ? "block" : "none")"></div>
+
+        @* ── Numeración fiscal ────────────────────────────────────────────── *@
+        @if (Model.FaltaParaEmitir != null)
+        {
+            <div class="alert alert-warning" role="alert" id="falta-para-emitir">
+                @Model.FaltaParaEmitir No se puede emitir hasta completarlo.
+                <a asp-page="/Facturacion/Fiscal/Index" class="alert-link">Abrir Configuración fiscal</a>
+            </div>
+        }
+        <div class="card border-0 shadow-sm mb-3">
+            <div class="card-header bg-light"><strong>Numeración fiscal</strong></div>
+            <div class="card-body">
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <label asp-for="Input.IdPuntoEmision" class="form-label">Punto de emisión</label>
+                        <select asp-for="Input.IdPuntoEmision" id="puntoEmision" class="form-select" required>
+                            <option value="">— Seleccionar —</option>
+                            @foreach (var p in Model.Puntos)
+                            {
+                                <option value="@p.IdPuntoEmision">@p.Nombre</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="col-md-4 d-none" id="div-numeroImpreso">
+                        <label asp-for="Input.NumeroImpreso" class="form-label">Número del formulario</label>
+                        <div class="input-group">
+                            <span class="input-group-text font-monospace" id="prefijoImpreso"></span>
+                            <input asp-for="Input.NumeroImpreso" id="numeroImpreso" type="number" min="1" max="99999999" class="form-control" autocomplete="off" />
+                        </div>
+                    </div>
+                    <div class="col-12 small" id="info-cai" aria-live="polite"></div>
+                    <div class="col-12 d-none" id="avisos-cai"><div class="alert alert-warning py-2 mb-0" role="status"></div></div>
+                    <div class="col-12 d-none" id="anular-formulario" eg-si-puede-abrir="/Facturacion/Fiscal/AnularFormulario">
+                        <a asp-page="/Facturacion/Fiscal/AnularFormulario" class="small">¿El formulario se dañó? Registrarlo como anulado</a>
+                    </div>
+                </div>
+            </div>
+        </div>
 
         @* ── Cabecera ─────────────────────────────────────────────────────── *@
         <div class="card border-0 shadow-sm mb-3">
@@ -43,11 +83,7 @@
                             <option value="credito">Crédito</option>
                         </select>
                     </div>
-                    <div class="col-md-2">
-                        <label asp-for="Input.Serie" class="form-label">Serie</label>
-                        <input asp-for="Input.Serie" class="form-control" maxlength="20" />
-                    </div>
-                    <div class="col-md-1">
+                    <div class="col-md-3">
                         <label asp-for="Input.Moneda" class="form-label">Moneda</label>
                         <input asp-for="Input.Moneda" class="form-control" maxlength="3" />
                     </div>
@@ -66,12 +102,72 @@
                     </div>
                     <div class="col-md-2">
                         <label asp-for="Input.TipoCambio" class="form-label">Tipo cambio</label>
-                        <input asp-for="Input.TipoCambio" type="number" step="0.00000001" min="0" class="form-control" />
+                        <input asp-for="Input.TipoCambio" type="number" step="any" min="0" class="form-control" />
                     </div>
                     <div class="col-md-6">
                         <label asp-for="Input.Observaciones" class="form-label">Observaciones</label>
                         <input asp-for="Input.Observaciones" class="form-control" maxlength="500" />
                     </div>
+                </div>
+            </div>
+        </div>
+
+        @* ── Comprador: qué se pide depende de su tipo (Art. 11) ──────────── *@
+        <div class="card border-0 shadow-sm mb-3">
+            <div class="card-header bg-light"><strong>Comprador</strong></div>
+            <div class="card-body">
+                <div class="row g-3">
+                    <div class="col-md-4">
+                        <label asp-for="Input.TipoAdquirente" class="form-label">Tipo de comprador</label>
+                        <select asp-for="Input.TipoAdquirente" id="tipoAdquirente" class="form-select">
+                            <option value="">— Elija primero el cliente —</option>
+                            <option value="consumidor_final">Consumidor final</option>
+                            <option value="credito_fiscal">Con crédito fiscal</option>
+                            <option value="exonerado">Exonerado</option>
+                        </select>
+                    </div>
+
+                    <div class="col-md-8 d-none" data-comprador="consumidor_final">
+                        <label asp-for="Input.AdquirenteNombre" class="form-label">Nombres y apellidos</label>
+                        <input asp-for="Input.AdquirenteNombre" id="compradorNombre" class="form-control" maxlength="200" placeholder="CONSUMIDOR FINAL" autocomplete="off" />
+                    </div>
+                    <div class="col-md-4 d-none" data-comprador="consumidor_final">
+                        <label asp-for="Input.AdquirenteTipoDocumento" class="form-label">Tipo de documento</label>
+                        <select asp-for="Input.AdquirenteTipoDocumento" class="form-select">
+                            <option value="DNI">DNI</option>
+                            <option value="RTN">RTN</option>
+                            <option value="PASAPORTE">Pasaporte</option>
+                            <option value="CARNE_RESIDENTE">Carné de residente</option>
+                        </select>
+                    </div>
+                    <div class="col-md-4 d-none" data-comprador="consumidor_final">
+                        <label asp-for="Input.AdquirenteDocumento" class="form-label">Número de documento</label>
+                        <input asp-for="Input.AdquirenteDocumento" id="compradorDocumento" class="form-control" maxlength="50" autocomplete="off" />
+                    </div>
+
+                    <div class="col-md-5 d-none" data-comprador="credito_fiscal exonerado">
+                        <div class="form-label">Nombre o razón social</div>
+                        <div class="form-control-plaintext fw-semibold" id="compradorRazon">@Model.Comprador?.Nombre</div>
+                    </div>
+                    <div class="col-md-3 d-none" data-comprador="credito_fiscal exonerado">
+                        <label asp-for="Input.AdquirenteRtn" class="form-label">RTN (14 dígitos)</label>
+                        <input asp-for="Input.AdquirenteRtn" id="compradorRtn" class="form-control" maxlength="20" inputmode="numeric" autocomplete="off" />
+                    </div>
+
+                    <div class="col-md-4 d-none" data-comprador="exonerado">
+                        <label asp-for="Input.OrdenCompraExenta" class="form-label">N.º de Orden de Compra Exenta</label>
+                        <input asp-for="Input.OrdenCompraExenta" id="compradorOrden" class="form-control" maxlength="40" autocomplete="off" />
+                    </div>
+                    <div class="col-md-4 d-none" data-comprador="exonerado">
+                        <label asp-for="Input.ConstanciaExonerado" class="form-label">N.º de Constancia de Exonerados</label>
+                        <input asp-for="Input.ConstanciaExonerado" id="compradorConstancia" class="form-control" maxlength="40" autocomplete="off" />
+                    </div>
+                    <div class="col-md-4 d-none" data-comprador="exonerado">
+                        <label asp-for="Input.RegistroAgroindustrial" class="form-label">N.º de registro agroindustrial (SAG)</label>
+                        <input asp-for="Input.RegistroAgroindustrial" id="compradorRegistro" class="form-control" maxlength="40" autocomplete="off" />
+                    </div>
+
+                    <div class="col-12 small text-muted" id="compradorAyuda" aria-live="polite"></div>
                 </div>
             </div>
         </div>
@@ -136,10 +232,14 @@
                             <dt class="col-7 text-end">ISV 15%</dt><dd class="col-5 text-end" id="t-isv15">0.00</dd>
                             <dt class="col-7 text-end">ISV 18%</dt><dd class="col-5 text-end" id="t-isv18">0.00</dd>
                             <dt class="col-7 text-end">Exento</dt><dd class="col-5 text-end" id="t-exento">0.00</dd>
+                            <dt class="col-7 text-end">Exonerado</dt><dd class="col-5 text-end" id="t-exonerado">0.00</dd>
+                            <dt class="col-7 text-end">Alícuota cero</dt><dd class="col-5 text-end" id="t-tasacero">0.00</dd>
                             <dt class="col-7 text-end">Retención</dt><dd class="col-5 text-end" id="t-ret">0.00</dd>
                             <dt class="col-7 text-end fs-5 border-top pt-2 mt-1">TOTAL</dt>
                             <dd class="col-5 text-end fs-5 fw-bold border-top pt-2 mt-1" id="t-total">0.00</dd>
                         </dl>
+                        <p class="small text-muted text-end mb-0 d-none" id="t-nota-descuento">La base de cada línea ya incluye su parte del descuento global.</p>
+                        <p class="small text-danger text-end mb-0" id="t-aviso" role="alert"></p>
                     </div>
                 </div>
             </div>
@@ -147,7 +247,7 @@
 
         <div class="d-flex justify-content-end gap-2 mb-4">
             <a asp-page="Index" class="btn btn-outline-secondary">Cancelar</a>
-            <button type="submit" class="btn btn-primary">
+            <button type="submit" class="btn btn-primary" disabled="@(Model.FaltaParaEmitir != null)">
                 <i class="fas fa-check me-2"></i>Emitir factura
             </button>
         </div>
@@ -165,6 +265,117 @@
                 .Select(o => new { Id = int.Parse(o.Value), Display = o.Text }).ToList()
         ));
 
+        const IMPUESTOS_TASA_CERO = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.ImpuestosDeTasaCero));
+
+        // ── Comprador: lo que se pide depende de su tipo; las reglas las aplica el servidor (ReglasDelAdquirente) ──
+        const MONTO_IDENTIFICACION = @Model.MontoIdentificacion.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        let comprador = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(
+            Model.Comprador, new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web)));
+        let pedidoComprador = 0;
+        let superaElMonto = false;
+        const tipoAdquirente = document.getElementById('tipoAdquirente');
+
+        function mostrarComprador() {
+            tipoAdquirente.querySelector('option[value="exonerado"]').disabled = !comprador?.puedeSerExonerado;
+            const tipo = tipoAdquirente.value;
+            document.querySelectorAll('[data-comprador]').forEach(el =>
+                el.classList.toggle('d-none', !el.dataset.comprador.split(' ').includes(tipo)));
+            document.getElementById('compradorRazon').textContent = comprador?.nombre ?? '';
+            ayudaComprador();
+        }
+
+        function ayudaComprador() {
+            const ayuda = document.getElementById('compradorAyuda');
+            const monto = MONTO_IDENTIFICACION.toLocaleString('en-US', { minimumFractionDigits: 2 });
+            const textos = {
+                consumidor_final: superaElMonto
+                    ? `Esta venta supera L ${monto}: el nombre y el documento del comprador son obligatorios.`
+                    : `Si deja vacíos el nombre y el número, la factura dirá CONSUMIDOR FINAL. Son obligatorios cuando la venta supera L ${monto}.`,
+                credito_fiscal: 'La factura lleva el nombre y el RTN del cliente.',
+                exonerado: 'No se cobra ISV: lo gravado sale como exonerado. Escriba al menos uno de los tres números.'
+            };
+            ayuda.textContent = textos[tipoAdquirente.value] ?? '';
+            const aviso = tipoAdquirente.value === 'consumidor_final' && superaElMonto;
+            ayuda.classList.toggle('text-danger', aviso);
+            ayuda.classList.toggle('text-muted', !aviso);
+        }
+
+        // Al cambiar de cliente se descarta lo escrito del anterior y se propone lo de su ficha
+        async function cargarComprador(idCliente) {
+            const pedido = ++pedidoComprador;
+            comprador = null;
+            tipoAdquirente.value = '';
+            ['compradorNombre', 'compradorDocumento', 'compradorRtn', 'compradorOrden', 'compradorConstancia', 'compradorRegistro']
+                .forEach(id => document.getElementById(id).value = '');
+            mostrarComprador();
+            recalcAll();
+            if (!idCliente) return;
+
+            let datos = null;
+            try {
+                const respuesta = await fetch(`?handler=Comprador&idCliente=${encodeURIComponent(idCliente)}`, { headers: { Accept: 'application/json' } });
+                if (respuesta.ok) datos = await respuesta.json();
+            } catch { /* sin datos: abajo se avisa */ }
+            if (pedido !== pedidoComprador) return;   // llegó tarde: ya se eligió otro cliente
+
+            if (!datos) {
+                document.getElementById('compradorAyuda').textContent = 'No se pudieron leer los datos del cliente: al emitir se usarán los de su ficha.';
+                return;
+            }
+            comprador = datos;
+            mostrarComprador();   // habilita "Exonerado" antes de elegirlo
+            tipoAdquirente.value = datos.tipo;
+            document.getElementById('compradorRtn').value = datos.rtn ?? '';
+            document.getElementById('compradorConstancia').value = datos.constancia ?? '';
+            document.getElementById('compradorRegistro').value = datos.registro ?? '';
+            mostrarComprador();
+            recalcAll();
+        }
+
+        // ── Punto de emisión: qué número y qué CAI le tocan (lo decide el servidor; aquí solo se muestra) ──
+        const PUNTOS = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.Puntos));
+        function mostrarPunto() {
+            const punto = PUNTOS.find(p => String(p.IdPuntoEmision) === document.getElementById('puntoEmision').value);
+            const imprenta = !!punto && punto.Modalidad === 'imprenta';
+            const numero = document.getElementById('numeroImpreso');
+            document.getElementById('div-numeroImpreso').classList.toggle('d-none', !imprenta);
+            const anular = document.getElementById('anular-formulario');
+            anular?.classList.toggle('d-none', !imprenta);
+            const enlace = anular?.querySelector('a');
+            if (enlace && imprenta) enlace.search = '?idPunto=' + punto.IdPuntoEmision;
+            numero.required = imprenta;
+            numero.disabled = !imprenta;
+            document.getElementById('prefijoImpreso').textContent = punto ? punto.Prefijo + '-' : '';
+
+            const info = document.getElementById('info-cai');
+            const avisos = document.getElementById('avisos-cai');
+            info.textContent = '';
+            avisos.classList.add('d-none');
+            if (!punto) return;
+
+            const correlativo = String(punto.Proximo).padStart(8, '0');
+            const limite = punto.FechaLimite.split('-').reverse().join('/');
+            const lineas = [
+                imprenta ? `Imprenta: escriba el número impreso en el formulario. El que sigue es ${correlativo}.`
+                         : `Autoimpresor: el sistema asignará el ${punto.Prefijo}-${correlativo}.`,
+                `CAI ${punto.Cai} · Fecha límite ${limite} · Quedan ${punto.Restantes} números.`
+            ];
+            lineas.forEach(texto => { const div = document.createElement('div'); div.textContent = texto; info.appendChild(div); });
+
+            const textos = punto.Vencida
+                ? [`Este CAI ya venció: solo puede cargar formularios con fecha hasta el ${limite}.`]
+                : punto.Avisos;
+            if (textos.length) {
+                avisos.firstElementChild.textContent = textos.join(' ');
+                avisos.classList.remove('d-none');
+            }
+        }
+        document.getElementById('puntoEmision').addEventListener('change', () => {
+            document.getElementById('numeroImpreso').value = '';
+            mostrarPunto();
+        });
+        mostrarPunto();
+
         // Mostrar/ocultar forma vs condición según tipo de venta
         function togglePago() {
             const tipo = document.getElementById('tipoVenta').value;
@@ -175,21 +386,28 @@
         togglePago();
 
         let lineaIdx = 0;
+        // Los nombres los escribe cada empresa en sus catálogos: entran como texto, nunca como HTML.
+        function comoTexto(valor) {
+            return String(valor ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+        }
         function productosOptions() {
             return '<option value="">— manual —</option>' +
-                PRODUCTOS.map(p => `<option value="${p.id}" data-precio="${p.precio}" data-imp="${p.idImpuestoDefault || ''}">${p.codigo} · ${p.descripcion}</option>`).join('');
+                PRODUCTOS.map(p => `<option value="${p.Id}" data-precio="${p.Precio}" data-imp="${p.IdImpuestoDefault || ''}">${comoTexto(p.Codigo)} · ${comoTexto(p.Descripcion)}</option>`).join('');
         }
         function impuestosOptions() {
             return '<option value="">— Sin impuesto —</option>' +
-                IMPUESTOS_OPTIONS.map(i => `<option value="${i.Id}">${i.Display}</option>`).join('');
+                IMPUESTOS_OPTIONS.map(i => `<option value="${i.Id}">${comoTexto(i.Display)}</option>`).join('');
         }
 
-        function addLinea() {
+        // previa: una línea que el servidor devolvió al rechazar la factura; sin ella la fila sale vacía.
+        function addLinea(previa) {
             const i = lineaIdx++;
             const tr = document.createElement('tr');
             tr.dataset.idx = i;
+            // Input.Lineas.index: al borrar una fila queda un hueco en la numeración y, sin este dato, el servidor
+            // dejaría de leer en el hueco y emitiría la factura sin las líneas que venían después.
             tr.innerHTML = `
-                <td class="text-muted">${i+1}</td>
+                <td class="text-muted">${i+1}<input type="hidden" name="Input.Lineas.index" value="${i}" /></td>
                 <td><select name="Input.Lineas[${i}].IdProducto" class="form-select form-select-sm fld-producto">${productosOptions()}</select></td>
                 <td><input name="Input.Lineas[${i}].Descripcion" class="form-control form-control-sm fld-desc" maxlength="300" /></td>
                 <td><input name="Input.Lineas[${i}].Cantidad" type="number" step="0.0001" min="0" value="1" class="form-control form-control-sm text-end fld-cant" /></td>
@@ -202,7 +420,17 @@
                 <td><button type="button" class="btn btn-sm btn-outline-danger btn-del" tabindex="-1"><i class="fas fa-times"></i></button></td>
             `;
             document.getElementById('tbody-lineas').appendChild(tr);
+            if (previa) {
+                // Se asigna sin disparar "change": elegir el producto no debe pisar la descripción ni el precio capturados
+                tr.querySelector('.fld-producto').value  = previa.IdProducto ?? '';
+                tr.querySelector('.fld-desc').value      = previa.Descripcion ?? '';
+                tr.querySelector('.fld-cant').value      = previa.Cantidad;
+                tr.querySelector('.fld-precio').value    = previa.PrecioUnitario;
+                tr.querySelector('.fld-desc-porc').value = previa.DescuentoPorc;
+                tr.querySelector('.fld-imp').value       = previa.IdImpuesto ?? '';
+            }
             tr.querySelector('.btn-del').addEventListener('click', () => { tr.remove(); recalcAll(); });
+            // Cualquier cambio recalcula toda la factura: el descuento global se reparte entre las líneas
             tr.querySelector('.fld-producto').addEventListener('change', (ev) => {
                 const opt = ev.target.options[ev.target.selectedIndex];
                 const precio = parseFloat(opt.dataset.precio || '0');
@@ -210,19 +438,24 @@
                 if (opt.value !== '') {
                     tr.querySelector('.fld-desc').value = opt.textContent.split('·').slice(1).join('·').trim();
                     tr.querySelector('.fld-precio').value = precio.toFixed(4);
+                    // Queda el impuesto de este producto, no el del anterior; si ya no se ofrece, «Sin impuesto» a la vista.
                     const sel = tr.querySelector('.fld-imp');
-                    if (idImp) sel.value = idImp;
+                    sel.value = idImp;
+                    if (sel.selectedIndex < 0) sel.value = '';
                 }
-                recalcLinea(tr);
+                recalcAll();
             });
             tr.querySelectorAll('.fld-cant, .fld-precio, .fld-desc-porc, .fld-imp').forEach(el => {
-                el.addEventListener('input', () => recalcLinea(tr));
-                el.addEventListener('change', () => recalcLinea(tr));
+                el.addEventListener('input', recalcAll);
+                el.addEventListener('change', recalcAll);
             });
-            recalcLinea(tr);
+            recalcAll();
         }
-        document.getElementById('btn-add-linea').addEventListener('click', addLinea);
-        addLinea(); // primera línea por defecto
+        document.getElementById('btn-add-linea').addEventListener('click', () => addLinea());
+        // Al volver de un rechazo se reponen las líneas capturadas; una factura nueva empieza con una vacía
+        const LINEAS_PREVIAS = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.Input.Lineas));
+        if (LINEAS_PREVIAS.length) LINEAS_PREVIAS.forEach(l => addLinea(l));
+        else addLinea();
 
         function parseImpuestoTasa(selectEl) {
             const opt = selectEl.options[selectEl.selectedIndex];
@@ -232,48 +465,95 @@
             return m ? parseFloat(m[1]) : 0;
         }
 
-        function recalcLinea(tr) {
-            const cant   = parseFloat(tr.querySelector('.fld-cant').value || '0');
-            const precio = parseFloat(tr.querySelector('.fld-precio').value || '0');
-            const dporc  = parseFloat(tr.querySelector('.fld-desc-porc').value || '0');
-            const tasa   = parseImpuestoTasa(tr.querySelector('.fld-imp'));
-
-            const bruto  = cant * precio;
-            const base_  = bruto * (1 - dporc/100);
-            const imp_   = base_ * tasa/100;
-            const tot    = base_ + imp_;
-            tr.querySelector('.fld-out-base').textContent  = base_.toFixed(2);
-            tr.querySelector('.fld-out-imp').textContent   = imp_.toFixed(2);
-            tr.querySelector('.fld-out-total').textContent = tot.toFixed(2);
-            recalcAll();
+        // ── Vista previa: las mismas reglas que Services/Facturacion/CalculoDeFactura.cs (si cambian allá, cambian aquí) ──
+        // Se calcula con enteros (BigInt) para redondear igual que el servidor. Son declaraciones "function" porque la
+        // primera línea se añade antes de llegar aquí.
+        function enDiezmilesimas(valor) { return BigInt(Math.round((Number(valor) || 0) * 10000)); }
+        function dividir(a, b) { return a >= 0n ? (a + b / 2n) / b : -((-a + b / 2n) / b); }   // redondeo lejos de cero
+        function enCentavos(valor) { const c = dividir(enDiezmilesimas(valor), 100n); return c > 0n ? c : 0n; }
+        function formatear(centavos) {
+            const a = centavos < 0n ? -centavos : centavos;
+            return (centavos < 0n ? '-' : '') + (a / 100n) + '.' + String(a % 100n).padStart(2, '0');
+        }
+        function baseDeLinea(cantidad, precio, descPorc) {
+            const bruto4 = dividir(enDiezmilesimas(cantidad) * enDiezmilesimas(precio), 10000n);
+            return dividir(bruto4 * (1000000n - enDiezmilesimas(descPorc)), 100000000n);
+        }
+        function prorratear(bases, descuento) {
+            const subtotal = bases.reduce((s, b) => s + b, 0n);
+            const cuotas = bases.map(b => subtotal > 0n ? descuento * b / subtotal : 0n);
+            if (subtotal <= 0n) return cuotas;
+            const restos = bases.map(b => descuento * b % subtotal);
+            let sobrantes = descuento - cuotas.reduce((s, c) => s + c, 0n);
+            const orden = bases.map((_, i) => i).sort((x, y) => restos[x] === restos[y] ? x - y : (restos[x] > restos[y] ? -1 : 1));
+            for (let k = 0; sobrantes > 0n; k++, sobrantes--) cuotas[orden[k]] += 1n;
+            return cuotas;
         }
 
         function recalcAll() {
-            let sub = 0, isv15 = 0, isv18 = 0, exento = 0;
-            document.querySelectorAll('#tbody-lineas tr').forEach(tr => {
-                const base_ = parseFloat(tr.querySelector('.fld-out-base').textContent || '0');
-                const imp_  = parseFloat(tr.querySelector('.fld-out-imp').textContent  || '0');
-                const tasa  = parseImpuestoTasa(tr.querySelector('.fld-imp'));
-                sub += base_;
-                if (tasa === 15) isv15 += imp_;
-                else if (tasa === 18) isv18 += imp_;
-                else if (tasa === 0) exento += base_;
-            });
-            const dglob = parseFloat(document.getElementById('descuentoGlobal').value || '0');
-            const ret   = parseFloat(document.getElementById('retencion').value || '0');
-            const base_ = Math.max(0, sub - dglob);
-            const total = base_ + isv15 + isv18 - ret;
+            const filas = Array.from(document.querySelectorAll('#tbody-lineas tr'));
+            const bases = filas.map(tr => baseDeLinea(
+                tr.querySelector('.fld-cant').value, tr.querySelector('.fld-precio').value, tr.querySelector('.fld-desc-porc').value));
+            const subtotal = bases.reduce((s, b) => s + b, 0n);
+            const descuento = enCentavos(document.getElementById('descuentoGlobal').value);
+            const excede = descuento > subtotal;
+            const cuotas = prorratear(bases, excede ? subtotal : descuento);
 
-            document.getElementById('t-subtotal').textContent = sub.toFixed(2);
-            document.getElementById('t-dglobal').textContent  = dglob.toFixed(2);
-            document.getElementById('t-base').textContent     = base_.toFixed(2);
-            document.getElementById('t-isv15').textContent    = isv15.toFixed(2);
-            document.getElementById('t-isv18').textContent    = isv18.toFixed(2);
-            document.getElementById('t-exento').textContent   = exento.toFixed(2);
-            document.getElementById('t-ret').textContent      = ret.toFixed(2);
-            document.getElementById('t-total').textContent    = total.toFixed(2);
+            let base = 0n, isv15 = 0n, isv18 = 0n, exento = 0n, exonerado = 0n, tasaCero = 0n;
+            const esExonerado = tipoAdquirente.value === 'exonerado';
+            const tasasNoAdmitidas = new Set();
+            filas.forEach((tr, i) => {
+                const selector = tr.querySelector('.fld-imp');
+                const tasa = parseImpuestoTasa(selector);
+                const gravada = tasa === 15 || tasa === 18;
+                const neta = bases[i] - cuotas[i];
+                const impuesto = esExonerado && gravada ? 0n : dividir(neta * enDiezmilesimas(tasa), 1000000n);
+                tr.querySelector('.fld-out-base').textContent  = formatear(neta);
+                tr.querySelector('.fld-out-imp').textContent   = formatear(impuesto);
+                tr.querySelector('.fld-out-total').textContent = formatear(neta + impuesto);
+                base += neta;
+                if (gravada && esExonerado) exonerado += neta;
+                else if (tasa === 15) isv15 += impuesto;
+                else if (tasa === 18) isv18 += impuesto;
+                else if (tasa !== 0) tasasNoAdmitidas.add(tasa);
+                else if (IMPUESTOS_TASA_CERO.includes(Number(selector.value))) tasaCero += neta;
+                else exento += neta;
+            });
+            const retencion = enCentavos(document.getElementById('retencion').value);
+
+            document.getElementById('t-subtotal').textContent = formatear(subtotal);
+            document.getElementById('t-dglobal').textContent  = formatear(descuento);
+            document.getElementById('t-base').textContent     = formatear(base);
+            document.getElementById('t-isv15').textContent    = formatear(isv15);
+            document.getElementById('t-isv18').textContent    = formatear(isv18);
+            document.getElementById('t-exento').textContent   = formatear(exento);
+            document.getElementById('t-exonerado').textContent = formatear(exonerado);
+            document.getElementById('t-tasacero').textContent  = formatear(tasaCero);
+            document.getElementById('t-ret').textContent      = formatear(retencion);
+            document.getElementById('t-total').textContent    = formatear(base + isv15 + isv18 - retencion);
+
+            document.getElementById('t-nota-descuento').classList.toggle('d-none', descuento === 0n || excede);
+            const avisos = [];
+            if (excede) avisos.push('El descuento global no puede superar el subtotal.');
+            tasasNoAdmitidas.forEach(t => avisos.push(`La tasa de ${t} % no está admitida; use exento, 15 % o 18 %.`));
+            document.getElementById('t-aviso').textContent = avisos.join(' ');
+
+            // Aviso del monto del consumidor final, en lempiras (el servidor lo vuelve a medir al emitir)
+            const moneda = (document.getElementById('Input_Moneda').value || 'HNL').trim().toUpperCase();
+            const cambio = moneda === 'HNL' ? 1 : (Number(document.getElementById('Input_TipoCambio').value) || 1);
+            superaElMonto = Math.round(Number(base + isv15 + isv18) * cambio) > Math.round(MONTO_IDENTIFICACION * 100);
+            ayudaComprador();
         }
         document.getElementById('descuentoGlobal').addEventListener('input', recalcAll);
         document.getElementById('retencion').addEventListener('input', recalcAll);
+        document.getElementById('Input_Moneda').addEventListener('input', recalcAll);
+        document.getElementById('Input_TipoCambio').addEventListener('input', recalcAll);
+        tipoAdquirente.addEventListener('change', () => { mostrarComprador(); recalcAll(); });
+        document.getElementById('Input_IdCliente').addEventListener('change', ev => cargarComprador(ev.target.value));
+
+        // Al volver de un rechazo se conserva lo escrito; solo se muestran los campos que aplican
+        if (comprador && !tipoAdquirente.value) tipoAdquirente.value = comprador.tipo;
+        mostrarComprador();
+        recalcAll();
     </script>
 }

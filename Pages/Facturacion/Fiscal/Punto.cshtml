@@ -1,0 +1,58 @@
+@page
+@model eGestion360Web.Pages.Facturacion.Fiscal.PuntoModel
+@{
+    ViewData["Title"] = Model.Id == 0 ? "Nuevo punto de emisión" : "Punto de emisión";
+}
+
+<div class="container">
+    <nav aria-label="breadcrumb">
+        <ol class="breadcrumb">
+            <li class="breadcrumb-item"><a asp-page="/MainMenu">Menú Principal</a></li>
+            <li class="breadcrumb-item" eg-si-puede-abrir="/Facturacion/Fiscal/Index"><a asp-page="Index">Configuración fiscal</a></li>
+            <li class="breadcrumb-item active" aria-current="page">@ViewData["Title"]</li>
+        </ol>
+    </nav>
+
+    <h2 class="mb-3"><i class="fas fa-cash-register me-2"></i>@ViewData["Title"]</h2>
+    <p class="text-muted">Cada caja o dispositivo que emite documentos, con su código de 3 dígitos dentro del establecimiento.</p>
+
+    <form method="post" class="card border-0 shadow-sm">
+        <input type="hidden" asp-for="Id" />
+        <div class="card-body">
+            <div asp-validation-summary="All" class="alert alert-danger" style="display: @(ViewData.ModelState.ErrorCount > 0 ? "block" : "none")"></div>
+            <div class="row g-3">
+                <div class="col-md-5">
+                    <label asp-for="Input.IdEstablecimiento" class="form-label">Establecimiento</label>
+                    <select asp-for="Input.IdEstablecimiento" asp-items="Model.Establecimientos" class="form-select" required>
+                        <option value="">— Seleccionar —</option>
+                    </select>
+                </div>
+                <div class="col-md-2">
+                    <label asp-for="Input.Codigo" class="form-label">Código</label>
+                    <input asp-for="Input.Codigo" class="form-control" maxlength="3" inputmode="numeric" pattern="[0-9]{3}" required />
+                </div>
+                <div class="col-md-3">
+                    <label asp-for="Input.Nombre" class="form-label">Nombre</label>
+                    <input asp-for="Input.Nombre" class="form-control" maxlength="100" placeholder="Caja principal" required />
+                </div>
+                <div class="col-md-2">
+                    <label asp-for="Input.Tipo" class="form-label">Tipo</label>
+                    <select asp-for="Input.Tipo" class="form-select">
+                        <option value="fijo">Fijo</option>
+                        <option value="movil">Móvil</option>
+                    </select>
+                </div>
+                <div class="col-12">
+                    <div class="form-check">
+                        <input asp-for="Input.Activo" class="form-check-input" />
+                        <label asp-for="Input.Activo" class="form-check-label">Activo</label>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="card-footer bg-white d-flex justify-content-end gap-2">
+            <a asp-page="Index" class="btn btn-outline-secondary">Cancelar</a>
+            <button type="submit" class="btn btn-primary">Guardar</button>
+        </div>
+    </form>
+</div>

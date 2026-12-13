@@ -1,0 +1,58 @@
+@page
+@model eGestion360Web.Pages.Catalogos.FormasPago.FormaPagoModel
+@using eGestion360Web.Services.Catalogos
+@{
+    var nueva = Model.Id == 0;
+    ViewData["Title"] = nueva ? "Nueva forma de pago" : "Editar forma de pago";
+}
+
+<div class="container">
+    <nav aria-label="breadcrumb">
+        <ol class="breadcrumb">
+            <li class="breadcrumb-item"><a asp-page="/MainMenu">Menú Principal</a></li>
+            <li class="breadcrumb-item"><a asp-page="/Catalogos/Index">Catálogos</a></li>
+            <li class="breadcrumb-item" eg-si-puede-abrir="/Catalogos/FormasPago/Index"><a asp-page="Index">Formas de pago</a></li>
+            <li class="breadcrumb-item active" aria-current="page">@(nueva ? "Nueva" : "Editar")</li>
+        </ol>
+    </nav>
+
+    <h2 class="mb-3"><i class="fas fa-money-bill me-2"></i>@ViewData["Title"]</h2>
+
+    <form method="post" class="card border-0 shadow-sm">
+        <input type="hidden" asp-for="Id" />
+        <div class="card-body">
+            <div asp-validation-summary="All" class="alert alert-danger" style="display: @(ViewData.ModelState.ErrorCount > 0 ? "block" : "none")"></div>
+            <div class="row g-3">
+                <div class="col-md-3">
+                    <label asp-for="Input.Codigo" class="form-label"></label>
+                    <input asp-for="Input.Codigo" class="form-control text-uppercase" maxlength="20" required />
+                </div>
+                <div class="col-md-9">
+                    <label asp-for="Input.Nombre" class="form-label"></label>
+                    <input asp-for="Input.Nombre" class="form-control" maxlength="80" required />
+                    <div class="form-text">Es el que se ve al facturar al contado y al registrar un cobro.</div>
+                </div>
+                <div class="col-md-9">
+                    <label asp-for="Input.Tipo" class="form-label"></label>
+                    <select asp-for="Input.Tipo" class="form-select" required="@(!Model.TipoDesconocido)">
+                        <option value="">— Elegir —</option>
+                        @foreach (var t in TipoDeFormaDePago.Todos)
+                        {
+                            <option value="@t.Clave">@t.Nombre</option>
+                        }
+                    </select>
+                </div>
+                <div class="col-md-3 d-flex align-items-center">
+                    <div class="form-check mt-md-3">
+                        <input asp-for="Input.Activo" class="form-check-input" />
+                        <label asp-for="Input.Activo" class="form-check-label"></label>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="card-footer bg-white d-flex justify-content-end gap-2">
+            <a asp-page="Index" class="btn btn-outline-secondary">Cancelar</a>
+            <button type="submit" class="btn btn-primary">Guardar</button>
+        </div>
+    </form>
+</div>

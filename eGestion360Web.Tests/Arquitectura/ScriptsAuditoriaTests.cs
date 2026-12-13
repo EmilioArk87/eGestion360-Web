@@ -261,8 +261,17 @@ namespace eGestion360Web.Tests.Arquitectura
             Assert.Equal(DestinoDeEvento.Tenant, TiposDeEvento.DestinoDe(TiposDeEvento.AuditoriaExportada));
             Assert.Equal(DestinoDeEvento.Plataforma, TiposDeEvento.DestinoDe(TiposDeEvento.AuditoriaPlataformaExportada));
 
+            // Configuración fiscal (script 054): es de la empresa y la ve su suscriptor.
+            var deFacturacion = new[]
+            {
+                TiposDeEvento.FiscalEmisor, TiposDeEvento.FiscalEstablecimiento, TiposDeEvento.FiscalPuntoEmision, TiposDeEvento.FiscalCaiRegistrado,
+                TiposDeEvento.FiscalCaiCancelado, TiposDeEvento.FiscalFormularioAnulado,
+            };
+            Assert.All(deFacturacion, t => Assert.Equal(DestinoDeEvento.Tenant, TiposDeEvento.DestinoDe(t)));
+
             var todos = deLaCuenta.Append(TiposDeEvento.ContextoElegido).Concat(deAdministracion).Concat(deSoporte).Concat(delOperador)
-                .Concat(deSuscriptores).Append(TiposDeEvento.AuditoriaExportada).Append(TiposDeEvento.AuditoriaPlataformaExportada).ToList();
+                .Concat(deSuscriptores).Append(TiposDeEvento.AuditoriaExportada).Append(TiposDeEvento.AuditoriaPlataformaExportada)
+                .Concat(deFacturacion).ToList();
             Assert.Equal(todos.Count, todos.Distinct().Count());
             Assert.Equal(todos.Order(StringComparer.Ordinal).ToList(), TiposDeEvento.Todos.Order(StringComparer.Ordinal).ToList());
         }

@@ -41,6 +41,12 @@
                 <span class="badge bg-info" id="info">Aplicado: 0.00 / @p.SaldoFavor.ToString("N2")</span>
             </div>
             <div class="card-body p-0">
+                @if (Model.FaltanFacturasConMonto)
+                {
+                    <div class="alert alert-warning m-2" role="alert">
+                        Una factura que tenía monto ya no está pendiente: revise lo aplicado antes de continuar.
+                    </div>
+                }
                 <div class="table-responsive">
                     <table class="table table-sm mb-0 align-middle">
                         <thead class="table-light small">
@@ -64,8 +70,9 @@
                                 int i = 0;
                                 foreach (var f in Model.FacturasPendientes)
                                 {
+                                    var capturado = Model.Capturado(f.IdFactura);
                                     <tr data-saldo="@f.Saldo">
-                                        <td><input type="checkbox" class="chk-fac" /></td>
+                                        <td><input type="checkbox" class="chk-fac" name="Aplicaciones[@i].Marcada" value="true" checked="@capturado.Marcada" /></td>
                                         <td><code>@f.Doc</code></td>
                                         <td>@f.FechaEmision.ToString("yyyy-MM-dd")</td>
                                         <td>@(f.FechaVencimiento?.ToString("yyyy-MM-dd") ?? "—")</td>
@@ -73,7 +80,7 @@
                                         <td class="text-end fw-bold">@f.Saldo.ToString("N2")</td>
                                         <td>
                                             <input type="hidden" name="Aplicaciones[@i].IdFactura" value="@f.IdFactura" />
-                                            <input type="number" step="0.01" min="0" max="@f.Saldo" value="0"
+                                            <input type="number" step="0.01" min="0" max="@f.Saldo" value="@capturado.Monto.ToString(System.Globalization.CultureInfo.InvariantCulture)"
                                                    class="form-control form-control-sm text-end fld-aplicar"
                                                    name="Aplicaciones[@i].Monto" />
                                         </td>
@@ -128,5 +135,8 @@
                 ? 'badge bg-danger'
                 : (total === SALDO_FAVOR ? 'badge bg-success' : 'badge bg-warning text-dark');
         }
+
+        // Tras un rechazo vuelven los montos capturados: el contador tiene que reflejarlos desde el inicio.
+        if ([...document.querySelectorAll('.fld-aplicar')].some(i => parseFloat(i.value) > 0)) recalc();
     </script>
 }

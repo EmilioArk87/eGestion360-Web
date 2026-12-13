@@ -139,7 +139,7 @@
                             foreach (var f in Model.Facturas)
                             {
                                 <tr>
-                                    <td><code>@f.Serie-@(f.Numero?.ToString("D6") ?? "—")</code></td>
+                                    <td><code>@NumeracionFiscal.Visible(f.Serie, f.Numero)</code></td>
                                     <td>@f.FechaEmision.ToString("yyyy-MM-dd")</td>
                                     <td><strong>@f.Cliente.RazonSocial</strong><br /><small class="text-muted">@f.Cliente.IdentificadorFiscal</small></td>
                                     <td>@f.TipoVenta</td>

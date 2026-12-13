@@ -11,6 +11,13 @@ namespace eGestion360Web.Services
         private static readonly string[] IdsConocidos = { "Central America Standard Time", "America/Tegucigalpa" };
 
         /// <summary>
+        /// La fecha de hoy en Honduras, sea cual sea la hora del servidor. Para fechas de documentos y vencimientos, que son del
+        /// calendario de Honduras.
+        /// </summary>
+        public static DateOnly Hoy(TimeProvider? reloj = null)
+            => DateOnly.FromDateTime(TimeZoneInfo.ConvertTime((reloj ?? TimeProvider.System).GetUtcNow(), Obtener()).DateTime);
+
+        /// <summary>
         /// La zona <paramref name="idPreferido"/> si existe en el servidor; si no, la primera de las conocidas que
         /// exista; y si ninguna, UTC-6 fijo (Honduras no usa horario de verano).
         /// </summary>

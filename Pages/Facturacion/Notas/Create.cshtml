@@ -24,6 +24,8 @@
         <a asp-page="Index" class="btn btn-outline-secondary"><i class="fas fa-arrow-left me-2"></i>Volver</a>
     </div>
 
+    <partial name="_AvisoNoFiscal" />
+
     <div class="alert @(esNC ? "alert-success" : "alert-warning")">
         @if (esNC)
         {

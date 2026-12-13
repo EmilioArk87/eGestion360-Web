@@ -111,11 +111,11 @@ namespace eGestion360Web.Tests.Arquitectura
             var inserts = Regex.Matches(codigo, @"\bINSERT\s+INTO\s+(?<tabla>[\w.#]+)").Cast<Match>().Select(m => m.Groups["tabla"].Value).Distinct().Order().ToList();
             Assert.Equal(new[] { "#catalogo_060", "#precheck_060", "saas.permisos" }.Order().ToList(), inserts);   // ni roles ni plantillas
 
-            // Lo que siembra es exactamente lo que dice el catálogo en C#, al final y con sus órdenes.
+            // Lo que siembra es exactamente lo que dice el catálogo en C#, en la posición de sus órdenes (100 a 105).
             var filas = CatalogoDe(s, "#catalogo_060");
             Assert.Equal(Del060, filas.Select(f => $"{f.Modulo}.{f.Recurso}.{f.Accion}"));
             Assert.Equal(Enumerable.Range(100, 6), filas.Select(f => f.Orden));
-            Assert.Equal(Del060, CatalogoDePermisos.Todos.TakeLast(6).Select(p => p.Codigo));
+            Assert.Equal(Del060, CatalogoDePermisos.Todos.Skip(99).Take(6).Select(p => p.Codigo));
         }
 
         [Fact]
@@ -145,13 +145,15 @@ namespace eGestion360Web.Tests.Arquitectura
             return sb.ToString();
         }
 
-        /// <summary>El catálogo que siembran los scripts: el 041 (órdenes 1 a 72), Psicología del 043 (73 a 91), la auditoría del 046 (92 y 93), la consola del operador del 049 (94 a 99) y los reportes del 060 (100 a 105).</summary>
+        /// <summary>El catálogo que siembran los scripts: el 041 (órdenes 1 a 72), Psicología del 043 (73 a 91), la auditoría del 046 (92 y 93), la consola del operador del 049 (94 a 99), los reportes del 060 (100 a 105), la configuración fiscal del 054 (106 y 107) y los catálogos de la factura del 059 (108 a 117).</summary>
         private static List<FilaDelCatalogo> CatalogoDelScript()
             => CatalogoDe(S041(), "#catalogo_041")
                 .Concat(CatalogoDe(Leer("2 - Script SQL", "043_psicologia_modulo_permisos.sql"), "#catalogo_043"))
                 .Concat(CatalogoDe(Leer("2 - Script SQL", "046_permisos_auditoria.sql"), "#catalogo_046"))
                 .Concat(CatalogoDe(Leer("2 - Script SQL", "049_permisos_consola_operador.sql"), "#catalogo_049"))
                 .Concat(CatalogoDe(S060(), "#catalogo_060"))
+                .Concat(CatalogoDe(Leer("2 - Script SQL", "054_facturacion_fiscal_cai.sql"), "#catalogo_054"))
+                .Concat(CatalogoDe(Leer("2 - Script SQL", "059_permisos_catalogos_facturacion.sql"), "#catalogo_059"))
                 .ToList();
 
         /// <summary>Los 2 permisos de las pantallas de auditoría que agrega el 046 (F1.8c).</summary>
@@ -172,6 +174,20 @@ namespace eGestion360Web.Tests.Arquitectura
         };
 
         private static string S060() => Leer("2 - Script SQL", "060_permisos_reportes.sql");
+
+        /// <summary>Los 2 permisos de la configuración fiscal que agrega el 054, de módulo y sin casilla legada.</summary>
+        private static readonly string[] Del054 = { "facturacion.fiscal.ver", "facturacion.fiscal.editar" };
+
+        /// <summary>Los 10 permisos de los catálogos que usa la factura (script 059), de módulo y sin casilla legada.</summary>
+        private static readonly string[] Del059 =
+        {
+            "catalogos.impuestos.ver", "catalogos.impuestos.editar", "catalogos.formas_pago.ver", "catalogos.formas_pago.editar",
+            "catalogos.condiciones_pago.ver", "catalogos.condiciones_pago.editar", "catalogos.productos.ver", "catalogos.productos.crear",
+            "catalogos.productos.editar", "catalogos.productos.eliminar",
+        };
+
+        /// <summary>Filas que el 059 agrega a las plantillas de catálogos: administrador 10, operador 6 y consulta 4.</summary>
+        private const int PlantillasDel059 = 10 + 6 + 4;
 
         private static List<FilaDelCatalogo> CatalogoDe(string script, string tablaTemporal)
         {
@@ -208,7 +224,7 @@ namespace eGestion360Web.Tests.Arquitectura
         {
             var todos = CatalogoDePermisos.Todos;
 
-            Assert.Equal(72 + 19 + 2 + 6 + 6, todos.Count);   // 72 del 041, 19 de psicologia del 043, 2 de auditoria del 046, 6 de la consola del 049 y 6 de reportes del 060
+            Assert.Equal(72 + 19 + 2 + 6 + 6 + 2 + 10, todos.Count);   // 72 del 041, 19 de psicologia del 043, 2 de auditoria del 046, 6 de la consola del 049, 6 de reportes del 060, 2 fiscales del 054 y 10 del 059
             Assert.Equal(todos.Count, todos.Select(p => p.Codigo).Distinct(StringComparer.Ordinal).Count());
             Assert.All(todos, p =>
             {
@@ -225,12 +241,12 @@ namespace eGestion360Web.Tests.Arquitectura
             });
 
             // Las cifras que repite el verificador salen de aqui: las del 041, lo que suma el 043 (19 permisos de modulo con casilla legada)
-            // lo que suma el 046 (uno de plataforma y uno de administracion), el 049 (seis de plataforma) y el 060 (tres de plataforma y tres de
-            // administracion), todos sin casilla legada.
-            Assert.Equal(new[] { 17 + 1 + 6 + 3, 9 + 1 + 3, 28, 8, 10, 19 },
+            // lo que suma el 046 (uno de plataforma y uno de administracion), el 049 (seis de plataforma), el 054 (dos de facturacion), el 059 (diez de
+            // catalogos) y el 060 (tres de plataforma y tres de administracion), todos sin casilla legada.
+            Assert.Equal(new[] { 17 + 1 + 6 + 3, 9 + 1 + 3, 28, 8 + 10, 10 + 2, 19 },
                 new[] { "plataforma", "administracion", "flota", "catalogos", "facturacion", "psicologia" }.Select(m => todos.Count(p => p.Modulo == m)));
             Assert.Equal(44 + 19, todos.Count(p => p.CasillaLegada != null));
-            Assert.Equal(new[] { 17 + 1 + 6 + 3, 9 + 1 + 3, 46 + 19 }, new[] { AmbitoDePermiso.Plataforma, AmbitoDePermiso.Empresa, AmbitoDePermiso.Modulo }.Select(a => todos.Count(p => p.Ambito == a)));
+            Assert.Equal(new[] { 17 + 1 + 6 + 3, 9 + 1 + 3, 46 + 19 + 2 + 10 }, new[] { AmbitoDePermiso.Plataforma, AmbitoDePermiso.Empresa, AmbitoDePermiso.Modulo }.Select(a => todos.Count(p => p.Ambito == a)));
         }
 
         [Fact]
@@ -258,7 +274,9 @@ namespace eGestion360Web.Tests.Arquitectura
             Assert.Contains("p.accion_legada = 'ver'", s);
 
             // Lo que sembro el 041; el modulo de psicologia lo agrega el 043 y el verificador lo suma con @con043.
-            var del041 = CatalogoDePermisos.Todos.Where(p => p.Modulo != "psicologia" && !Del046.Contains(p.Codigo) && !Del049.Contains(p.Codigo) && !Del060.Contains(p.Codigo)).ToList();
+            var del041 = CatalogoDePermisos.Todos
+                .Where(p => p.Modulo != "psicologia" && !Del046.Contains(p.Codigo) && !Del049.Contains(p.Codigo) && !Del054.Contains(p.Codigo)
+                            && !Del059.Contains(p.Codigo) && !Del060.Contains(p.Codigo)).ToList();
             var modulos = CatalogoDePermisos.ModulosConPermisos.Where(m => m != "psicologia").ToList();
             int Administrador(string m) => del041.Count(p => p.Ambito == AmbitoDePermiso.Modulo && p.Modulo == m);
             int Operador(string m) => del041.Count(p => p.Ambito == AmbitoDePermiso.Modulo && p.Modulo == m && p.CasillaLegada is "ver" or "crear" or "editar");
@@ -276,14 +294,16 @@ namespace eGestion360Web.Tests.Arquitectura
             var plantillasPsi = psi.Count + psi.Count(p => p.CasillaLegada is "ver" or "crear" or "editar") + psi.Count(p => p.CasillaLegada == "ver");
             Assert.Equal(19 + 17 + 6, plantillasPsi);
             Assert.Contains("DECLARE @con043 INT", verificador);
-            Assert.Contains($"CAST({total} + {plantillasPsi} * @con043 AS NVARCHAR(400))", verificador);           // permisos de plantilla
+            Assert.Contains("DECLARE @con054 INT", verificador);
+            Assert.Contains("DECLARE @con059 INT", verificador);
+            Assert.Contains($"CAST({total} + {plantillasPsi} * @con043 + {Del054.Length} * @con054 + {PlantillasDel059} * @con059 AS NVARCHAR(400))", verificador);   // permisos de plantilla
             Assert.Contains($"CAST({modulos.Count * 3} + 3 * @con043 AS NVARCHAR(400))", verificador);          // plantillas
-            Assert.Contains($"CAST({del041.Count} + {psi.Count} * @con043 + {Del046.Length} * @con046 + {Del049.Length} * @con049 + {Del060.Length} * @con060 AS NVARCHAR(400))", verificador);     // permisos en el catalogo
+            Assert.Contains($"CAST({del041.Count} + {psi.Count} * @con043 + {Del046.Length} * @con046 + {Del049.Length} * @con049 + {Del054.Length} * @con054 + {Del059.Length} * @con059 + {Del060.Length} * @con060 AS NVARCHAR(400))", verificador);     // permisos en el catalogo
             Assert.Contains("DECLARE @con046 INT", verificador);
             Assert.Contains("DECLARE @con049 INT", verificador);
             Assert.Contains("DECLARE @con060 INT", verificador);
-            Assert.Contains($"CONCAT(17 + @con046 + {Del049.Length} * @con049 + 3 * @con060, N' / ', 9 + @con046 + 3 * @con060, N' / 28 / 8 / 10')", verificador);
-            Assert.Contains($"CONCAT(17 + @con046 + {Del049.Length} * @con049 + 3 * @con060, N' / ', 9 + @con046 + 3 * @con060, N' / ', 46 + {psi.Count} * @con043)", verificador);
+            Assert.Contains($"CONCAT(17 + @con046 + {Del049.Length} * @con049 + 3 * @con060, N' / ', 9 + @con046 + 3 * @con060, N' / 28 / ', 8 + {Del059.Length} * @con059, N' / ', 10 + {Del054.Length} * @con054)", verificador);
+            Assert.Contains($"CONCAT(17 + @con046 + {Del049.Length} * @con049 + 3 * @con060, N' / ', 9 + @con046 + 3 * @con060, N' / ', 46 + {psi.Count} * @con043 + {Del054.Length} * @con054 + {Del059.Length} * @con059)", verificador);
             Assert.Contains($"CAST({del041.Count(p => p.CasillaLegada != null)} + {psi.Count} * @con043 AS NVARCHAR(400))", verificador);
         }
 

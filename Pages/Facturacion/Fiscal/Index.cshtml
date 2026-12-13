@@ -1,0 +1,202 @@
+@page
+@model eGestion360Web.Pages.Facturacion.Fiscal.IndexModel
+@using eGestion360Web.Models.Facturacion
+@using eGestion360Web.Services.Facturacion
+@{
+    ViewData["Title"] = "Configuración fiscal";
+    string Insignia(string estado) => estado switch
+    {
+        EstadoDeAutorizacion.Vigente => "bg-success",
+        EstadoDeAutorizacion.Agotada => "bg-secondary",
+        EstadoDeAutorizacion.Vencida => "bg-danger",
+        _                            => "bg-dark"
+    };
+    string Modalidad(string m) => m == ModalidadFiscal.Imprenta ? "Imprenta" : "Autoimpresor";
+}
+
+<div class="container-fluid">
+    <nav aria-label="breadcrumb">
+        <ol class="breadcrumb">
+            <li class="breadcrumb-item"><a asp-page="/MainMenu">Menú Principal</a></li>
+            <li class="breadcrumb-item" eg-si-puede-abrir="/Facturacion/Index"><a asp-page="/Facturacion/Index">Facturación</a></li>
+            <li class="breadcrumb-item active" aria-current="page">Configuración fiscal</li>
+        </ol>
+    </nav>
+
+    <div class="d-flex justify-content-between align-items-start mb-4">
+        <div>
+            <h2 class="mb-1"><i class="fas fa-stamp me-2"></i>Configuración fiscal</h2>
+            <p class="text-muted mb-0">Datos del emisor, establecimientos, puntos de emisión y CAI de esta empresa</p>
+        </div>
+        <a asp-page="/Facturacion/Index" class="btn btn-outline-secondary"><i class="fas fa-arrow-left me-2"></i>Facturas</a>
+    </div>
+
+    @if (TempData["FiscalMessage"] != null)
+    {
+        <div class="alert alert-success" role="status"><i class="fas fa-check-circle me-2"></i>@TempData["FiscalMessage"]</div>
+    }
+    @if (TempData["FiscalError"] != null)
+    {
+        <div class="alert alert-danger" role="alert">@TempData["FiscalError"]</div>
+    }
+
+    @if (Model.Resumen is null)
+    {
+        <div class="alert alert-info">Entre a una empresa para ver y cambiar su configuración fiscal.</div>
+    }
+    else
+    {
+        var r = Model.Resumen;
+
+        @if (r.Avisos.Count > 0)
+        {
+            <div class="alert alert-warning" role="alert" id="avisos-fiscales">
+                @foreach (var aviso in r.Avisos)
+                {
+                    <div><i class="fas fa-triangle-exclamation me-2" aria-hidden="true"></i>@aviso</div>
+                }
+            </div>
+        }
+
+        <div class="card border-0 shadow-sm mb-3">
+            <div class="card-header bg-light d-flex justify-content-between align-items-center">
+                <strong>Datos del emisor</strong>
+                <a asp-page="Emisor" class="btn btn-sm btn-outline-primary">@(r.Emisor is null ? "Completar" : "Editar")</a>
+            </div>
+            <div class="card-body">
+                @if (r.Emisor is null)
+                {
+                    <span class="text-muted">Sin datos todavía.</span>
+                }
+                else
+                {
+                    <dl class="row mb-0">
+                        <dt class="col-sm-2">RTN</dt><dd class="col-sm-4">@r.Emisor.Rtn</dd>
+                        <dt class="col-sm-2">Razón social</dt><dd class="col-sm-4">@r.Emisor.RazonSocial</dd>
+                        <dt class="col-sm-2">Nombre comercial</dt><dd class="col-sm-4">@(r.Emisor.NombreComercial ?? "—")</dd>
+                        <dt class="col-sm-2">Dirección</dt><dd class="col-sm-4">@r.Emisor.Direccion</dd>
+                        <dt class="col-sm-2">Teléfono</dt><dd class="col-sm-4">@(r.Emisor.Telefono ?? "—")</dd>
+                        <dt class="col-sm-2">Correo</dt><dd class="col-sm-4">@(r.Emisor.Correo ?? "—")</dd>
+                    </dl>
+                }
+            </div>
+        </div>
+
+        <div class="d-flex justify-content-between align-items-center mb-2">
+            <h5 class="mb-0">Establecimientos y puntos de emisión</h5>
+            <a asp-page="Establecimiento" class="btn btn-sm btn-primary"><i class="fas fa-plus me-1"></i>Nuevo establecimiento</a>
+        </div>
+
+        @if (r.Establecimientos.Count == 0)
+        {
+            <div class="alert alert-info">Empiece por la casa matriz (código 000).</div>
+        }
+
+        @foreach (var e in r.Establecimientos)
+        {
+            <div class="card border-0 shadow-sm mb-3">
+                <div class="card-header bg-light d-flex justify-content-between align-items-center flex-wrap gap-2">
+                    <div>
+                        <strong>@e.Codigo · @e.Nombre</strong>
+                        @if (!e.Activo) { <span class="badge bg-secondary ms-1">Inactivo</span> }
+                        <div class="small text-muted">@e.Direccion</div>
+                    </div>
+                    <div class="d-flex gap-2">
+                        <a asp-page="Establecimiento" asp-route-id="@e.IdEstablecimiento" class="btn btn-sm btn-outline-primary">Editar</a>
+                        <a asp-page="Punto" asp-route-idEstablecimiento="@e.IdEstablecimiento" class="btn btn-sm btn-outline-primary">
+                            <i class="fas fa-plus me-1"></i>Punto de emisión
+                        </a>
+                    </div>
+                </div>
+                <div class="card-body">
+                    @if (e.Puntos.Count == 0)
+                    {
+                        <span class="text-muted">Sin puntos de emisión.</span>
+                    }
+                    @foreach (var p in e.Puntos)
+                    {
+                        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-1">
+                            <div>
+                                <strong>Punto @(e.Codigo)-@(p.Codigo)</strong> · @p.Nombre
+                                <span class="text-muted small">(@(p.Tipo == TipoPuntoEmision.Movil ? "móvil" : "fijo"))</span>
+                                @if (!p.Activo) { <span class="badge bg-secondary ms-1">Inactivo</span> }
+                            </div>
+                            <div class="d-flex gap-2">
+                                <a asp-page="Punto" asp-route-id="@p.IdPuntoEmision" class="btn btn-sm btn-outline-secondary">Editar</a>
+                                <a asp-page="Cai" asp-route-idPunto="@p.IdPuntoEmision" class="btn btn-sm btn-outline-success">Registrar CAI</a>
+                                @if (p.Autorizaciones.Any(a => a.Activa && a.Modalidad == ModalidadFiscal.Imprenta))
+                                {
+                                    <a asp-page="AnularFormulario" asp-route-idPunto="@p.IdPuntoEmision" class="btn btn-sm btn-outline-warning">Anular formulario</a>
+                                }
+                            </div>
+                        </div>
+                        <div class="table-responsive mb-3">
+                            <table class="table table-sm align-middle mb-0">
+                                <thead>
+                                    <tr>
+                                        <th>CAI</th><th>Documento</th><th>Modalidad</th><th>Rango autorizado</th>
+                                        <th>Sigue</th><th>Fecha límite</th><th>Estado</th><th></th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @if (p.Autorizaciones.Count == 0)
+                                    {
+                                        <tr><td colspan="8" class="text-muted">Sin CAI registrado.</td></tr>
+                                    }
+                                    @foreach (var a in p.Autorizaciones)
+                                    {
+                                        var estado = ReglasDeAutorizacion.Estado(a, r.Hoy);
+                                        var prefijo = NumeracionFiscal.Prefijo(e.Codigo, p.Codigo, a.TipoDocumento);
+                                        <tr>
+                                            <td class="font-monospace small">@a.Cai</td>
+                                            <td>@(a.TipoDocumento == TipoDocumentoFiscal.Factura ? "Factura" : a.TipoDocumento)</td>
+                                            <td>@Modalidad(a.Modalidad)</td>
+                                            <td class="small">@NumeracionFiscal.Componer(prefijo, a.RangoInicial)<br />@NumeracionFiscal.Componer(prefijo, a.RangoFinal)</td>
+                                            <td>@(a.ProximoNumero > a.RangoFinal ? "—" : a.ProximoNumero.ToString("D8"))</td>
+                                            <td>@a.FechaLimiteEmision.ToString("dd/MM/yyyy")</td>
+                                            <td>
+                                                <span class="badge @Insignia(estado)">@estado</span>
+                                                @if (!a.Activa) { <div class="small text-muted">@a.MotivoCancelacion</div> }
+                                            </td>
+                                            <td class="text-end">
+                                                @if (a.Activa && Model.PuedeEditar)
+                                                {
+                                                    <details>
+                                                        <summary class="text-danger small">Cancelar</summary>
+                                                        <form method="post" asp-page-handler="Cancelar" class="d-flex gap-1 mt-1">
+                                                            <input type="hidden" name="idAutorizacion" value="@a.IdAutorizacion" />
+                                                            <input type="text" name="motivo" class="form-control form-control-sm" placeholder="Motivo" maxlength="300" required aria-label="Motivo de la cancelación" />
+                                                            <button type="submit" class="btn btn-sm btn-danger">Cancelar CAI</button>
+                                                        </form>
+                                                    </details>
+                                                }
+                                            </td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+                    }
+                </div>
+            </div>
+        }
+
+        @if (r.Anulados.Count > 0)
+        {
+            <div class="card border-0 shadow-sm mb-3">
+                <div class="card-header bg-light"><strong>Formularios anulados</strong> <span class="text-muted small">(los 50 más recientes)</span></div>
+                <div class="card-body table-responsive">
+                    <table class="table table-sm mb-0">
+                        <thead><tr><th>Número</th><th>Fecha del formulario</th><th>Motivo</th><th>Registrado por</th></tr></thead>
+                        <tbody>
+                            @foreach (var n in r.Anulados)
+                            {
+                                <tr><td class="font-monospace">@n.NumeroFiscal</td><td>@n.FechaDocumento.ToString("dd/MM/yyyy")</td><td>@n.Motivo</td><td>@n.CreadoPor</td></tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        }
+    }
+</div>

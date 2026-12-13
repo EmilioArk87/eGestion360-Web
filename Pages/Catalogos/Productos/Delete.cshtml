@@ -1,0 +1,51 @@
+@page "{id:int}"
+@model eGestion360Web.Pages.Catalogos.Productos.DeleteModel
+@{
+    ViewData["Title"] = "Eliminar producto";
+}
+
+<div class="container">
+    <nav aria-label="breadcrumb">
+        <ol class="breadcrumb">
+            <li class="breadcrumb-item"><a asp-page="/MainMenu">Menú Principal</a></li>
+            <li class="breadcrumb-item"><a asp-page="/Catalogos/Index">Catálogos</a></li>
+            <li class="breadcrumb-item" eg-si-puede-abrir="/Catalogos/Productos/Index"><a asp-page="Index">Productos y servicios</a></li>
+            <li class="breadcrumb-item active" aria-current="page">Eliminar</li>
+        </ol>
+    </nav>
+
+    <h2 class="mb-3 text-danger"><i class="fas fa-trash me-2"></i>@ViewData["Title"]</h2>
+
+    @if (Model.Producto is { } p)
+    {
+        <div class="card border-0 shadow-sm mb-3">
+            <div class="card-body">
+                <dl class="row mb-0">
+                    <dt class="col-sm-3">Código</dt><dd class="col-sm-9"><code>@p.Codigo</code></dd>
+                    <dt class="col-sm-3">Descripción</dt><dd class="col-sm-9">@p.Descripcion</dd>
+                    <dt class="col-sm-3">Precio (L)</dt><dd class="col-sm-9">@p.Precio.ToString("N2", System.Globalization.CultureInfo.InvariantCulture)</dd>
+                </dl>
+            </div>
+        </div>
+
+        @if (p.EnFacturas)
+        {
+            <div class="alert alert-info">
+                <i class="fas fa-info-circle me-2"></i>Este producto ya aparece en facturas: no se elimina. Desactívelo desde la edición.
+            </div>
+            <a asp-page="Index" class="btn btn-outline-secondary">Volver</a>
+        }
+        else
+        {
+            <div class="alert alert-warning">
+                <i class="fas fa-exclamation-triangle me-2"></i>El producto dejará de aparecer y su código no se podrá volver a usar. ¿Eliminarlo?
+            </div>
+            <form method="post">
+                <div class="d-flex justify-content-end gap-2">
+                    <a asp-page="Index" class="btn btn-outline-secondary">Cancelar</a>
+                    <button type="submit" class="btn btn-danger"><i class="fas fa-trash me-2"></i>Eliminar</button>
+                </div>
+            </form>
+        }
+    }
+</div>

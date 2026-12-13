@@ -12,7 +12,7 @@
         <ol class="breadcrumb">
             <li class="breadcrumb-item"><a asp-page="/MainMenu">Menú Principal</a></li>
             <li class="breadcrumb-item"><a asp-page="Index">Facturación</a></li>
-            <li class="breadcrumb-item"><a asp-page="Details" asp-route-id="@f.IdFactura">@f.Serie-@(f.Numero?.ToString("D6") ?? "—")</a></li>
+            <li class="breadcrumb-item"><a asp-page="Details" asp-route-id="@f.IdFactura">@NumeracionFiscal.Visible(f.Serie, f.Numero)</a></li>
             <li class="breadcrumb-item active">Anular</li>
         </ol>
     </nav>
@@ -26,7 +26,7 @@
 
     <div class="alert alert-warning">
         <i class="fas fa-exclamation-triangle me-2"></i>
-        Está por anular la factura <strong>@f.Serie-@(f.Numero?.ToString("D6"))</strong> a nombre de <strong>@f.Cliente.RazonSocial</strong>
+        Está por anular la factura <strong>@NumeracionFiscal.Visible(f.Serie, f.Numero)</strong> a nombre de <strong>@f.Cliente.RazonSocial</strong>
         por un total de <strong>@f.Total.ToString("N2") @f.Moneda</strong>.
         Esta acción no se puede revertir. El número correlativo no se reutiliza y se publicará un evento <code>factura.anulada</code>.
     </div>

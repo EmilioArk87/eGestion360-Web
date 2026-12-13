@@ -26,7 +26,7 @@ namespace eGestion360Web.Pages.Facturacion.Pagos
         public class PagoInput
         {
             public int IdCliente { get; set; }
-            public DateTime Fecha { get; set; } = DateTime.Today;
+            public DateTime Fecha { get; set; } = ZonaHorariaHonduras.Hoy().ToDateTime(TimeOnly.MinValue);
             public int IdFormaPago { get; set; }
             public decimal Monto { get; set; }
             public string Moneda { get; set; } = "HNL";
@@ -41,6 +41,9 @@ namespace eGestion360Web.Pages.Facturacion.Pagos
         {
             public int IdFactura { get; set; }
             public decimal Monto { get; set; }
+
+            /// <summary>La casilla de la fila. El cobro no la usa: sirve para repintar la tabla igual tras un rechazo.</summary>
+            public bool Marcada { get; set; }
         }
 
         public async Task<IActionResult> OnGetAsync()
@@ -108,7 +111,7 @@ namespace eGestion360Web.Pages.Facturacion.Pagos
                 .Select(f => new
                 {
                     id     = f.IdFactura,
-                    doc    = f.Serie + "-" + (f.Numero ?? 0).ToString("D6"),
+                    doc    = NumeracionFiscal.Visible(f.Serie, f.Numero),
                     fecha  = f.FechaEmision,
                     vence  = f.FechaVencimiento,
                     total  = f.Total,

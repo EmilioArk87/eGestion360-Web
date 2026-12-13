@@ -15,7 +15,10 @@
     </nav>
 
     <div class="d-flex justify-content-between align-items-start mb-4">
-        <h2 class="mb-0"><i class="fas fa-money-check-alt me-2"></i>Registrar pago</h2>
+        <div>
+            <h2 class="mb-0"><i class="fas fa-money-check-alt me-2"></i>Registrar pago</h2>
+            <p class="text-muted mb-0">Genera un comprobante interno de cobro: no es un documento fiscal</p>
+        </div>
         <a asp-page="Index" class="btn btn-outline-secondary"><i class="fas fa-arrow-left me-2"></i>Volver</a>
     </div>
 
@@ -57,7 +60,7 @@
                     </div>
                     <div class="col-md-2">
                         <label class="form-label">Tipo cambio</label>
-                        <input asp-for="Input.TipoCambio" type="number" step="0.00000001" min="0" class="form-control" />
+                        <input asp-for="Input.TipoCambio" type="number" step="any" min="0" class="form-control" />
                     </div>
                     <div class="col-md-3">
                         <label class="form-label">Referencia</label>
@@ -77,6 +80,9 @@
                 <span class="badge bg-info" id="info-aplicado">Aplicado: 0.00 / 0.00 · Saldo favor: 0.00</span>
             </div>
             <div class="card-body p-0">
+                <div id="aviso-no-pendientes" class="alert alert-warning m-2 d-none" role="alert">
+                    Una factura que tenía monto ya no está pendiente: revise lo aplicado antes de registrar.
+                </div>
                 <div class="table-responsive">
                     <table class="table table-sm mb-0 align-middle" id="tbl-facturas">
                         <thead class="table-light small">
@@ -112,24 +118,52 @@
 
     <script>
         let FACTURAS = [];
+        // Lo capturado antes de un rechazo del servidor; en una pantalla nueva viene vacío.
+        const CAPTURADO = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.Input.Aplicaciones));
+        const registrar = document.querySelector('#frm-pago button[type="submit"]');
 
-        document.getElementById('cliente').addEventListener('change', async () => {
+        async function cargarFacturas(capturado = []) {
             const id = document.getElementById('cliente').value;
             const tbody = document.getElementById('tbody-facturas');
+            document.getElementById('aviso-no-pendientes').classList.add('d-none');
             if (!id) {
                 tbody.innerHTML = '<tr><td colspan="7" class="text-center text-muted py-4">Seleccione un cliente.</td></tr>';
                 FACTURAS = [];
+                registrar.disabled = false;
                 return;
             }
+            // Sin la lista a la vista no se registra: el cobro entraría sin aplicarse a ninguna factura.
+            registrar.disabled = true;
             tbody.innerHTML = '<tr><td colspan="7" class="text-center text-muted py-3"><i class="fas fa-spinner fa-spin"></i> Cargando...</td></tr>';
             try {
                 const r = await fetch(`?handler=FacturasPendientes&idCliente=${id}`);
-                FACTURAS = await r.json();
+                const facturas = await r.json();
+                if (document.getElementById('cliente').value !== id) return; // eligieron otro mientras cargaba
+                FACTURAS = facturas;
                 renderFacturas();
+                restaurar(capturado);
+                registrar.disabled = false;
             } catch (e) {
-                tbody.innerHTML = '<tr><td colspan="7" class="text-center text-danger py-3">Error cargando facturas.</td></tr>';
+                if (document.getElementById('cliente').value !== id) return;
+                tbody.innerHTML = '<tr><td colspan="7" class="text-center text-danger py-3">Error cargando facturas. Recargue la página.</td></tr>';
             }
-        });
+        }
+
+        // Cada monto vuelve a su factura por identificador, no por posición: entre un envío y otro la lista puede cambiar.
+        // No dispara "change" en la casilla porque redistribuiría los montos que se habían escrito.
+        function restaurar(capturado) {
+            let faltan = false;
+            capturado.filter(a => a.Monto > 0 || a.Marcada).forEach(a => {
+                const tr = document.querySelector(`#tbody-facturas tr[data-id="${a.IdFactura}"]`);
+                if (!tr) { faltan = faltan || a.Monto > 0; return; }
+                tr.querySelector('.chk-fac').checked = a.Marcada;
+                tr.querySelector('.fld-aplicar').value = a.Monto;
+            });
+            document.getElementById('aviso-no-pendientes').classList.toggle('d-none', !faltan);
+            recalcAplicado();
+        }
+
+        document.getElementById('cliente').addEventListener('change', () => cargarFacturas());
 
         function renderFacturas() {
             const tbody = document.getElementById('tbody-facturas');
@@ -139,7 +173,7 @@
             }
             tbody.innerHTML = FACTURAS.map((f, i) => `
                 <tr data-id="${f.id}" data-saldo="${f.saldo}">
-                    <td><input type="checkbox" class="chk-fac" /></td>
+                    <td><input type="checkbox" class="chk-fac" name="Input.Aplicaciones[${i}].Marcada" value="true" /></td>
                     <td><code>${f.doc}</code></td>
                     <td>${(f.fecha||'').substring(0,10)}</td>
                     <td>${(f.vence||'').substring(0,10) || '—'}</td>
@@ -203,5 +237,8 @@
                 : (sf > 0 ? 'badge bg-warning text-dark' : 'badge bg-success');
         }
         document.getElementById('monto').addEventListener('input', () => { autoDistribuir(); recalcAplicado(); });
+
+        // Tras un rechazo la página vuelve con el cliente ya elegido: no hay "change" que cargue sus facturas.
+        if (document.getElementById('cliente').value) cargarFacturas(CAPTURADO);
     </script>
 }

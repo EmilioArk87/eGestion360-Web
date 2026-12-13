@@ -16,9 +16,8 @@
 --            que imprimen los demas usuarios. administracion.reportes.ver si se ofrece en la pantalla de roles.
 --            No toca dbo.rol_permisos, saas.roles_plantilla ni saas.roles_plantilla_permisos: ningun rol ni ninguna plantilla cambia
 --            (las plantillas son de modulo y estos permisos no lo son).
---            Choque conocido: en la rama de Facturacion (sin aplicar ni unir a dev) los scripts 054 y 059 usan los ordenes 100 a 111.
---            El que se aplique primero en produccion conserva sus ordenes y el otro corre los suyos antes de unirse a dev (RP14). Si se
---            intentara aplicar uno con el orden ya ocupado, su PRECHECK aborta sin cambiar nada.
+--            Los scripts 054 y 059 de Facturacion usan los ordenes 106 a 117 (se corrieron al unir esa rama a dev; antes chocaban con
+--            estos, RP14): este script se puede aplicar antes o despues de ellos.
 -- Autor    : eGestion360-Web
 -- Fecha    : 2026-12-11
 -- BD       : eBD_SPD

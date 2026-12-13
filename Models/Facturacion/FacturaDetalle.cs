@@ -41,9 +41,14 @@ namespace eGestion360Web.Models.Facturacion
         [Column("id_impuesto")]
         public int? IdImpuesto { get; set; }
 
-        /// <summary>Snapshot de la tasa al momento de emisión (0, 15, 18…).</summary>
+        /// <summary>La tasa cobrada al emitir (0, 15 o 18). En una línea exonerada es 0; <see cref="IdImpuesto"/> dice cuál era.</summary>
         [Column("impuesto_tasa", TypeName = "decimal(9,4)")]
         public decimal ImpuestoTasa { get; set; }
+
+        /// <summary>gravado | exento | exonerado | tasa_cero (script 055; nulo en las líneas anteriores).</summary>
+        [StringLength(10)]
+        [Column("clase_isv", TypeName = "varchar(10)")]
+        public string? ClaseIsv { get; set; }
 
         // ── Totales calculados por línea ──────────────────────────────────────
 

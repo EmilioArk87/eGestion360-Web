@@ -16,7 +16,11 @@ namespace eGestion360Web.Services.Auditoria
             ["pacientes"] = "Ficha de paciente",
             ["atenciones"] = "Atención psicológica",
             ["constancias"] = "Constancia de examen psicológico",
-            ["profesionales"] = "Profesional de psicología"
+            ["profesionales"] = "Profesional de psicología",
+            ["impuestos"] = "Impuesto",
+            ["formas_pago"] = "Forma de pago",
+            ["condiciones_pago"] = "Condición de pago",
+            ["productos_servicios"] = "Producto o servicio"
         };
 
         /// <summary>Entidad de la bitácora con el vínculo de un usuario con su persona (script 021).</summary>
@@ -83,6 +87,9 @@ namespace eGestion360Web.Services.Auditoria
             ["nombre_comercial"] = "Nombre comercial",
             ["tipo"] = "Tipo de cliente",
             ["identificador_fiscal"] = "Identificador fiscal (RTN)",
+            ["tipo_adquirente"] = "Comprador al facturar",
+            ["constancia_exonerado"] = "Constancia de exonerados",
+            ["registro_agroindustrial"] = "Registro agroindustrial",
             ["direccion"] = "Dirección comercial",
             ["ciudad"] = "Ciudad",
             ["moneda_iso_default"] = "Moneda",

@@ -5,6 +5,7 @@ using eGestion360Web.Data;
 using eGestion360Web.Models.Catalogos;
 using eGestion360Web.Models.Flota;
 using eGestion360Web.Models.Personas;
+using eGestion360Web.Services.Facturacion;
 
 namespace eGestion360Web.Services.Personas
 {
@@ -204,6 +205,9 @@ namespace eGestion360Web.Services.Personas
             cliente.RazonSocial = razonSocial;
             cliente.NombreComercial = c.NombreComercial;
             cliente.IdentificadorFiscal = c.IdentificadorFiscal;
+            cliente.TipoAdquirente = c.TipoAdquirente;
+            cliente.ConstanciaExonerado = c.ConstanciaExonerado;
+            cliente.RegistroAgroindustrial = c.RegistroAgroindustrial;
             cliente.Email = c.Email;
             cliente.Telefono = c.Telefono;
             cliente.Direccion = c.Direccion;
@@ -290,7 +294,8 @@ namespace eGestion360Web.Services.Personas
 
         private sealed record ClienteNormalizado(
             string Codigo, string? NombreComercial, string? IdentificadorFiscal, string? Email, string? Telefono,
-            string? Direccion, string? Ciudad, string Moneda, int? IdCondicionPago, decimal LimiteCredito);
+            string? Direccion, string? Ciudad, string Moneda, int? IdCondicionPago, decimal LimiteCredito,
+            string? TipoAdquirente, string? ConstanciaExonerado, string? RegistroAgroindustrial);
 
         /// <summary>Valida los datos comerciales y agrega sus errores (con el prefijo «Cliente.») a la lista. Siempre devuelve los datos limpios.</summary>
         private async Task<ClienteNormalizado> ValidarClienteAsync(
@@ -328,6 +333,12 @@ namespace eGestion360Web.Services.Personas
                 if (!FormatoIdentificadorFiscal.IsMatch(fiscal))
                     Error(nameof(ClienteDatosInput.IdentificadorFiscal), "El identificador fiscal solo admite letras y números, hasta 50 caracteres.");
             }
+
+            var tipoAdquirente = Opcional(i.TipoAdquirente);
+            var constancia = Opcional(i.ConstanciaExonerado);
+            var registro = Opcional(i.RegistroAgroindustrial);
+            foreach (var (campo, mensaje) in ReglasDelAdquirente.ValidarFicha(tipoAdquirente, fiscal, constancia, registro))
+                Error(campo, mensaje);
 
             string? email = null;
             if (!string.IsNullOrWhiteSpace(i.Email))
@@ -378,7 +389,8 @@ namespace eGestion360Web.Services.Personas
                 Error(nameof(ClienteDatosInput.LimiteCredito), "El límite de crédito es demasiado grande.");
 
             return new ClienteNormalizado(
-                codigo, nombreComercial, fiscal, email, telefono, direccion, ciudad, moneda, i.IdCondicionPagoDefault, limite);
+                codigo, nombreComercial, fiscal, email, telefono, direccion, ciudad, moneda, i.IdCondicionPagoDefault, limite,
+                tipoAdquirente, constancia, registro);
         }
 
         /// <summary>Texto sin espacios de más; nulo si queda vacío.</summary>

@@ -20,6 +20,8 @@ Catálogo de clientes de la empresa de la sesión. Un cliente **natural con docu
 - **Editar:** de un cliente con ficha se muestra la persona (documento enmascarado, estado de identidad, desde cuándo es cliente, y la baja si la hay). La razón social y el tipo no se editan: la razón social cambia cuando cambia el nombre de la persona. Desactivar al cliente da de baja su relación; activarlo la reabre.
 - **Eliminar:** además de marcar al cliente como eliminado (soft delete), cierra su relación como cliente. La persona y sus otros roles no se tocan.
 
+- **Comprador al facturar** (Nuevo y Editar): cómo sale el cliente en sus facturas. Vacío = según tenga RTN (con crédito fiscal) o no (consumidor final). «Con crédito fiscal» y «Exonerado» exigen un RTN de 14 dígitos; «Exonerado» muestra además la constancia del Registro de Exonerados y el registro agroindustrial. Estos datos llegan precargados a la factura (requiere el script 055).
+
 ## Flujo tecnico
 ### GET
 - Verifica sesión, módulo `catalogos` y permiso (ver / crear / editar / eliminar). Filtra siempre por `IdEmpresa` de la sesión.

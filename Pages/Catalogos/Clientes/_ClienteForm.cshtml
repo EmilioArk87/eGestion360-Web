@@ -40,6 +40,7 @@
     <div class="col-md-4">
         <label asp-for="IdentificadorFiscal" class="form-label"></label>
         <input asp-for="IdentificadorFiscal" class="form-control" maxlength="50" placeholder="RTN" />
+        <span asp-validation-for="IdentificadorFiscal" class="text-danger"></span>
     </div>
     <div class="col-md-4">
         <label asp-for="Telefono" class="form-label"></label>
@@ -48,6 +49,27 @@
     <div class="col-md-4">
         <label asp-for="Email" class="form-label"></label>
         <input asp-for="Email" class="form-control" maxlength="100" type="email" />
+    </div>
+
+    <div class="col-md-4">
+        <label asp-for="TipoAdquirente" class="form-label"></label>
+        <select asp-for="TipoAdquirente" class="form-select">
+            <option value="">— Según tenga RTN o no —</option>
+            <option value="consumidor_final">Consumidor final</option>
+            <option value="credito_fiscal">Con crédito fiscal (exige RTN)</option>
+            <option value="exonerado">Exonerado (exige RTN)</option>
+        </select>
+        <span asp-validation-for="TipoAdquirente" class="text-danger"></span>
+    </div>
+    <div class="col-md-4 d-none" data-solo-exonerado>
+        <label asp-for="ConstanciaExonerado" class="form-label"></label>
+        <input asp-for="ConstanciaExonerado" class="form-control" maxlength="40" />
+        <span asp-validation-for="ConstanciaExonerado" class="text-danger"></span>
+    </div>
+    <div class="col-md-4 d-none" data-solo-exonerado>
+        <label asp-for="RegistroAgroindustrial" class="form-label"></label>
+        <input asp-for="RegistroAgroindustrial" class="form-control" maxlength="40" />
+        <span asp-validation-for="RegistroAgroindustrial" class="text-danger"></span>
     </div>
 
     <div class="col-md-8">
@@ -79,3 +101,15 @@
         <label asp-for="Activo" class="form-check-label"></label>
     </div>
 </div>
+
+<script>
+    // Los números de exoneración solo se piden a un cliente exonerado.
+    (function () {
+        const tipo = document.getElementById("@Html.IdFor(m => m.TipoAdquirente)");
+        if (!tipo) return;
+        const mostrar = () => document.querySelectorAll("[data-solo-exonerado]")
+            .forEach(el => el.classList.toggle("d-none", tipo.value !== "exonerado"));
+        tipo.addEventListener("change", mostrar);
+        mostrar();
+    })();
+</script>

@@ -125,10 +125,11 @@ namespace eGestion360Web.Services.Navegacion
                 new[]
                 {
                     new PantallaDeNavegacion("/Facturacion/Index", "Facturas", "Contado y crédito, con filtros por estado", "fa-file-invoice"),
-                    new PantallaDeNavegacion("/Facturacion/Create", "Nueva factura", "Emitir un documento fiscal", "fa-plus-circle", Palabras: "emitir crear"),
-                    new PantallaDeNavegacion("/Facturacion/Pagos/Index", "Pagos", "Recibos y abonos aplicados", "fa-hand-holding-usd", Palabras: "recibos abonos cobros"),
+                    new PantallaDeNavegacion("/Facturacion/Create", "Nueva factura", "Emitir una factura de venta", "fa-plus-circle", Palabras: "emitir crear"),
+                    new PantallaDeNavegacion("/Facturacion/Pagos/Index", "Pagos", "Cobros y abonos aplicados", "fa-hand-holding-usd", Palabras: "recibos abonos cobros"),
                     new PantallaDeNavegacion("/Facturacion/CxC/Index", "Cuentas por cobrar", "Saldos y antigüedad de cartera", "fa-balance-scale", Palabras: "cxc cartera saldos"),
                     new PantallaDeNavegacion("/Facturacion/Notas/Index", "Notas de crédito / débito", "Ajustes sobre facturas emitidas", "fa-file-medical"),
+                    new PantallaDeNavegacion("/Facturacion/Fiscal/Index", "Configuración fiscal", "Emisor, establecimientos, puntos de emisión y CAI", "fa-stamp", Palabras: "cai sar rtn imprenta autoimpresor"),
                 },
                 CodigoModulo: "facturacion", RutaIndice: "/Facturacion/Index", PrefijoDeRuta: "/Facturacion/"),
 
@@ -138,10 +139,10 @@ namespace eGestion360Web.Services.Navegacion
                     new PantallaDeNavegacion("/Catalogos/Clientes/Index", "Clientes", "Catálogo de clientes y su información fiscal", "fa-user-tie", Palabras: "rtn", Color: "#0d6efd"),
                     new PantallaDeNavegacion("/Catalogos/TiposCambio/Index", "Tipos de cambio", "Dólar y euro en lempiras: tasas vigentes, histórico y bitácora", "fa-exchange-alt", Palabras: "dolar euro tasa", Color: "#6c757d"),
                     new PantallaDeNavegacion("/Catalogos/Proveedores/Index", "Proveedores", "Catálogo de proveedores y datos de pago", "fa-truck-loading", Proximamente: true, Color: "#fd7e14"),
-                    new PantallaDeNavegacion("/Catalogos/Productos/Index", "Productos / Servicios", "Bienes y servicios facturables, precios e impuestos", "fa-boxes-stacked", Proximamente: true, Color: "#198754"),
-                    new PantallaDeNavegacion("/Catalogos/Impuestos/Index", "Impuestos", "ISV, retenciones y otros tributos configurables", "fa-percent", Proximamente: true, Color: "#dc3545"),
-                    new PantallaDeNavegacion("/Catalogos/FormasPago/Index", "Formas de pago", "Efectivo, cheque, transferencia, tarjeta", "fa-money-bill", Proximamente: true, Color: "#20c997"),
-                    new PantallaDeNavegacion("/Catalogos/CondicionesPago/Index", "Condiciones de pago", "Contado, crédito 15/30/60 días, planes de cuotas", "fa-calendar-check", Proximamente: true, Color: "#6610f2"),
+                    new PantallaDeNavegacion("/Catalogos/Productos/Index", "Productos / Servicios", "Bienes y servicios facturables, precios e impuestos", "fa-boxes-stacked", Palabras: "producto servicio precio articulo", Color: "#198754"),
+                    new PantallaDeNavegacion("/Catalogos/Impuestos/Index", "Impuestos", "ISV 15 y 18 %, exento y alícuota cero", "fa-percent", Palabras: "isv exento tasa", Color: "#dc3545"),
+                    new PantallaDeNavegacion("/Catalogos/FormasPago/Index", "Formas de pago", "Efectivo, cheque, transferencia, tarjeta", "fa-money-bill", Palabras: "efectivo cheque tarjeta deposito", Color: "#20c997"),
+                    new PantallaDeNavegacion("/Catalogos/CondicionesPago/Index", "Condiciones de pago", "Contado o crédito a los días que se definan", "fa-calendar-check", Palabras: "credito plazo vencimiento dias", Color: "#6610f2"),
                 },
                 CodigoModulo: "catalogos", RutaIndice: "/Catalogos/Index", PrefijoDeRuta: "/Catalogos/"),
 

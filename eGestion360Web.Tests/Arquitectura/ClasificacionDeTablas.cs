@@ -40,7 +40,8 @@ namespace eGestion360Web.Tests.Arquitectura
     /// Inventario de todas las tablas, con la regla de aislamiento de cada una (paso F0.6). Cubre las 60 tablas de eBD_SPD
     /// del 2026-10-10, las 6 del módulo contable que solo existen en el modelo de EF (el script 010 está en espera,
     /// ADR-014), las 9 de la identidad global que crea el script 038 (F1.5), las 5 de planes y derechos del 040 (F1.7) y las 4 de
-    /// permisos del 041 (F1.6a) y las 2 de auditoría de seguridad del 045 (F1.8a) y las 4 del motor de reportes del 047.<see cref="ArnesAislamientoTests"/> falla si aparece una tabla sin clasificar.
+    /// permisos del 041 (F1.6a) y las 2 de auditoría de seguridad del 045 (F1.8a) , las 4 del motor de reportes del 047
+    /// y las 5 de la configuración fiscal del 054. <see cref="ArnesAislamientoTests"/> falla si aparece una tabla sin clasificar.
     /// </summary>
     public static class ClasificacionDeTablas
     {
@@ -200,6 +201,16 @@ namespace eGestion360Web.Tests.Arquitectura
                 "Bitácora de acciones sobre reportes y versiones (ADR-031, RP8): tabla MIXTA con RLS mixta, inmutable (script 047).", "047"),
             new("rep_ejecuciones", T, true, false,
                 "Cada generación o impresión de un reporte con la versión exacta (ADR-031, RP8): tabla de TENANT con RLS, inmutable (script 047).", "047"),
+
+            // ── Configuración fiscal de Facturación (script 054): posteriores a la salida de F1 ───────────────────────
+            new("fiscal_datos_emisor", T, true, false,
+                "RTN, razón social y dirección con que cada empresa emite: tabla de TENANT con RLS; entra a seg.pol_tenant en el script 054 con " +
+                "1 filtro y 4 bloqueos.", "054"),
+            new("fiscal_establecimientos", T, true, false, "Establecimientos de la empresa con su código fiscal: tabla de TENANT con RLS (script 054).", "054"),
+            new("fiscal_puntos_emision", T, true, false, "Puntos de emisión de cada establecimiento: tabla de TENANT con RLS (script 054).", "054"),
+            new("fiscal_autorizaciones", T, true, false,
+                "CAI de cada punto de emisión y documento, con su rango, fecha límite, modalidad y próximo número: tabla de TENANT con RLS (script 054).", "054"),
+            new("fiscal_numeros_anulados", T, true, false, "Formularios preimpresos anulados con su motivo: tabla de TENANT con RLS (script 054).", "054"),
 
             // ── Legado: no las usa el código (paso F0.7, script 023) ──────────────────────────────────────────────
             new("usuarios", L, false, true, "Gemela vieja de Users; 0 filas. El script 023 la mueve al esquema retirado."),

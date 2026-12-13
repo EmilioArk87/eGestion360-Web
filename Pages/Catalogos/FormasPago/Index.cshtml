@@ -1,0 +1,131 @@
+@page
+@model eGestion360Web.Pages.Catalogos.FormasPago.IndexModel
+@{
+    ViewData["Title"] = "Formas de pago";
+}
+
+<div class="container">
+    <nav aria-label="breadcrumb">
+        <ol class="breadcrumb">
+            <li class="breadcrumb-item"><a asp-page="/MainMenu">Menú Principal</a></li>
+            <li class="breadcrumb-item"><a asp-page="/Catalogos/Index">Catálogos</a></li>
+            <li class="breadcrumb-item active" aria-current="page">Formas de pago</li>
+        </ol>
+    </nav>
+
+    <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-4">
+        <div>
+            <h2 class="mb-1"><i class="fas fa-money-bill me-2"></i>Formas de pago</h2>
+            <p class="text-muted mb-0">Con qué se paga una venta al contado o un cobro</p>
+        </div>
+        <div class="d-flex flex-wrap gap-2">
+            @if (!Model.SinEmpresa)
+            {
+                <form method="post" asp-page-handler="Sugeridos">
+                    <button type="submit" class="btn btn-outline-primary">
+                        <i class="fas fa-wand-magic-sparkles me-2"></i>Cargar valores sugeridos
+                    </button>
+                </form>
+                <a asp-page="FormaPago" class="btn btn-primary">
+                    <i class="fas fa-plus me-2"></i>Nueva forma de pago
+                </a>
+            }
+            <a asp-page="/Catalogos/Index" class="btn btn-outline-secondary">
+                <i class="fas fa-arrow-left me-2"></i>Volver
+            </a>
+        </div>
+    </div>
+
+    @if (TempData["FormasPagoMessage"] != null)
+    {
+        <div class="alert alert-success alert-dismissible fade show" role="alert">
+            <i class="fas fa-check-circle me-2"></i>@TempData["FormasPagoMessage"]
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Cerrar"></button>
+        </div>
+    }
+
+    @if (Model.SinEmpresa)
+    {
+        <div class="alert alert-info">
+            <i class="fas fa-building me-2"></i>Las formas de pago son de cada empresa. Entre a una empresa para administrarlas.
+        </div>
+    }
+    else
+    {
+        if (Model.NingunaActiva)
+        {
+            <div class="alert alert-warning">
+                <i class="fas fa-exclamation-triangle me-2"></i>No hay ninguna forma de pago activa: no se puede facturar al contado ni registrar cobros.
+            </div>
+        }
+
+        <form method="get" class="card border-0 shadow-sm mb-3">
+            <div class="card-body">
+                <div class="input-group">
+                    <span class="input-group-text"><i class="fas fa-search"></i></span>
+                    <input asp-for="Search" class="form-control" placeholder="Buscar por código o nombre..." />
+                    <button type="submit" class="btn btn-outline-primary">Buscar</button>
+                    @if (!string.IsNullOrWhiteSpace(Model.Search))
+                    {
+                        <a asp-page="Index" class="btn btn-outline-secondary">Limpiar</a>
+                    }
+                </div>
+            </div>
+        </form>
+
+        <div class="card border-0 shadow-sm">
+            <div class="card-body p-0">
+                <div class="table-responsive">
+                    <table class="table table-hover mb-0 align-middle paginated-table" data-page-size="15">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Código</th>
+                                <th>Nombre</th>
+                                <th>Tipo</th>
+                                <th class="text-center">Estado</th>
+                                <th class="text-end">Acciones</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @if (!Model.Formas.Any())
+                            {
+                                <tr>
+                                    <td colspan="5" class="text-center text-muted py-4">
+                                        <i class="fas fa-inbox fa-2x mb-2 d-block"></i>
+                                        @(string.IsNullOrWhiteSpace(Model.Search) ? "Todavía no hay formas de pago." : "Nada coincide con la búsqueda.")
+                                    </td>
+                                </tr>
+                            }
+                            else
+                            {
+                                foreach (var f in Model.Formas)
+                                {
+                                    <tr>
+                                        <td><code>@f.Codigo</code></td>
+                                        <td><strong>@f.Nombre</strong></td>
+                                        <td>@(f.Tipo?.Nombre ?? "—")</td>
+                                        <td class="text-center">
+                                            @if (f.Activo)
+                                            {
+                                                <span class="badge bg-success">Activa</span>
+                                            }
+                                            else
+                                            {
+                                                <span class="badge bg-secondary">Inactiva</span>
+                                            }
+                                        </td>
+                                        <td class="text-end">
+                                            <a asp-page="FormaPago" asp-route-id="@f.Id" class="btn btn-sm btn-outline-primary" title="Editar" aria-label="Editar @f.Nombre">
+                                                <i class="fas fa-edit"></i>
+                                            </a>
+                                        </td>
+                                    </tr>
+                                }
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    }
+</div>
