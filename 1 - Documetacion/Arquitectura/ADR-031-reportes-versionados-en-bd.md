@@ -39,6 +39,7 @@ El detalle de la Fase 2 (decisiones RP10 a RP22, etapas R2a a R2f) está en el p
 - **RP10 (permisos de edición), decidida C:** editan el operador (los reportes globales) y el administrador de cada empresa (sus reportes propios y sus personalizaciones).
 - **RP16, decidida pdfme:** los reportes se diseñan con un diseñador visual en milímetros (pdfme, MIT) y se guarda un JSON, no HTML; el filtro de HTML que pedía RP10 se reemplaza por la validación del JSON.
 - **RP14 (permisos), etapa R2a:** script `060_permisos_reportes.sql`, órdenes 100 a 105: `plataforma.reportes.ver`, `.editar` y `.publicar` (operador) y `administracion.reportes.ver`, `.editar` y `.publicar` (empresa). `administracion.reportes.editar` y `.publicar` los tiene solo el administrador de la empresa (`CatalogoDePermisos.SoloDelAdministrador`), porque cambian lo que imprimen los demás usuarios.
+- **RP18 y RP20 (pdfme dentro de la app), etapa R2b:** el PDF se arma en el navegador y la app sirve su propia copia de pdfme 6.2.8 en `wwwroot/lib/pdfme`, con sus licencias y la fuente Arimo, que mide lo mismo que Arial. Nada se carga de un sitio externo. La arma `herramientas/pdfme/armar.mjs` (guía en `herramientas/pdfme/LEEME.md`); Node se necesita solo en el equipo de desarrollo. `PaquetePdfmeTests` comprueba por huella que lo servido es lo armado.
 
 
 ## El modelo de datos (script 047)

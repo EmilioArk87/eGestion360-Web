@@ -1,0 +1,3 @@
+# Los arma herramientas/pdfme y se comprueban por huella (armado.json): Git no les cambia el fin de línea.
+wwwroot/lib/pdfme/** -text
+wwwroot/lib/pdfme/pdfme.bundle.js -diff

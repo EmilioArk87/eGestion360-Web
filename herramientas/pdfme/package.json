@@ -1,0 +1,22 @@
+{
+  "name": "egestion360-pdfme",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Arma el paquete de pdfme que sirve la app en wwwroot/lib/pdfme (ver LEEME.md).",
+  "license": "UNLICENSED",
+  "type": "module",
+  "scripts": {
+    "armar": "node armar.mjs",
+    "comprobar": "node armar.mjs --comprobar"
+  },
+  "dependencies": {
+    "@expo-google-fonts/arimo": "0.4.3",
+    "@pdfme/common": "6.2.8",
+    "@pdfme/generator": "6.2.8",
+    "@pdfme/schemas": "6.2.8",
+    "@pdfme/ui": "6.2.8"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
+  }
+}

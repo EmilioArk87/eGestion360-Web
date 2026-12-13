@@ -1,0 +1,40 @@
+{
+  "versiones": {
+    "@expo-google-fonts/arimo": "0.4.3",
+    "@pdfme/common": "6.2.8",
+    "@pdfme/generator": "6.2.8",
+    "@pdfme/schemas": "6.2.8",
+    "@pdfme/ui": "6.2.8",
+    "esbuild": "0.28.2"
+  },
+  "archivos": {
+    "LICENCIAS.txt": {
+      "bytes": 142195,
+      "sha256": "cabd45da762a21984ed5d7d10d25b75c65f0768cdfd2fba4057f9a5a6b110d7e"
+    },
+    "fuentes/Arimo-Bold.ttf": {
+      "bytes": 318844,
+      "sha256": "ec96ac9fdd94766f66f6140c1375bf011577558f88d43f76b3b59307d2a6bca3"
+    },
+    "fuentes/Arimo-BoldItalic.ttf": {
+      "bytes": 342368,
+      "sha256": "b42b19c10bf5d526f00068303a643282c3df55a79c6fa2eea80b4a078a4a705a"
+    },
+    "fuentes/Arimo-Italic.ttf": {
+      "bytes": 340984,
+      "sha256": "6bd2c6a6fa87f4566cf0a92c5834884597acbd7be9719e550837865ac4167a42"
+    },
+    "fuentes/Arimo-Regular.ttf": {
+      "bytes": 318320,
+      "sha256": "88cc899855d30f9c779b73c3319d0e077b098f927187aafce11ca029add707a6"
+    },
+    "fuentes/LICENCIA-Arimo-OFL.txt": {
+      "bytes": 4384,
+      "sha256": "11cce536cd2f3864d767003af5dcd739e2e15818cf2279b6175edeadd3960992"
+    },
+    "pdfme.bundle.js": {
+      "bytes": 7333598,
+      "sha256": "434de64695592cf4930c908463557a3e679d6f1c94f947799fbae37a3b66b011"
+    }
+  }
+}

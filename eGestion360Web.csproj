@@ -16,6 +16,12 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- Las herramientas de desarrollo (por ejemplo, el armado de pdfme) no se publican con el sitio. -->
+    <Content Remove="herramientas\**" />
+    <None Remove="herramientas\**" />
+  </ItemGroup>
+
+  <ItemGroup>
     <PackageReference Include="BCrypt.Net-Next" Version="4.1.0" />
     <PackageReference Include="ClosedXML" Version="0.102.2" />
     <PackageReference Include="MailKit" Version="4.16.0" />
