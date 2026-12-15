@@ -77,6 +77,12 @@ namespace eGestion360Web.Services.Facturacion
                 .Where(i => i.IdEmpresa == input.IdEmpresa && idsImpuesto.Contains(i.IdImpuesto) && !i.Eliminado)
                 .ToDictionaryAsync(i => i.IdImpuesto, ct);
 
+            var idsProducto = input.Lineas.Where(l => l.IdProducto.HasValue).Select(l => l.IdProducto!.Value).Distinct().ToList();
+            var productos = await _db.ProductosServicios.AsNoTracking()
+                .Where(p => p.IdEmpresa == input.IdEmpresa && idsProducto.Contains(p.IdProducto) && !p.Eliminado)
+                .Select(p => p.IdProducto)
+                .ToListAsync(ct);
+
             // ── Construir detalle + totales server-side ──
             var detalle = new List<FacturaDetalle>();
             decimal subtotal = 0m, isv15 = 0m, isv18 = 0m, exento = 0m;
@@ -90,6 +96,9 @@ namespace eGestion360Web.Services.Facturacion
                 if (l.PrecioUnitario < 0) errores.Add($"Línea {linea}: precio no puede ser negativo.");
                 if (string.IsNullOrWhiteSpace(l.Descripcion)) errores.Add($"Línea {linea}: descripción requerida.");
                 if (l.DescuentoPorc < 0 || l.DescuentoPorc > 100) errores.Add($"Línea {linea}: descuento fuera de rango (0..100).");
+
+                if (l.IdProducto is { } idProducto && !productos.Contains(idProducto))
+                    errores.Add($"Línea {linea}: producto no existe.");
 
                 decimal tasa = 0m;
                 if (l.IdImpuesto.HasValue)

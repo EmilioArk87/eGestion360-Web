@@ -7,6 +7,7 @@ using eGestion360Web.Data;
 using eGestion360Web.Models;
 using eGestion360Web.Models.Plataforma;
 using eGestion360Web.Services;
+using eGestion360Web.Services.Identidad;
 using eGestion360Web.Services.Derechos;
 using eGestion360Web.Services.Personas;
 using eGestion360Web.Services.Permisos;
@@ -144,6 +145,14 @@ namespace eGestion360Web.Pages.Admin.Usuarios
                 if (!AuthHelper.EsOperador(HttpContext)) return RedirectToPage("/MainMenu");
                 ModelState.AddModelError(nameof(EmpresaId), "Elige la empresa del usuario.");
             }
+
+            if (ReglaDeAdministradores.Motivo(HttpContext, null, Role) is { } sinDerecho)
+                ModelState.AddModelError(nameof(Role), sinDerecho);
+
+            // El rol elegido tiene que ser de la empresa del usuario. La lista de la pantalla ya no ofrece otros; esto ataja un formulario alterado.
+            if (EmpresaRolId is { } idRol
+                && !await _context.EmpresaRoles.AsNoTracking().AnyAsync(r => r.IdRol == idRol && r.IdEmpresa == EmpresaId))
+                ModelState.AddModelError(nameof(EmpresaRolId), "El rol elegido no es de la empresa del usuario.");
 
             if (!ModelState.IsValid)
             {

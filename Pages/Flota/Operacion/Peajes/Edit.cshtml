@@ -45,12 +45,14 @@
                         <select asp-for="Item.IdRuta" asp-items="ViewBag.Rutas" class="form-select">
                             <option value="">-- Sin ruta --</option>
                         </select>
+                        <span asp-validation-for="Item.IdRuta" class="text-danger small"></span>
                     </div>
                     <div class="col-md-4">
                         <label asp-for="Item.IdConductor" class="form-label fw-semibold"></label>
                         <select asp-for="Item.IdConductor" asp-items="ViewBag.Conductores" class="form-select">
                             <option value="">-- Sin conductor --</option>
                         </select>
+                        <span asp-validation-for="Item.IdConductor" class="text-danger small"></span>
                     </div>
                     <div class="col-md-4">
                         <label asp-for="Item.NombreCaseta" class="form-label fw-semibold"></label>

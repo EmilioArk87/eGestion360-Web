@@ -108,6 +108,9 @@ namespace eGestion360Web.Pages.Admin.Invitaciones
 
             if (!AuthHelper.EsOperador(HttpContext)) IdEmpresa = AuthHelper.GetEmpresaId(HttpContext);
 
+            if (ReglaDeAdministradores.Motivo(HttpContext, null, RolLegado) is { } sinDerecho)
+                ModelState.AddModelError(nameof(RolLegado), sinDerecho);
+
             if (!ModelState.IsValid) return await VolverAsync();
             if (IdEmpresa is not > 0)
             {

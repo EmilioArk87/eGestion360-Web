@@ -117,6 +117,14 @@ namespace eGestion360Web.Pages.Admin.Usuarios
                 return RedirectToPage("/MainMenu");
             if (await EsDeOtroTenantAsync(user.EmpresaId)) return AElegirTenantDelUsuario();
 
+            if (ReglaDeAdministradores.Motivo(HttpContext, user.Role, Role) is { } sinDerecho)
+            {
+                ModelState.AddModelError(nameof(Role), sinDerecho);
+                await CargarListasAsync();
+                await CargarPersonaAsync(buscar: false);
+                return Page();
+            }
+
             // Los datos de entrada de una cuenta compartida no se cambian desde una sola de sus empresas: con otro correo, recuperar la
             // contraseña entregaría la cuenta entera (F1.10a).
             var protegida = await EsCuentaProtegidaAsync(user);
@@ -205,6 +213,8 @@ namespace eGestion360Web.Pages.Admin.Usuarios
         {
             if (!AuthHelper.IsAuthenticated(HttpContext)) return RedirectToPage("/Login");
 
+            if (await EsDeAdministradorSinDerechoAsync(id)) return SinDerechoSobreAdministrador(id);
+
             var r = await _usuarioPersona.VincularAsync(PersonaDeUsuarioPagina.Quien(HttpContext), id, idPersona);
             if (r.Ok) await RefrescarNombreSiEsElPropioAsync(id);
             return VolverConMensaje(id, r, "Usuario vinculado con la persona.");
@@ -215,6 +225,8 @@ namespace eGestion360Web.Pages.Admin.Usuarios
         {
             if (!AuthHelper.IsAuthenticated(HttpContext)) return RedirectToPage("/Login");
 
+            if (await EsDeAdministradorSinDerechoAsync(id)) return SinDerechoSobreAdministrador(id);
+
             var r = await _usuarioPersona.QuitarAsync(PersonaDeUsuarioPagina.Quien(HttpContext), id);
             return VolverConMensaje(id, r, "Se quitó la persona del usuario.");
         }
@@ -223,6 +235,8 @@ namespace eGestion360Web.Pages.Admin.Usuarios
         public async Task<IActionResult> OnPostCrearPersonaAsync(int id)
         {
             if (!AuthHelper.IsAuthenticated(HttpContext)) return RedirectToPage("/Login");
+
+            if (await EsDeAdministradorSinDerechoAsync(id)) return SinDerechoSobreAdministrador(id);
 
             var r = await _usuarioPersona.CrearPersonaYVincularAsync(
                 PersonaDeUsuarioPagina.Quien(HttpContext), id, PersonaNueva.ADatos(), PersonaNueva.ConfirmarQueEsOtraPersona);
@@ -245,6 +259,21 @@ namespace eGestion360Web.Pages.Admin.Usuarios
             await CargarListasAsync();
             await CargarPersonaAsync(buscar: false);
             return Page();
+        }
+
+        /// <summary>La persona de la cuenta de quien administra tampoco la cambia quien no administra (F1.10a).</summary>
+        private async Task<bool> EsDeAdministradorSinDerechoAsync(int idUsuario)
+        {
+            if (ReglaDeAdministradores.PuedeDarAdministracion(HttpContext)) return false;
+            var usuario = await _context.Users.AsNoTracking().Where(u => u.Id == idUsuario).Select(u => new { u.Role, u.EmpresaId }).FirstOrDefaultAsync();
+            // De un usuario fuera de su alcance no se dice nada: el servicio responde que no existe.
+            return usuario != null && PuedeEditarUsuarioDe(usuario.EmpresaId) && ReglaDeAdministradores.EsDeAdministrador(usuario.Role);
+        }
+
+        private IActionResult SinDerechoSobreAdministrador(int idUsuario)
+        {
+            TempData["ErrorMessage"] = ReglaDeAdministradores.SoloAdministradores;
+            return RedirectToPage(new { id = idUsuario });
         }
 
         private IActionResult VolverConMensaje(int id, ResultadoUsuarioPersona r, string mensajeOk)

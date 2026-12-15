@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using eGestion360Web.Data;
 using eGestion360Web.Models.Catalogos;
 using eGestion360Web.Services;
+using eGestion360Web.Services.Formularios;
 using eGestion360Web.Services.Personas;
 using eGestion360Web.Services.Permisos;
 
@@ -72,6 +73,8 @@ namespace eGestion360Web.Pages.Catalogos.Clientes
 
             if (existeCodigo)
                 ModelState.AddModelError("Cliente.Codigo", "Ya existe un cliente con este código en la empresa.");
+
+            await ModelState.ExigirCondicionDePagoAsync("Cliente.IdCondicionPagoDefault", _db, idEmpresa, Cliente.IdCondicionPagoDefault);
 
             if (!ModelState.IsValid)
             {

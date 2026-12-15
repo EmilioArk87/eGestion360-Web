@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using eGestion360Web.Data;
 using eGestion360Web.Models.Flota;
 using eGestion360Web.Services;
+using eGestion360Web.Services.Formularios;
 using eGestion360Web.Services.Personas;
 using eGestion360Web.Services.Permisos;
 
@@ -91,6 +92,13 @@ namespace eGestion360Web.Pages.Flota.Operacion.ControlSalidas
             if (vehiculo == null)
             {
                 TempData["Error"] = "Vehículo no válido.";
+                return RedirectToPage();
+            }
+
+            await ModelState.ExigirEmpleadoAsync(nameof(IdConductorSalida), _db, idEmpresa, IdConductorSalida);
+            if (ModelState[nameof(IdConductorSalida)]?.Errors.Count > 0)
+            {
+                TempData["Error"] = "Conductor no válido.";
                 return RedirectToPage();
             }
 

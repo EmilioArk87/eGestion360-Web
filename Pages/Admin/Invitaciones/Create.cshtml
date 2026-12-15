@@ -85,7 +85,10 @@
                             <label asp-for="RolLegado" class="form-label fw-semibold"></label>
                             <select asp-for="RolLegado" class="form-select" id="selectTipo">
                                 <option value="empresa_user">Usuario de empresa</option>
-                                <option value="empresa_admin">Administrador de empresa</option>
+                                @if (eGestion360Web.Services.Identidad.ReglaDeAdministradores.PuedeDarAdministracion(HttpContext))
+                                {
+                                    <option value="empresa_admin">Administrador de empresa</option>
+                                }
                             </select>
                             <span asp-validation-for="RolLegado" class="text-danger small"></span>
                         </div>
