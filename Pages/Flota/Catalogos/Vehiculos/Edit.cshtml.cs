@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using eGestion360Web.Data;
 using eGestion360Web.Models.Flota;
 using eGestion360Web.Services;
+using eGestion360Web.Services.Formularios;
 using eGestion360Web.Services.Permisos;
 
 namespace eGestion360Web.Pages.Flota.Catalogos.Vehiculos
@@ -40,6 +41,8 @@ namespace eGestion360Web.Pages.Flota.Catalogos.Vehiculos
 
             ModelState.Remove("Vehiculo.CreadoPor");
 
+            await ModelState.ExigirTipoDeVehiculoAsync("Vehiculo.IdTipoVehiculo", _db, GetIdEmpresa(), Vehiculo.IdTipoVehiculo);
+            await ModelState.ExigirRutaAsync("Vehiculo.IdRuta", _db, GetIdEmpresa(), Vehiculo.IdRuta);
             if (!ModelState.IsValid)
             {
                 await CargarSelectsAsync();

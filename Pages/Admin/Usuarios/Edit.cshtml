@@ -84,8 +84,14 @@
                             <label asp-for="Role" class="form-label fw-semibold"></label>
                             <select asp-for="Role" class="form-select">
                                 <option value="empresa_user">Usuario de empresa</option>
-                                <option value="empresa_admin">Administrador de empresa</option>
-                                <option value="admin">Superadmin del sistema</option>
+                                @if (eGestion360Web.Services.Identidad.ReglaDeAdministradores.PuedeDarAdministracion(HttpContext) || Model.Role == "empresa_admin")
+                                {
+                                    <option value="empresa_admin">Administrador de empresa</option>
+                                }
+                                @if (eGestion360Web.Services.AuthHelper.EsOperador(HttpContext) || Model.Role == "admin")
+                                {
+                                    <option value="admin">Superadmin del sistema</option>
+                                }
                             </select>
                             <span asp-validation-for="Role" class="text-danger small"></span>
                         </div>

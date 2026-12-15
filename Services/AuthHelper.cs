@@ -51,8 +51,9 @@ namespace eGestion360Web.Services
         public static bool EnPlataforma(HttpContext context) => TieneRol(context, AdminRole);
 
         /// <summary>
-        /// Rol de texto del acceso con el que se evalúan los permisos: <c>empresa_admin</c> o <c>empresa_user</c>. Lo usa solo el
-        /// armado del contexto del evaluador (<see cref="Permisos.ContextoDePermisosHttp"/>); ninguna pantalla decide con él.
+        /// Rol de texto del acceso con el que se evalúan los permisos: <c>empresa_admin</c> o <c>empresa_user</c>. Lo usan el
+        /// armado del contexto del evaluador (<see cref="Permisos.ContextoDePermisosHttp"/>) y la regla de quién da administración
+        /// (<see cref="Identidad.ReglaDeAdministradores"/>); ninguna pantalla decide con él.
         /// </summary>
         public static string RolLegadoDeAcceso(HttpContext context)
             => TieneRol(context, EmpresaAdminRole) ? EmpresaAdminRole : EmpresaUserRole;

@@ -26,6 +26,7 @@ builder.Services.AddRazorPages()
         options.Filters.Add<TenantDeSoporteRequeridoPageFilter>();   // F1.4c: pantallas de datos de un tenant: el administrador general elige antes cuál
         options.Filters.Add<DerechoDeModuloPageFilter>();   // F1.7: cada carpeta de módulo exige el derecho de uso del módulo (403 si no)
         options.Filters.Add<eGestion360Web.Services.Permisos.PermisosPageFilter>();   // F1.6b: permiso de cada pantalla; por omisión solo anota lo que negaría (Permisos:Modo)
+        options.ModelMetadataDetailsProviders.Add(new eGestion360Web.Services.Formularios.SoloCamposDelRegistro());   // F1.10a: un formulario no llena relaciones ni el suscriptor
     });
 builder.Services.Configure<eGestion360Web.Services.Permisos.OpcionesDePermisos>(builder.Configuration.GetSection(eGestion360Web.Services.Permisos.OpcionesDePermisos.Seccion));
 

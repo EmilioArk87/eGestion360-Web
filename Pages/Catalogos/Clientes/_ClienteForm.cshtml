@@ -68,6 +68,7 @@
         <select asp-for="IdCondicionPagoDefault" asp-items="ViewBag.CondicionesPago as Microsoft.AspNetCore.Mvc.Rendering.SelectList" class="form-select">
             <option value="">— Sin condición por defecto —</option>
         </select>
+        <span asp-validation-for="IdCondicionPagoDefault" class="text-danger small"></span>
     </div>
     <div class="col-md-4">
         <label asp-for="LimiteCredito" class="form-label"></label>

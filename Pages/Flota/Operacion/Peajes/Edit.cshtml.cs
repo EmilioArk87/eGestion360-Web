@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using eGestion360Web.Data;
 using eGestion360Web.Models.Flota;
 using eGestion360Web.Services;
+using eGestion360Web.Services.Formularios;
 using eGestion360Web.Services.Personas;
 using eGestion360Web.Services.Permisos;
 
@@ -43,6 +44,9 @@ namespace eGestion360Web.Pages.Flota.Operacion.Peajes
 
             ModelState.Remove("Item.TokenConcurrencia");
             ModelState.Remove("Item.CreadoPor");
+            await ModelState.ExigirVehiculoAsync("Item.IdVehiculo", _db, GetIdEmpresa(), Item.IdVehiculo);
+            await ModelState.ExigirRutaAsync("Item.IdRuta", _db, GetIdEmpresa(), Item.IdRuta);
+            await ModelState.ExigirEmpleadoAsync("Item.IdConductor", _db, GetIdEmpresa(), Item.IdConductor);
             if (!ModelState.IsValid) { await CargarSelectsAsync(); return Page(); }
 
             var existente = await _db.Peajes.FindAsync(Item.IdPeaje);
