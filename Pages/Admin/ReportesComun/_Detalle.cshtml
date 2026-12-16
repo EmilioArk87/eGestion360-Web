@@ -1,0 +1,274 @@
+@using eGestion360Web.Models.Reportes
+@using eGestion360Web.Pages.Admin.ReportesComun
+@using eGestion360Web.Services.Reportes
+@model DetalleDeReportePagina
+@{
+    var r = Model.Detalle.Resumen;
+    var enUso = Model.EnUso;
+    var borrador = Model.Detalle.Versiones.FirstOrDefault(v => v.Estado == EstadosVersionReporte.Borrador);
+    var otrasPublicadas = Model.Detalle.Versiones.Where(v => v.Estado == EstadosVersionReporte.Publicada && !v.EsActiva).ToList();
+    // Un borrador parte de la versión en uso; una del formato anterior no se puede abrir en el diseñador.
+    var partiriaEnBlanco = enUso is { Motor: not MotorDePlantilla.Pdfme };
+}
+
+<div class="container">
+    <nav aria-label="breadcrumb">
+        <ol class="breadcrumb">
+            <li class="breadcrumb-item"><a asp-page="/MainMenu">Menú Principal</a></li>
+            <li class="breadcrumb-item"><a asp-page="Index">@Model.Area.Titulo</a></li>
+            <li class="breadcrumb-item active" aria-current="page">@r.Nombre</li>
+        </ol>
+    </nav>
+
+    <div class="d-flex align-items-start justify-content-between mb-4 flex-wrap gap-2">
+        <div>
+            <h2 class="mb-0">@r.Nombre</h2>
+            <p class="text-muted mb-0"><code>@r.Codigo</code> · @PaginaDeReportes.NombreDelModulo(r.Modulo) · Datos: @(r.NombreDeFuente ?? r.FuenteDatos)</p>
+            @if (!string.IsNullOrEmpty(r.Descripcion))
+            {
+                <p class="mb-0">@r.Descripcion</p>
+            }
+        </div>
+        <div class="d-flex gap-2">
+            @if (Model.Detalle.Versiones.Count > 1)
+            {
+                <a asp-page="Comparar" asp-route-id="@Model.Id" class="btn btn-outline-primary"><i class="fas fa-code-compare me-2"></i>Comparar versiones</a>
+            }
+            <a asp-page="Index" class="btn btn-outline-secondary"><i class="fas fa-arrow-left me-2"></i>Volver</a>
+        </div>
+    </div>
+
+    <partial name="~/Pages/Admin/ReportesComun/_Avisos.cshtml" model="Model" />
+    <partial name="~/Pages/Admin/ReportesComun/_Errores.cshtml" model="Model.Errores" />
+
+    <div class="row g-4 mb-4">
+        <div class="col-lg-5">
+            <div class="card shadow-sm h-100">
+                <div class="card-header d-flex justify-content-between">
+                    <strong>En uso</strong>
+                    <span class="badge @(r.Activo ? "bg-success" : "bg-secondary")" id="estado-del-reporte">@(r.Activo ? "Activo" : "Desactivado")</span>
+                </div>
+                <div class="card-body">
+                    @if (enUso == null)
+                    {
+                        <p class="mb-0 text-muted">Todavía no tiene una versión publicada.@(Model.Area.EsPlataforma ? "" : " Si es la versión de un formato de la plataforma, tu empresa sigue imprimiendo con ese.")</p>
+                    }
+                    else
+                    {
+                        <p class="fs-5 mb-1" id="version-en-uso">Versión @enUso.Numero</p>
+                        <p class="text-muted mb-2">@PaginaDeReportes.NombreDelMotor(enUso.Motor)@(enUso.FechaPublicacion is { } f ? " · publicada el " + PaginaDeReportes.Fecha(f) : "")</p>
+                        @if (!string.IsNullOrEmpty(enUso.Motivo))
+                        {
+                            <p class="mb-2">@enUso.Motivo</p>
+                        }
+                        <a asp-page="Version" asp-route-id="@Model.Id" asp-route-v="@enUso.IdVersion" class="btn btn-outline-primary btn-sm">Ver cómo sale</a>
+                    }
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-7">
+            <div class="card shadow-sm h-100">
+                @if (!Model.Detalle.EsPropio)
+                {
+                    <div class="card-header"><strong>Formato de la plataforma</strong></div>
+                    <div class="card-body">
+                        @if (r.IdPersonalizacion is { } idPropio)
+                        {
+                            <p>Tu empresa ya tiene su propia versión de este reporte. Los cambios se hacen ahí.</p>
+                            <a asp-page="Detalle" asp-route-id="@idPropio" class="btn btn-primary">Abrir la de tu empresa</a>
+                        }
+                        else
+                        {
+                            <p>Lo mantiene la plataforma y se comparte entre empresas. Si necesitas otro diseño, personalízalo: se crea una versión solo para la tuya, y se sigue imprimiendo con esta hasta que publiques la nueva.</p>
+                            @if (partiriaEnBlanco)
+                            {
+                                <p class="text-muted">Esta versión no se hizo con el diseñador, así que la tuya empieza en una hoja en blanco.</p>
+                            }
+                            <form method="post" asp-page-handler="Borrador" asp-route-id="@Model.Id">
+                                <button type="submit" class="btn btn-primary">Personalizar para mi empresa</button>
+                            </form>
+                        }
+                    </div>
+                }
+                else if (borrador == null)
+                {
+                    <div class="card-header"><strong>Borrador</strong></div>
+                    <div class="card-body">
+                        <p>No hay un borrador abierto. Para cambiar el diseño se abre uno; lo que se imprime no cambia hasta publicarlo.</p>
+                        @if (partiriaEnBlanco)
+                        {
+                            <p class="text-muted">La versión en uso no se hizo con el diseñador, así que el borrador empieza en una hoja en blanco.</p>
+                        }
+                        <form method="post" asp-page-handler="Borrador" asp-route-id="@Model.Id">
+                            <button type="submit" class="btn btn-primary">Abrir un borrador</button>
+                        </form>
+                    </div>
+                }
+                else
+                {
+                    <div class="card-header d-flex justify-content-between">
+                        <strong>Borrador: versión @borrador.Numero</strong>
+                        <span class="small text-muted">@borrador.CreadoPor · @PaginaDeReportes.Fecha(borrador.FechaCreacion)</span>
+                    </div>
+                    <div class="card-body">
+                        <div class="d-flex flex-wrap gap-2 mb-3">
+                            <a asp-page="Disenar" asp-route-id="@Model.Id" class="btn btn-primary"><i class="fas fa-pen-ruler me-2"></i>Diseñar</a>
+                            <a asp-page="Version" asp-route-id="@Model.Id" asp-route-v="@borrador.IdVersion" class="btn btn-outline-primary">Ver cómo sale</a>
+                            @if (enUso != null)
+                            {
+                                <a asp-page="Comparar" asp-route-id="@Model.Id" asp-route-antes="@enUso.IdVersion" asp-route-despues="@borrador.IdVersion" class="btn btn-outline-primary">Comparar con la que está en uso</a>
+                            }
+                        </div>
+
+                        <form method="post" asp-page-handler="Publicar" asp-route-id="@Model.Id" id="publicar" class="border-top pt-3">
+                            <input type="hidden" name="huella" value="@Model.Borrador?.Huella" />
+                            <label class="form-label" for="motivo-publicar">Qué cambió (queda en el historial)</label>
+                            <textarea class="form-control" id="motivo-publicar" name="motivo" rows="2" maxlength="500" required aria-describedby="motivo-ayuda">@Model.MotivoDePublicar</textarea>
+                            <div class="form-text mb-2" id="motivo-ayuda">
+                                @(Model.Area.EsPlataforma ? "Al publicar, todas las empresas sin formato propio imprimen con esta versión." : "Al publicar, tu empresa imprime con esta versión.") No escribas datos personales.
+                            </div>
+                            <button type="submit" class="btn btn-success">Publicar la versión @borrador.Numero</button>
+                        </form>
+
+                        <form method="post" asp-page-handler="Descartar" asp-route-id="@Model.Id" class="mt-3"
+                              onsubmit="return confirm('¿Descartar el borrador? Su diseño se borra y no se puede recuperar.');">
+                            <input type="hidden" name="huella" value="@Model.Borrador?.Huella" />
+                            <button type="submit" class="btn btn-outline-danger btn-sm">Descartar el borrador</button>
+                        </form>
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+
+    <div class="card border-0 shadow-sm mb-4">
+        <div class="card-header"><strong>Versiones</strong></div>
+        @if (Model.Detalle.Versiones.Count == 0)
+        {
+            <div class="card-body text-muted">Sin versiones.</div>
+        }
+        else
+        {
+            <div class="table-responsive">
+                <table class="table align-middle mb-0" id="versiones">
+                    <thead class="table-light">
+                        <tr><th>Versión</th><th>Estado</th><th>Hecha con</th><th>Publicada</th><th>Qué cambió</th><th class="text-end">Acciones</th></tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var v in Model.Detalle.Versiones)
+                        {
+                            <tr>
+                                <td>@v.Numero</td>
+                                <td>
+                                    @if (v.EsActiva)
+                                    {
+                                        <span class="badge bg-success">En uso</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="badge @(v.Estado == EstadosVersionReporte.Borrador ? "bg-warning text-dark" : "bg-secondary")">@PaginaDeReportes.NombreDelEstado(v.Estado)</span>
+                                    }
+                                </td>
+                                <td>@PaginaDeReportes.NombreDelMotor(v.Motor)</td>
+                                <td>@(v.FechaPublicacion is { } f ? PaginaDeReportes.Fecha(f) : "—")<div class="small text-muted">@v.CreadoPor</div></td>
+                                <td>@v.Motivo</td>
+                                <td class="text-end"><a asp-page="Version" asp-route-id="@Model.Id" asp-route-v="@v.IdVersion" class="btn btn-sm btn-outline-primary" aria-label="Ver la versión @v.Numero">Ver</a></td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </div>
+
+    @if (Model.Detalle.EsPropio && Model.PuedePublicar)
+    {
+        <div class="row g-4 mb-4">
+            @if (otrasPublicadas.Count > 0)
+            {
+                <div class="col-lg-4">
+                    <div class="card shadow-sm h-100">
+                        <div class="card-header"><strong>Volver a otra versión</strong></div>
+                        <div class="card-body">
+                            <form method="post" asp-page-handler="Revertir" asp-route-id="@Model.Id">
+                                <input type="hidden" name="idVersionActiva" value="@r.IdVersionActiva" />
+                                <label class="form-label" for="version-revertir">Imprimir con</label>
+                                <select class="form-select mb-2" id="version-revertir" name="idVersion" required>
+                                    @foreach (var v in otrasPublicadas)
+                                    {
+                                        <option value="@v.IdVersion">Versión @v.Numero</option>
+                                    }
+                                </select>
+                                <label class="form-label" for="motivo-revertir">Motivo</label>
+                                <input class="form-control mb-3" id="motivo-revertir" name="motivo" maxlength="500" required autocomplete="off" />
+                                <button type="submit" class="btn btn-warning">Usar esa versión</button>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-lg-4">
+                    <div class="card shadow-sm h-100">
+                        <div class="card-header"><strong>Archivar una versión</strong></div>
+                        <div class="card-body">
+                            <form method="post" asp-page-handler="Archivar" asp-route-id="@Model.Id"
+                                  onsubmit="return confirm('¿Archivar esa versión? Ya no se podrá volver a imprimir con ella.');">
+                                <label class="form-label" for="version-archivar">La que ya no se usará</label>
+                                <select class="form-select mb-2" id="version-archivar" name="idVersion" required>
+                                    @foreach (var v in otrasPublicadas)
+                                    {
+                                        <option value="@v.IdVersion">Versión @v.Numero</option>
+                                    }
+                                </select>
+                                <label class="form-label" for="motivo-archivar">Motivo (opcional)</label>
+                                <input class="form-control mb-3" id="motivo-archivar" name="motivo" maxlength="500" autocomplete="off" />
+                                <button type="submit" class="btn btn-outline-secondary">Archivar</button>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+            }
+            <div class="col-lg-4">
+                <div class="card shadow-sm h-100">
+                    <div class="card-header"><strong>@(r.Activo ? "Desactivar" : "Activar")</strong></div>
+                    <div class="card-body">
+                        <form method="post" asp-page-handler="Estado" asp-route-id="@Model.Id">
+                            <input type="hidden" name="activo" value="@(r.Activo ? "false" : "true")" />
+                            <p class="text-muted">
+                                @(!r.Activo ? "Vuelve a usarse para imprimir."
+                                    : Model.Area.EsPlataforma ? "Deja de ofrecerse a las empresas. No se borra nada."
+                                    : "Tu empresa deja de imprimir con él; si es la versión de un formato de la plataforma, vuelve a ese. No se borra nada.")
+                            </p>
+                            <label class="form-label" for="motivo-estado">Motivo (opcional)</label>
+                            <input class="form-control mb-3" id="motivo-estado" name="motivo" maxlength="500" autocomplete="off" />
+                            <button type="submit" class="btn @(r.Activo ? "btn-outline-danger" : "btn-success")">@(r.Activo ? "Desactivar" : "Activar")</button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </div>
+    }
+
+    @if (Model.Detalle.Bitacora.Count > 0)
+    {
+        <div class="card border-0 shadow-sm">
+            <div class="card-header"><strong>Historial</strong></div>
+            <div class="table-responsive">
+                <table class="table table-sm align-middle mb-0" id="bitacora">
+                    <thead class="table-light"><tr><th>Fecha</th><th>Qué</th><th>Quién</th><th>Detalle</th></tr></thead>
+                    <tbody>
+                        @foreach (var m in Model.Detalle.Bitacora)
+                        {
+                            <tr>
+                                <td class="text-nowrap">@PaginaDeReportes.Fecha(m.FechaHora)</td>
+                                <td>@PaginaDeReportes.NombreDeLaAccion(m.Accion)</td>
+                                <td>@m.Usuario</td>
+                                <td>@m.Observaciones</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    }
+</div>

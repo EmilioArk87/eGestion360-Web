@@ -1,0 +1,90 @@
+@using eGestion360Web.Pages.Admin.ReportesComun
+@model DisenarReportePagina
+@{
+    var r = Model.Detalle.Resumen;
+}
+
+<div class="container-fluid" id="disenador">
+    <div class="d-flex align-items-center flex-wrap gap-2 mb-2">
+        <div class="me-auto">
+            <nav aria-label="breadcrumb">
+                <ol class="breadcrumb mb-0">
+                    <li class="breadcrumb-item"><a asp-page="Index">@Model.Area.Titulo</a></li>
+                    <li class="breadcrumb-item"><a asp-page="Detalle" asp-route-id="@Model.Id">@r.Nombre</a></li>
+                    <li class="breadcrumb-item active" aria-current="page">Versión @Model.Borrador.Numero</li>
+                </ol>
+            </nav>
+        </div>
+        <span class="badge bg-secondary" id="estado" role="status">Cargando</span>
+        <button type="button" class="btn btn-outline-secondary" id="b-validar" data-accion disabled>Validar</button>
+        <button type="button" class="btn btn-primary" id="b-guardar" data-accion disabled>Guardar borrador</button>
+        @if (Model.PuedePublicar)
+        {
+            <button type="button" class="btn btn-success" id="b-publicar" data-accion disabled data-destino="@Url.Page("Detalle", new { id = Model.Id })#publicar">Publicar…</button>
+        }
+    </div>
+
+    <div id="aviso" role="status" hidden></div>
+
+    <ul class="nav nav-tabs mb-2" role="tablist" aria-label="Qué ver">
+        <li class="nav-item" role="presentation"><button type="button" class="nav-link active" role="tab" id="t-hoja" data-pestana="hoja" aria-controls="lienzo" aria-selected="true">Diseñar</button></li>
+        <li class="nav-item" role="presentation"><button type="button" class="nav-link" role="tab" id="t-vista" data-pestana="vista" aria-controls="vista" aria-selected="false" tabindex="-1">Vista previa</button></li>
+        <li class="nav-item" role="presentation"><button type="button" class="nav-link" role="tab" id="t-json" data-pestana="json" aria-controls="json" aria-selected="false" tabindex="-1">Plantilla (JSON)</button></li>
+    </ul>
+
+    <div class="rep-disenador">
+        <aside aria-label="Campos y hoja">
+            <h2 class="h6">Campos</h2>
+            <p class="small text-muted">«Poner» lo agrega a la hoja y se llena con su dato al imprimir. Dentro de un texto fijo se escribe entre llaves: cópialo y pégalo. Lo que empieza con <code>guia_</code> solo sale en la hoja de prueba.</p>
+            <ul class="list-unstyled" id="campos"></ul>
+
+            <h2 class="h6 mt-3">Hoja</h2>
+            <label class="form-label small mb-0" for="hoja-tamano">Tamaño</label>
+            <select class="form-select form-select-sm" id="hoja-tamano">
+                <option value="">Otro</option>
+                <option value="215.9x279.4">Carta</option>
+                <option value="215.9x330.2">Oficio (8.5 × 13 pulgadas)</option>
+                <option value="139.7x215.9">Media carta</option>
+                <option value="210x297">A4</option>
+            </select>
+            <div class="row g-2 mt-1 align-items-end">
+                <div class="col">
+                    <label class="form-label small mb-0" for="hoja-ancho">Ancho (mm)</label>
+                    <input type="number" class="form-control form-control-sm" id="hoja-ancho" min="20" max="1200" step="0.1" />
+                </div>
+                <div class="col">
+                    <label class="form-label small mb-0" for="hoja-alto">Alto (mm)</label>
+                    <input type="number" class="form-control form-control-sm" id="hoja-alto" min="20" max="1200" step="0.1" />
+                </div>
+                <div class="col-auto"><button type="button" class="btn btn-sm btn-outline-secondary" id="hoja-girar" title="Cambiar entre vertical y horizontal">Girar</button></div>
+            </div>
+
+            <h2 class="h6 mt-3">Datos de ejemplo</h2>
+            <p class="small text-muted mb-0">Inventados, para la vista previa. No escribas datos de personas reales.</p>
+            <div id="ejemplos"></div>
+        </aside>
+
+        <section class="rep-lienzo" aria-label="Área de trabajo">
+            <div class="rep-cargando" id="cargando"><strong>Cargando el diseñador…</strong></div>
+            <div id="lienzo" data-panel="hoja" role="tabpanel" aria-labelledby="t-hoja"></div>
+            <div id="vista" class="rep-vista" data-panel="vista" role="tabpanel" aria-labelledby="t-vista" hidden>
+                <partial name="~/Pages/Admin/ReportesComun/_VistaPrevia.cshtml" model="r.Codigo" />
+            </div>
+            <pre id="json" class="m-0 p-3 overflow-auto small" data-panel="json" role="tabpanel" aria-labelledby="t-json" tabindex="0" hidden></pre>
+        </section>
+    </div>
+
+    <template id="campo-modelo">
+        <li class="rep-campo">
+            <strong data-titulo></strong>
+            <div class="small text-muted" data-explicacion></div>
+            <div class="d-flex gap-2 mt-1">
+                <button type="button" class="btn btn-sm btn-outline-primary" data-poner>Poner</button>
+                <button type="button" class="btn btn-sm btn-outline-secondary text-truncate font-monospace" data-copiar title="Copiar para escribirlo dentro de un texto"></button>
+            </div>
+        </li>
+    </template>
+
+    <form id="guardar" method="post" asp-page-handler="Guardar" asp-route-id="@Model.Id" hidden></form>
+    <script type="application/json" id="datos-del-disenador">@DatosDelDisenador.De(Model.Borrador, Model.Fuente, Url, conHuella: true).Json()</script>
+</div>

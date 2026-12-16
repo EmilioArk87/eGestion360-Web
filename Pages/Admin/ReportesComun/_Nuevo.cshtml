@@ -1,0 +1,53 @@
+@using eGestion360Web.Pages.Admin.ReportesComun
+@model NuevoReportePagina
+@{
+    var fuentes = Model.FuentesDisponibles;
+}
+
+<div class="container">
+    <nav aria-label="breadcrumb">
+        <ol class="breadcrumb">
+            <li class="breadcrumb-item"><a asp-page="/MainMenu">Menú Principal</a></li>
+            <li class="breadcrumb-item"><a asp-page="Index">@Model.Area.Titulo</a></li>
+            <li class="breadcrumb-item active" aria-current="page">Nuevo</li>
+        </ol>
+    </nav>
+
+    <h2 class="mb-3">Nuevo reporte</h2>
+    <partial name="~/Pages/Admin/ReportesComun/_Errores.cshtml" model="Model.Errores" />
+
+    @if (fuentes.Count == 0)
+    {
+        <div class="alert alert-info">No hay datos disponibles para un reporte en los módulos de tu empresa.</div>
+        <a asp-page="Index" class="btn btn-outline-secondary">Volver</a>
+    }
+    else
+    {
+        <form method="post" class="card shadow-sm">
+            <div class="card-body">
+                <div class="mb-3">
+                    <label class="form-label" for="fuente">De dónde salen los datos</label>
+                    <select class="form-select" id="fuente" name="Fuente" required aria-describedby="fuente-ayuda">
+                        <option value="">Elige una opción</option>
+                        @foreach (var f in fuentes)
+                        {
+                            <option value="@f.Codigo" selected="@(f.Codigo == Model.Fuente)">@f.Nombre (@PaginaDeReportes.NombreDelModulo(f.Modulo))</option>
+                        }
+                    </select>
+                    <div class="form-text" id="fuente-ayuda">No se puede cambiar después.</div>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label" for="nombre">Nombre</label>
+                    <input class="form-control" id="nombre" name="Nombre" value="@Model.Nombre" maxlength="150" required autocomplete="off" />
+                </div>
+                <div class="mb-3">
+                    <label class="form-label" for="descripcion">Descripción (opcional)</label>
+                    <textarea class="form-control" id="descripcion" name="Descripcion" rows="2" maxlength="500">@Model.Descripcion</textarea>
+                </div>
+                <p class="text-muted small">Empieza en una hoja carta en blanco. Nadie imprime con él hasta que lo publiques.</p>
+                <button type="submit" class="btn btn-primary">Crear y diseñar</button>
+                <a asp-page="Index" class="btn btn-outline-secondary">Cancelar</a>
+            </div>
+        </form>
+    }
+</div>

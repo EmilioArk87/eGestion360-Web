@@ -191,7 +191,7 @@ namespace eGestion360Web.Tests.Services.Reportes
 
             var detalle = (await Como(TenantA, s => s.ObtenerAsync(id)))!;
             Assert.Equal(new[] { "EDITAR_BORRADOR", "CREAR_BORRADOR", "CREAR_REPORTE" }, detalle.Bitacora.Select(b => b.Accion));
-            Assert.Equal("Versión 1: elementos: 1 agregados", detalle.Bitacora[0].Observaciones);
+            Assert.Equal("Versión 1: elementos agregados: 1", detalle.Bitacora[0].Observaciones);
         }
 
         [Fact]

@@ -1,0 +1,6 @@
+@page
+@model eGestion360Web.Pages.Admin.ReportesPlataforma.CompararModel
+@{
+    ViewData["Title"] = "Comparar " + Model.Detalle.Resumen.Nombre;
+}
+<partial name="~/Pages/Admin/ReportesComun/_Comparar.cshtml" model="Model" />

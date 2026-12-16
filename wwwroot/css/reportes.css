@@ -1,0 +1,16 @@
+/* Diseñador y vista previa de reportes (ADR-031, Fase 2). */
+.rep-disenador { display: grid; grid-template-columns: 290px minmax(0, 1fr); gap: 12px; height: calc(100vh - 170px); min-height: 620px; }
+.rep-disenador > aside { overflow-y: auto; }
+.rep-lienzo { position: relative; overflow: hidden; border: 1px solid var(--bs-border-color); border-radius: .375rem; background: #f4f6f9; }
+.rep-lienzo > [data-panel] { position: absolute; inset: 0; }
+.rep-lienzo > [hidden] { display: none; }
+.rep-cargando { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; color: var(--bs-secondary-color); }
+.rep-vista { display: flex; flex-direction: column; background: var(--bs-body-bg); }
+.rep-marco { flex: 1; width: 100%; min-height: 0; border: 0; border-top: 1px solid var(--bs-border-color); background: #fff; }
+.rep-version { height: 80vh; border: 1px solid var(--bs-border-color); border-radius: .375rem; overflow: hidden; }
+.rep-campo { border: 1px solid var(--bs-border-color); border-radius: .375rem; padding: .5rem .6rem; margin-bottom: .4rem; }
+
+@media (max-width: 900px) {
+    .rep-disenador { grid-template-columns: minmax(0, 1fr); height: auto; }
+    .rep-lienzo { height: 75vh; order: -1; }
+}

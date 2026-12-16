@@ -1,0 +1,14 @@
+@model string
+@* El PDF con los datos de ejemplo. El modelo es el código del reporte, para el nombre del archivo. Lo llena reportes-pdf.js. *@
+<div class="d-flex align-items-center flex-wrap gap-3 p-2">
+    <div class="form-check mb-0">
+        <input class="form-check-input" type="checkbox" id="con-guia" autocomplete="off" />
+        <label class="form-check-label" for="con-guia">Con la guía (hoja de prueba)</label>
+    </div>
+    <span class="small text-muted" data-aviso role="status"></span>
+    <div class="ms-auto d-flex gap-2">
+        <a class="btn btn-sm btn-outline-primary disabled" data-abrir target="_blank" rel="noopener">Abrir en otra pestaña</a>
+        <a class="btn btn-sm btn-outline-secondary disabled" data-bajar download="@(Model)_ejemplo.pdf">Descargar</a>
+    </div>
+</div>
+<iframe class="rep-marco" data-marco title="PDF con datos de ejemplo"></iframe>

@@ -137,7 +137,9 @@ namespace eGestion360Web.Tests.Services.Navegacion
         [Theory]
         [InlineData("empresa", "/Admin/Auditoria/Index", "administracion.auditoria.ver", "administracion.roles.ver")]
         [InlineData("sistema", "/Admin/AuditoriaPlataforma/Index", "plataforma.auditoria.ver", "plataforma.empresas.ver")]
-        public async Task La_auditoria_esta_en_el_menu_solo_para_quien_tiene_su_permiso(string bloque, string ruta, string permiso, string otroDelBloque)
+        [InlineData("empresa", "/Admin/Reportes/Index", "administracion.reportes.ver", "administracion.roles.ver")]
+        [InlineData("sistema", "/Admin/ReportesPlataforma/Index", "plataforma.reportes.ver", "plataforma.empresas.ver")]
+        public async Task La_auditoria_y_los_reportes_estan_en_el_menu_solo_para_quien_tiene_su_permiso(string bloque, string ruta, string permiso, string otroDelBloque)
         {
             var requisitos = new RequisitosFalsos { Pantallas = { [ruta] = Pide(permiso) } };
 

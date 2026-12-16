@@ -37,6 +37,7 @@ namespace eGestion360Web.Services.Tenancy
         {
             "/Empresas", "/UserManagement", "/Catalogos/TiposCambio",
             "/Admin/Soporte", "/Admin/Modulos", "/Admin/Outbox", "/Admin/EmailConfig", "/Admin/ResetPassword", "/Admin/Suscriptores",
+            "/Admin/ReportesPlataforma",
         };
 
         public static bool EsRutaSinSesion(string? ruta) => Coincide(ruta, RutasSinSesion);

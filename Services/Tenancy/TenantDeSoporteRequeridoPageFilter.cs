@@ -20,6 +20,7 @@ namespace eGestion360Web.Services.Tenancy
         public static readonly string[] RutasQueExigenTenantDeSoporte =
         {
             "/Admin/EmpresaModulos", "/Admin/EmpresaRoles", "/Admin/RolesPermisos", "/Admin/Personas", "/Admin/Usuarios", "/Admin/Invitaciones",
+            "/Admin/Reportes",
         };
 
         /// <summary>Página donde el administrador general elige el tenant de soporte.</summary>

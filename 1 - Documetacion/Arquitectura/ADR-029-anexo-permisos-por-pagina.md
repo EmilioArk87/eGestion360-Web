@@ -5,13 +5,14 @@ Complementa el [ADR-029](ADR-029-permisos-por-accion.md). Lista, pantalla por pa
 vigila el código: si una pantalla nueva no declara su permiso, o declara uno que no está en el catálogo, falla. Esa prueba no revisa esta tabla,
 así que se rehace desde el código cuando se agregan o cambian pantallas. Para cambiar un permiso se cambia el atributo de la clase o del handler.
 
-**Actualizado el 2026-11-29** desde el código de la etapa F1.9d. El 2026-11-28 se retiró `/DebugUsers` (mostraba los hashes de las
+**Actualizado el 2026-12-13** con las pantallas de reportes (ADR-031, etapa R2d); lo anterior, el 2026-11-29 desde el código de la etapa F1.9d. El 2026-11-28 se retiró `/DebugUsers` (mostraba los hashes de las
 contraseñas) y el 2026-11-29 `/ResetCodesHistory` (mostraba completos los códigos para restablecer la clave).
 
-**107 pantallas piden un permiso y 26 no piden ninguno** (públicas, de la propia cuenta, centros de navegación y el aviso de Flota sin empresa).
-En total, 133 pantallas.
+**119 pantallas piden un permiso y 27 no piden ninguno** (públicas, de la propia cuenta, centros de navegación y el aviso de Flota sin empresa).
+En total, 146 pantallas.
 
 `administracion.auditoria.ver` no se puede dar a un rol: la tiene el administrador de la empresa ([ADR-030](ADR-030-auditoria-de-seguridad.md)).
+Lo mismo `administracion.reportes.editar` y `administracion.reportes.publicar` ([ADR-031](ADR-031-reportes-versionados-en-bd.md), RP14).
 
 ## Raíz
 
@@ -40,6 +41,18 @@ En total, 133 pantallas.
 | `/Admin/Personas/Edit` | `plataforma.personas.editar` |  |
 | `/Admin/Personas/Historial` | `plataforma.personas.ver` |  |
 | `/Admin/Personas/Index` | `plataforma.personas.ver` |  |
+| `/Admin/Reportes/Comparar` | `administracion.reportes.ver` |  |
+| `/Admin/Reportes/Detalle` | `administracion.reportes.ver` | `OnPostBorradorAsync` y `OnPostDescartarAsync` → `administracion.reportes.editar`<br>`OnPostPublicarAsync`, `OnPostRevertirAsync`, `OnPostArchivarAsync` y `OnPostEstadoAsync` → `administracion.reportes.publicar` |
+| `/Admin/Reportes/Disenar` | `administracion.reportes.editar` |  |
+| `/Admin/Reportes/Index` | `administracion.reportes.ver` |  |
+| `/Admin/Reportes/Nuevo` | `administracion.reportes.editar` |  |
+| `/Admin/Reportes/Version` | `administracion.reportes.ver` |  |
+| `/Admin/ReportesPlataforma/Comparar` | `plataforma.reportes.ver` |  |
+| `/Admin/ReportesPlataforma/Detalle` | `plataforma.reportes.ver` | `OnPostBorradorAsync` y `OnPostDescartarAsync` → `plataforma.reportes.editar`<br>`OnPostPublicarAsync`, `OnPostRevertirAsync`, `OnPostArchivarAsync` y `OnPostEstadoAsync` → `plataforma.reportes.publicar` |
+| `/Admin/ReportesPlataforma/Disenar` | `plataforma.reportes.editar` |  |
+| `/Admin/ReportesPlataforma/Index` | `plataforma.reportes.ver` |  |
+| `/Admin/ReportesPlataforma/Nuevo` | `plataforma.reportes.editar` |  |
+| `/Admin/ReportesPlataforma/Version` | `plataforma.reportes.ver` |  |
 | `/Admin/ResetPassword` | `plataforma.usuarios.restablecer_clave` |  |
 | `/Admin/RolesPermisos/Index` | `administracion.roles.ver` | `OnPostCrearAsync` → `administracion.roles.crear`<br>`OnPostEditarAsync` → `administracion.roles.editar`<br>`OnPostToggleAsync` → `administracion.roles.editar` |
 | `/Admin/Soporte/Index` | `plataforma.soporte.ver` | `OnPostEntrarAsync` → `plataforma.soporte.entrar`<br>`OnPostEntrarEnEmpresaAsync` → `plataforma.soporte.entrar` |
@@ -194,4 +207,4 @@ Un centro de navegación no pide permiso porque solo ofrece enlaces: cada pantal
 - **Eliminar un peaje** (`OnPostDeleteAsync` de `/Flota/Operacion/Peajes/Edit`) no tiene permiso propio en el catálogo: cuelga de `flota.peajes.editar`. Si se quiere separar, hace falta un permiso nuevo y un script.
 - **Ver los usuarios de la empresa** (`administracion.usuarios.ver`) no lo pide ninguna pantalla. El directorio con todas las cuentas es `/UserManagement`, que es de la plataforma.
 - **Consola del operador:** desde F1.9d todos sus permisos los pide alguna pantalla. Por eso el anterior es el único de los 99 permisos del catálogo que ninguna pantalla pide (comprobado el 2026-11-30).
-- **Reportes y formatos (script 060, ADR-031 Fase 2, etapa R2a):** sus 6 permisos (`plataforma.reportes.*` y `administracion.reportes.*`) entran al catálogo antes que sus pantallas; las pide la etapa R2d y cada uno se quita de la lista de «sin pantalla» de `PermisosDePaginasTests` cuando su pantalla existe.
+- **Reportes y formatos (script 060, ADR-031 Fase 2):** desde la etapa R2d sus 6 permisos los pide alguna pantalla. El 060 está aplicado en producción desde el 2026-12-15; en otra base hay que aplicarlo antes del código, porque sin él ninguna de esas pantallas abre.

@@ -157,7 +157,7 @@ namespace eGestion360Web.Services.Permisos
             new("plataforma", "accesos", "ver", AmbitoDePermiso.Plataforma, null, "Ver las cuentas y los accesos de cada suscriptor"),
             new("plataforma", "accesos", "editar", AmbitoDePermiso.Plataforma, null, "Suspender, reactivar y conceder accesos a un suscriptor"),
 
-            // Reportes y formatos (ADR-031 Fase 2, RP14; script 060; orden 100 a 105). Esperan sus pantallas (etapa R2d).
+            // Reportes y formatos (ADR-031 Fase 2, RP14; script 060; orden 100 a 105): Pages/Admin/ReportesPlataforma y Pages/Admin/Reportes.
             new("plataforma", "reportes", "ver", AmbitoDePermiso.Plataforma, null, "Ver los reportes globales, sus versiones y su bitácora, y comparar versiones"),
             new("plataforma", "reportes", "editar", AmbitoDePermiso.Plataforma, null, "Dar de alta reportes globales y diseñar y probar su borrador"),
             new("plataforma", "reportes", "publicar", AmbitoDePermiso.Plataforma, null, "Publicar, revertir, archivar, activar y desactivar los reportes globales"),
