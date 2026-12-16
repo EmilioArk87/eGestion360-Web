@@ -40,5 +40,5 @@ Las condiciones de pago de la empresa de la sesión: el plazo de una venta a cr�
 - Sin empresa en la sesión: el listado lo avisa y no muestra datos. Sin permiso: respuesta 403. Condición de otra empresa: de vuelta al listado.
 
 ## Notas
-- La emisión todavía no comprueba que la condición esté activa ni que sea de crédito: una venta a crédito admite hoy una condición de contado y vence el mismo día (entrega E4 del plan de catálogos).
+- Al facturar a crédito solo se ofrecen condiciones activas con días de plazo. La emisión rechaza en el servidor una condición desactivada, de otra empresa, de contado o sin días.
 - El detalle de una factura lee el nombre de la condición del catálogo: cambiar el nombre cambia también la etiqueta de las facturas anteriores.

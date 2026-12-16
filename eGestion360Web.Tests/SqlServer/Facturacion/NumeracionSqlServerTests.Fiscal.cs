@@ -170,6 +170,7 @@ namespace eGestion360Web.Tests.SqlServer.Facturacion
         {
             await using var banco = new Banco(Entorno.Cadena);
             var empresa = await _bd.CrearEmpresaSinEmisorAsync(TenantA, "N_CFG");
+            await _bd.SembrarExentoAsync(TenantA, empresa);
 
             async Task<ResultadoFiscal> Hacer(Func<IConfiguracionFiscalService, Task<ResultadoFiscal>> accion)
             {

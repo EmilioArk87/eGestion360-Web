@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using eGestion360Web.Data;
 using eGestion360Web.Models.Catalogos;
 using eGestion360Web.Models.Facturacion;
+using eGestion360Web.Services.Catalogos;
 using eGestion360Web.Services.Eventos;
 
 namespace eGestion360Web.Services.Facturacion
@@ -64,13 +65,18 @@ namespace eGestion360Web.Services.Facturacion
                 condicion = await _db.CondicionesPago.AsNoTracking()
                     .FirstOrDefaultAsync(c => c.IdCondicionPago == input.IdCondicionPago.Value && c.IdEmpresa == input.IdEmpresa && !c.Eliminado, ct);
                 if (condicion is null) errores.Add("Condición de pago no existe en la empresa.");
+                else if (!condicion.Activo) errores.Add($"La condición de pago «{condicion.Nombre}» está desactivada.");
+                // Sin plazo, la factura a crédito vencería el mismo día en que se emite.
+                else if (tipoVenta == FacturaTipoVenta.Credito && (condicion.Tipo == TipoDeCondicion.Contado.Clave || condicion.DiasCredito <= 0))
+                    errores.Add($"La condición de pago «{condicion.Nombre}» no tiene días de plazo: no sirve para una venta a crédito.");
             }
 
             if (input.IdFormaPago.HasValue)
             {
-                var formaOk = await _db.FormasPago.AsNoTracking()
-                    .AnyAsync(f => f.IdFormaPago == input.IdFormaPago.Value && f.IdEmpresa == input.IdEmpresa && !f.Eliminado, ct);
-                if (!formaOk) errores.Add("Forma de pago no existe en la empresa.");
+                var forma = await _db.FormasPago.AsNoTracking()
+                    .FirstOrDefaultAsync(f => f.IdFormaPago == input.IdFormaPago.Value && f.IdEmpresa == input.IdEmpresa && !f.Eliminado, ct);
+                if (forma is null) errores.Add("Forma de pago no existe en la empresa.");
+                else if (!forma.Activo) errores.Add($"La forma de pago «{forma.Nombre}» está desactivada.");
             }
 
             var emisor = await _db.FiscalDatosEmisor.AsNoTracking().FirstOrDefaultAsync(e => e.IdEmpresa == input.IdEmpresa, ct);
@@ -96,6 +102,12 @@ namespace eGestion360Web.Services.Facturacion
                 .Where(i => i.IdEmpresa == input.IdEmpresa && idsImpuesto.Contains(i.IdImpuesto) && !i.Eliminado)
                 .ToDictionaryAsync(i => i.IdImpuesto, ct);
 
+            // La base solo impide ligar una línea a un producto de otro suscriptor: la empresa se comprueba aquí.
+            var idsProducto = input.Lineas.Where(l => l.IdProducto.HasValue).Select(l => l.IdProducto!.Value).Distinct().ToList();
+            var productos = await _db.ProductosServicios.AsNoTracking()
+                .Where(p => p.IdEmpresa == input.IdEmpresa && idsProducto.Contains(p.IdProducto) && !p.Eliminado)
+                .ToDictionaryAsync(p => p.IdProducto, ct);
+
             // ── Construir detalle + totales server-side ──
             var detalle = new List<FacturaDetalle>();
             var alicuotaCero = new List<bool>();
@@ -110,22 +122,35 @@ namespace eGestion360Web.Services.Facturacion
                 if (string.IsNullOrWhiteSpace(l.Descripcion)) errores.Add($"Línea {linea}: descripción requerida.");
                 if (l.DescuentoPorc < 0 || l.DescuentoPorc > 100) errores.Add($"Línea {linea}: descuento fuera de rango (0..100).");
 
+                if (l.IdProducto.HasValue)
+                {
+                    if (!productos.TryGetValue(l.IdProducto.Value, out var producto))
+                        errores.Add($"Línea {linea}: el producto no existe en la empresa.");
+                    else if (!producto.Activo)
+                        errores.Add($"Línea {linea}: el producto {producto.Codigo} está desactivado.");
+                }
+
+                // Toda línea dice cómo tributa: una sin impuesto saldría como exenta sin que nadie lo haya decidido.
                 decimal tasa = 0m;
                 var esTasaCero = false;
-                if (l.IdImpuesto.HasValue)
+                if (!l.IdImpuesto.HasValue)
+                    errores.Add($"Línea {linea}: elija el impuesto (si no paga ISV, elija el exento).");
+                else if (!impuestos.TryGetValue(l.IdImpuesto.Value, out var imp))
+                    errores.Add($"Línea {linea}: impuesto no existe.");
+                else if (!imp.Activo)
+                    errores.Add($"Línea {linea}: el impuesto «{imp.Nombre}» está desactivado.");
+                else if (imp.EsRetencion)
+                    errores.Add($"Línea {linea}: «{imp.Nombre}» es una retención y no se usa como impuesto de una línea.");
+                else if (!CalculoDeFactura.TasaAdmitida(imp.Tasa))
+                    errores.Add($"Línea {linea}: la tasa de {imp.Tasa:0.##} % no está admitida; use exento, 15 % o 18 %.");
+                else if (!TratamientoDeImpuesto.SirveEnUnaLinea(imp))
+                    errores.Add($"Línea {linea}: «{imp.Nombre}» no se puede usar como impuesto de una línea.");
+                else
                 {
-                    if (!impuestos.TryGetValue(l.IdImpuesto.Value, out var imp))
-                        errores.Add($"Línea {linea}: impuesto no existe.");
-                    else
-                    {
-                        tasa = imp.Tasa;
-                        esTasaCero = imp.EsTasaCero;
-                    }
+                    tasa = imp.Tasa;
+                    esTasaCero = imp.EsTasaCero;
                 }
                 alicuotaCero.Add(esTasaCero);
-
-                if (!CalculoDeFactura.TasaAdmitida(tasa))
-                    errores.Add($"Línea {linea}: la tasa de {tasa:0.##} % no está admitida; use exento, 15 % o 18 %.");
 
                 // Los importes se ponen después, cuando se conocen todas las líneas (el descuento global se reparte entre ellas)
                 detalle.Add(new FacturaDetalle

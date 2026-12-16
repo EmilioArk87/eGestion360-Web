@@ -39,8 +39,10 @@ namespace eGestion360Web.Services.Facturacion
             var clienteOk = await _db.Clientes.AnyAsync(c => c.IdCliente == input.IdCliente && c.IdEmpresa == input.IdEmpresa && !c.Eliminado, ct);
             if (!clienteOk) errs.Add("Cliente no existe en la empresa.");
 
-            var fpOk = await _db.FormasPago.AnyAsync(f => f.IdFormaPago == input.IdFormaPago && f.IdEmpresa == input.IdEmpresa && !f.Eliminado, ct);
-            if (!fpOk) errs.Add("Forma de pago no existe en la empresa.");
+            var forma = await _db.FormasPago.AsNoTracking()
+                .FirstOrDefaultAsync(f => f.IdFormaPago == input.IdFormaPago && f.IdEmpresa == input.IdEmpresa && !f.Eliminado, ct);
+            if (forma is null) errs.Add("Forma de pago no existe en la empresa.");
+            else if (!forma.Activo) errs.Add($"La forma de pago «{forma.Nombre}» está desactivada.");
 
             if (errs.Count > 0) return new RegistrarPagoResult(false, null, null, null, 0, errs);
 

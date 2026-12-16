@@ -42,6 +42,6 @@ Lo que la empresa de la sesión vende: al elegirlo en una línea de factura se c
 - Sin empresa en la sesión: el listado lo avisa y no muestra datos. Sin permiso: respuesta 403. Producto de otra empresa o eliminado: de vuelta al listado.
 
 ## Notas
-- La emisión todavía no exige impuesto en cada línea ni comprueba que el producto esté activo: si el impuesto de un producto deja de estar disponible, la línea queda «Sin impuesto» a la vista y se puede emitir así (entrega E4 del plan de catálogos).
-- El precio está en lempiras y no se convierte al facturar en otra moneda (entrega E4).
+- La emisión rechaza en el servidor un producto desactivado, eliminado o de otra empresa. Si el impuesto de un producto deja de estar disponible, la línea queda en «— Elegir —» y no se emite hasta elegir otro.
+- El precio está en lempiras. Al facturar en otra moneda, «Nueva factura» lo divide entre el tipo de cambio (cuatro decimales), lo avisa y se puede corregir; un precio escrito a mano no se toca. Sin tipo de cambio el precio queda en cero y la factura no se emite. La conversión la hace la pantalla: el servidor guarda el precio que recibe.
 - En «Nueva factura», los códigos, descripciones y nombres de impuesto del catálogo se insertan como texto, no como HTML.

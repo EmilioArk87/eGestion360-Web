@@ -36,6 +36,26 @@ namespace eGestion360Web.Tests.SqlServer.Facturacion
 
         public Dictionary<int, (int Cliente, int FormaPago, int Condicion)> Datos { get; } = new();
 
+        /// <summary>El impuesto exento de cada empresa que lo tiene sembrado: toda línea de factura exige uno.</summary>
+        public Dictionary<int, int> Exento { get; } = new();
+
+        /// <summary>
+        /// Se siembra en las empresas que facturan. Las demás nacen sin impuestos para poder probar «Cargar valores sugeridos»,
+        /// que no repite un tratamiento que la empresa ya tenga.
+        /// </summary>
+        public async Task SembrarExentoAsync(int tenant, int empresa)
+        {
+            await using var db = ContextoDe(tenant);
+            var impuesto = new Impuesto
+            {
+                IdEmpresa = empresa, IdTenant = tenant, Codigo = "SEM-EXE", Nombre = "Exento de ensayo", Tipo = "isv", Tasa = 0m,
+                VigenteDesde = new DateTime(2026, 1, 1), CreadoPor = "pruebas", FechaCreacion = DateTime.UtcNow
+            };
+            db.Impuestos.Add(impuesto);
+            await db.SaveChangesAsync();
+            Exento[empresa] = impuesto.IdImpuesto;
+        }
+
         public async Task InitializeAsync()
         {
             if (ServidorSqlDePrueba.MotivoParaOmitir != null) return;
@@ -124,6 +144,7 @@ namespace eGestion360Web.Tests.SqlServer.Facturacion
 
             await db.SaveChangesAsync();
             Datos[empresa] = (cliente.IdCliente, forma.IdFormaPago, condicion.IdCondicionPago);
+            if (conEmisor) await SembrarExentoAsync(tenant, empresa);
         }
     }
 
@@ -277,7 +298,8 @@ namespace eGestion360Web.Tests.SqlServer.Facturacion
             {
                 IdEmpresa = empresa, IdCliente = cliente, TipoVenta = FacturaTipoVenta.Contado, IdFormaPago = forma,
                 IdPuntoEmision = punto.IdPunto, FechaEmision = Hoy.ToDateTime(TimeOnly.MinValue), Usuario = "pruebas",
-                Lineas = { new EmitirFacturaLinea { Descripcion = "Servicio de ensayo", Cantidad = 1, PrecioUnitario = precio } }
+                Lineas = { new EmitirFacturaLinea { Descripcion = "Servicio de ensayo", Cantidad = 1, PrecioUnitario = precio,
+                    IdImpuesto = _bd.Exento.TryGetValue(empresa, out var exento) ? exento : null } }
             };
         }
 
@@ -682,7 +704,7 @@ namespace eGestion360Web.Tests.SqlServer.Facturacion
             input.Lineas.Clear();
             input.Lineas.Add(new EmitirFacturaLinea { Descripcion = "Al 15", Cantidad = 2, PrecioUnitario = 300m, IdImpuesto = isv15 });
             input.Lineas.Add(new EmitirFacturaLinea { Descripcion = "Al 18", Cantidad = 1, PrecioUnitario = 400m, IdImpuesto = isv18 });
-            input.Lineas.Add(new EmitirFacturaLinea { Descripcion = "Exenta", Cantidad = 1, PrecioUnitario = 100m });
+            input.Lineas.Add(new EmitirFacturaLinea { Descripcion = "Exenta", Cantidad = 1, PrecioUnitario = 100m, IdImpuesto = _bd.Exento[EmpresaA] });
             await EmitirAsync(banco, TenantA, EmpresaA, input);
 
             Task<decimal> Cabecera(string columna) => Monto(TenantA, $"SELECT {columna} FROM dbo.facturas WHERE serie = '{punto.Prefijo}'");
