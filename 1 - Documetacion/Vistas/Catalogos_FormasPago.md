@@ -39,5 +39,6 @@ Las formas de pago de la empresa de la sesión: se eligen al facturar al contado
 - Sin empresa en la sesión: el listado lo avisa y no muestra datos. Sin permiso: respuesta 403. Forma de otra empresa: de vuelta al listado.
 
 ## Notas
+- La emisión y el registro de cobros rechazan en el servidor una forma desactivada o de otra empresa, sin gastar número de factura ni de recibo.
 - El detalle de una factura o de un cobro lee el nombre del catálogo: cambiar el nombre cambia también la etiqueta de los documentos anteriores.
 - Hoy ningún proceso usa las marcas de caja y banco.

@@ -91,7 +91,7 @@ namespace eGestion360Web.Services.Catalogos
 
         public async Task<IReadOnlyList<ImpuestoParaElegir>> ImpuestosDisponiblesAsync(int idEmpresa, CancellationToken ct = default)
             => (await ImpuestosDeAsync(idEmpresa, ct)).Values
-                .Where(Disponible)
+                .Where(TratamientoDeImpuesto.SirveEnUnaLinea)
                 .OrderByDescending(i => i.Tasa).ThenBy(i => i.Nombre, StringComparer.CurrentCultureIgnoreCase)
                 .Select(i => new ImpuestoParaElegir(i.IdImpuesto, i.Nombre, i.Tasa))
                 .ToList();
@@ -134,7 +134,7 @@ namespace eGestion360Web.Services.Catalogos
             else if (decimal.Round(precio, 2) != precio) errores.Add("El precio admite dos decimales como máximo.");
 
             // Un producto activo necesita un impuesto que se pueda facturar; uno inactivo puede quedarse con el que tenía.
-            var disponibles = (await ImpuestosDeAsync(idEmpresa, ct)).Values.Where(Disponible).Select(i => i.IdImpuesto).ToHashSet();
+            var disponibles = (await ImpuestosDeAsync(idEmpresa, ct)).Values.Where(TratamientoDeImpuesto.SirveEnUnaLinea).Select(i => i.IdImpuesto).ToHashSet();
             if (datos.IdImpuesto is { } idImpuesto)
             {
                 var conservaSuImpuesto = !datos.Activo && producto?.IdImpuestoDefault == idImpuesto;
@@ -222,8 +222,6 @@ namespace eGestion360Web.Services.Catalogos
             return ResultadoDeCatalogo.Bien(idProducto);
         }
 
-        private static bool Disponible(Impuesto i) => i.Activo && !i.Eliminado && TratamientoDeImpuesto.De(i) != null;
-
         private async Task<Dictionary<int, Impuesto>> ImpuestosDeAsync(int idEmpresa, CancellationToken ct)
             => await _db.Impuestos.AsNoTracking().Where(i => i.IdEmpresa == idEmpresa).ToDictionaryAsync(i => i.IdImpuesto, ct);
 
@@ -231,7 +229,7 @@ namespace eGestion360Web.Services.Catalogos
         {
             var impuesto = p.IdImpuestoDefault is { } id ? impuestos.GetValueOrDefault(id) : null;
             return new(p.IdProducto, p.Codigo, p.Descripcion, TipoDeProducto.PorClave(p.Tipo), p.PrecioDefault,
-                p.IdImpuestoDefault, impuesto?.Nombre, impuesto != null && Disponible(impuesto), p.Activo, enFacturas);
+                p.IdImpuestoDefault, impuesto?.Nombre, impuesto != null && TratamientoDeImpuesto.SirveEnUnaLinea(impuesto), p.Activo, enFacturas);
         }
 
         private async Task<HashSet<int>> EnFacturasAsync(List<int> ids, CancellationToken ct)

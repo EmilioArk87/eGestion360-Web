@@ -26,6 +26,9 @@ namespace eGestion360Web.Services.Catalogos
             => i.Tipo != ServicioDeImpuestos.TipoIsv || i.EsRetencion
                 ? null
                 : Todos.FirstOrDefault(t => t.Tasa == i.Tasa && t.AlicuotaCero == i.EsTasaCero);
+
+        /// <summary>Se ofrece en una línea de factura y el servidor lo acepta: activo y de un tratamiento que la factura maneja.</summary>
+        public static bool SirveEnUnaLinea(Impuesto i) => i.Activo && !i.Eliminado && De(i) != null;
     }
 
     /// <param name="Tratamiento">Nulo si la factura no admite el impuesto tal como está guardado.</param>

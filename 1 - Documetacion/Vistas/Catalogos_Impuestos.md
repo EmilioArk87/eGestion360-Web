@@ -40,5 +40,6 @@ Los impuestos de la empresa de la sesión: son los que se pueden elegir en cada 
 - Sin empresa en la sesión: el listado lo avisa y no muestra datos. Sin permiso: respuesta 403. Impuesto de otra empresa: de vuelta al listado.
 
 ## Notas
-- La emisión todavía no exige impuesto en la línea ni comprueba que esté activo: una línea sin impuesto sale como exenta (entrega E4 del plan de catálogos).
+- Cada línea de factura exige un impuesto: para lo que no paga ISV se elige el exento. La emisión rechaza en el servidor una línea sin impuesto o con uno desactivado, de otra empresa, de retención o de una tasa no admitida.
+- Una empresa sin ningún impuesto activo que la factura admita no puede facturar: «Nueva factura» lo avisa y bloquea el botón de emitir.
 - El detalle de una factura lee el nombre del impuesto del catálogo: cambiar el nombre cambia también la etiqueta que muestran las facturas anteriores. La tasa y los montos no cambian.

@@ -107,6 +107,7 @@ namespace eGestion360Web.Tests.SqlServer.Facturacion
         {
             await using var banco = new Banco(Entorno.Cadena);
             var empresa = await _bd.CrearEmpresaSinEmisorAsync(TenantA, "N_MONTO");
+            await _bd.SembrarExentoAsync(TenantA, empresa);
             await using (var p = banco.Abrir(TenantA, empresa))
             {
                 var emisor = new DatosDeEmisor("08011999123456", "Emisor con otro monto", null, "Barrio Abajo", null, null, 500m);
@@ -133,7 +134,7 @@ namespace eGestion360Web.Tests.SqlServer.Facturacion
             var input = FacturaCredito(EmpresaA, punto, precio: 1000m);
             input.IdCliente = idCliente;
             input.Lineas[0].IdImpuesto = isv;
-            input.Lineas.Add(new EmitirFacturaLinea { Descripcion = "Exenta", Cantidad = 1, PrecioUnitario = 200m });
+            input.Lineas.Add(new EmitirFacturaLinea { Descripcion = "Exenta", Cantidad = 1, PrecioUnitario = 200m, IdImpuesto = _bd.Exento[EmpresaA] });
             input.Lineas.Add(new EmitirFacturaLinea { Descripcion = "Alícuota cero", Cantidad = 1, PrecioUnitario = 300m, IdImpuesto = cero });
 
             Assert.Contains("Orden de Compra Exenta", await RechazoAsync(banco, TenantA, EmpresaA, input));

@@ -59,7 +59,20 @@ namespace eGestion360Web.Tests.Paginas
             var input = await Enlazar(formulario);
 
             Assert.Equal(new[] { "Primera", "Tercera" }, input.Lineas.Select(l => l.Descripcion));
-            Assert.Equal(new[] { 100m, 300m }, input.Lineas.Select(l => l.PrecioUnitario));
+            Assert.Equal(new decimal?[] { 100m, 300m }, input.Lineas.Select(l => l.PrecioUnitario));
+        }
+
+        [Fact]
+        public async Task Un_precio_en_blanco_llega_vacio_y_no_como_cero()
+        {
+            var formulario = ConLaSegundaBorrada();
+            formulario["Input.Lineas.index"] = new StringValues(new[] { "0", "2" });
+            formulario["Input.Lineas[0].PrecioUnitario"] = "";
+            formulario["Input.Lineas[2].PrecioUnitario"] = "0";
+
+            var input = await Enlazar(formulario);
+
+            Assert.Equal(new decimal?[] { null, 0m }, input.Lineas.Select(l => l.PrecioUnitario));
         }
 
         [Fact]

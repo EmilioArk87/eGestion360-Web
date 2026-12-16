@@ -31,6 +31,13 @@
                 <a asp-page="/Facturacion/Fiscal/Index" class="alert-link">Abrir Configuración fiscal</a>
             </div>
         }
+        @if (Model.SinImpuestos)
+        {
+            <div class="alert alert-warning" role="alert" id="sin-impuestos">
+                La empresa no tiene impuestos activos y cada línea de la factura exige uno.
+                <span eg-si-puede-abrir="/Catalogos/Impuestos/Index"><a asp-page="/Catalogos/Impuestos/Index" class="alert-link">Abrir Impuestos</a></span>
+            </div>
+        }
         <div class="card border-0 shadow-sm mb-3">
             <div class="card-header bg-light"><strong>Numeración fiscal</strong></div>
             <div class="card-body">
@@ -201,6 +208,7 @@
                         <tbody id="tbody-lineas"></tbody>
                     </table>
                 </div>
+                <div class="alert alert-info small rounded-0 mb-0 d-none" id="aviso-conversion" role="status"></div>
             </div>
         </div>
 
@@ -247,7 +255,7 @@
 
         <div class="d-flex justify-content-end gap-2 mb-4">
             <a asp-page="Index" class="btn btn-outline-secondary">Cancelar</a>
-            <button type="submit" class="btn btn-primary" disabled="@(Model.FaltaParaEmitir != null)">
+            <button type="submit" class="btn btn-primary" disabled="@(Model.FaltaParaEmitir != null || Model.SinImpuestos)">
                 <i class="fas fa-check me-2"></i>Emitir factura
             </button>
         </div>
@@ -395,8 +403,43 @@
                 PRODUCTOS.map(p => `<option value="${p.Id}" data-precio="${p.Precio}" data-imp="${p.IdImpuestoDefault || ''}">${comoTexto(p.Codigo)} · ${comoTexto(p.Descripcion)}</option>`).join('');
         }
         function impuestosOptions() {
-            return '<option value="">— Sin impuesto —</option>' +
+            return '<option value="">— Elegir —</option>' +
                 IMPUESTOS_OPTIONS.map(i => `<option value="${i.Id}">${comoTexto(i.Display)}</option>`).join('');
+        }
+        // Si lo que venía elegido ya no se ofrece, queda la primera opción a la vista y no un selector en blanco.
+        function elegir(selector, valor) {
+            selector.value = valor ?? '';
+            if (selector.selectedIndex < 0) selector.value = '';
+        }
+
+        // ── El precio del catálogo está en lempiras: en otra moneda se divide entre el tipo de cambio y se puede corregir ──
+        function monedaDeLaFactura() { return (document.getElementById('Input_Moneda').value || 'HNL').trim().toUpperCase() || 'HNL'; }
+        function tipoDeCambioEscrito() {
+            const cambio = Number(document.getElementById('Input_TipoCambio').value);
+            return cambio > 0 && cambio !== 1 ? cambio : null;   // 1 es "sin escribir": el servidor tampoco lo admite
+        }
+        function precioEnLaMoneda(enLempiras) {
+            if (monedaDeLaFactura() === 'HNL') return enLempiras.toFixed(4);
+            // Sin tipo de cambio no hay precio que poner: nunca los lempiras como si fueran de la otra moneda.
+            const cambio = tipoDeCambioEscrito();
+            return (cambio ? enLempiras / cambio : 0).toFixed(4);
+        }
+        // Solo se vuelve a calcular el precio que puso el catálogo; el que la persona corrigió no se toca.
+        function convertirPrecios() {
+            document.querySelectorAll('#tbody-lineas tr').forEach(tr => {
+                const campo = tr.querySelector('.fld-precio');
+                if (tr.dataset.puesto === undefined || campo.value !== tr.dataset.puesto) return;
+                campo.value = tr.dataset.puesto = precioEnLaMoneda(Number(tr.dataset.catalogo));
+            });
+        }
+        function avisarConversion() {
+            const aviso = document.getElementById('aviso-conversion');
+            const moneda = monedaDeLaFactura();
+            const hayDelCatalogo = Array.from(document.querySelectorAll('#tbody-lineas .fld-producto')).some(s => s.value !== '');
+            aviso.classList.toggle('d-none', moneda === 'HNL' || !hayDelCatalogo);
+            aviso.textContent = tipoDeCambioEscrito()
+                ? `Los precios van en ${moneda}. Los del catálogo están en lempiras y se dividen entre el tipo de cambio; los que usted escribió no cambian. Revíselos.`
+                : `Escriba el tipo de cambio para convertir a ${moneda} los precios del catálogo, que están en lempiras.`;
         }
 
         // previa: una línea que el servidor devolvió al rechazar la factura; sin ella la fila sale vacía.
@@ -411,9 +454,9 @@
                 <td><select name="Input.Lineas[${i}].IdProducto" class="form-select form-select-sm fld-producto">${productosOptions()}</select></td>
                 <td><input name="Input.Lineas[${i}].Descripcion" class="form-control form-control-sm fld-desc" maxlength="300" /></td>
                 <td><input name="Input.Lineas[${i}].Cantidad" type="number" step="0.0001" min="0" value="1" class="form-control form-control-sm text-end fld-cant" /></td>
-                <td><input name="Input.Lineas[${i}].PrecioUnitario" type="number" step="0.0001" min="0" value="0" class="form-control form-control-sm text-end fld-precio" /></td>
+                <td><input name="Input.Lineas[${i}].PrecioUnitario" type="number" step="0.0001" min="0" value="0" class="form-control form-control-sm text-end fld-precio" required /></td>
                 <td><input name="Input.Lineas[${i}].DescuentoPorc" type="number" step="0.01" min="0" max="100" value="0" class="form-control form-control-sm text-end fld-desc-porc" /></td>
-                <td><select name="Input.Lineas[${i}].IdImpuesto" class="form-select form-select-sm fld-imp">${impuestosOptions()}</select></td>
+                <td><select name="Input.Lineas[${i}].IdImpuesto" class="form-select form-select-sm fld-imp" required>${impuestosOptions()}</select></td>
                 <td class="text-end fld-out-base">0.00</td>
                 <td class="text-end fld-out-imp">0.00</td>
                 <td class="text-end fld-out-total fw-bold">0.00</td>
@@ -422,12 +465,20 @@
             document.getElementById('tbody-lineas').appendChild(tr);
             if (previa) {
                 // Se asigna sin disparar "change": elegir el producto no debe pisar la descripción ni el precio capturados
-                tr.querySelector('.fld-producto').value  = previa.IdProducto ?? '';
+                const producto = tr.querySelector('.fld-producto');
+                const precio = tr.querySelector('.fld-precio');
+                elegir(producto, previa.IdProducto);
                 tr.querySelector('.fld-desc').value      = previa.Descripcion ?? '';
                 tr.querySelector('.fld-cant').value      = previa.Cantidad;
-                tr.querySelector('.fld-precio').value    = previa.PrecioUnitario;
+                precio.value                             = previa.PrecioUnitario;
                 tr.querySelector('.fld-desc-porc').value = previa.DescuentoPorc;
-                tr.querySelector('.fld-imp').value       = previa.IdImpuesto ?? '';
+                elegir(tr.querySelector('.fld-imp'), previa.IdImpuesto);
+                // Si el precio devuelto es el que habría puesto el catálogo, sigue el tipo de cambio.
+                const opcion = producto.options[producto.selectedIndex];
+                if (opcion.value !== '' && precio.value !== '' && Number(precio.value) === Number(precioEnLaMoneda(Number(opcion.dataset.precio)))) {
+                    tr.dataset.catalogo = opcion.dataset.precio;
+                    tr.dataset.puesto = precio.value;
+                }
             }
             tr.querySelector('.btn-del').addEventListener('click', () => { tr.remove(); recalcAll(); });
             // Cualquier cambio recalcula toda la factura: el descuento global se reparte entre las líneas
@@ -437,11 +488,13 @@
                 const idImp  = opt.dataset.imp || '';
                 if (opt.value !== '') {
                     tr.querySelector('.fld-desc').value = opt.textContent.split('·').slice(1).join('·').trim();
-                    tr.querySelector('.fld-precio').value = precio.toFixed(4);
-                    // Queda el impuesto de este producto, no el del anterior; si ya no se ofrece, «Sin impuesto» a la vista.
-                    const sel = tr.querySelector('.fld-imp');
-                    sel.value = idImp;
-                    if (sel.selectedIndex < 0) sel.value = '';
+                    tr.dataset.catalogo = precio;
+                    tr.querySelector('.fld-precio').value = tr.dataset.puesto = precioEnLaMoneda(precio);
+                    // Queda el impuesto de este producto, no el del anterior; si ya no se ofrece, hay que elegirlo.
+                    elegir(tr.querySelector('.fld-imp'), idImp);
+                } else {
+                    delete tr.dataset.catalogo;
+                    delete tr.dataset.puesto;
                 }
                 recalcAll();
             });
@@ -537,6 +590,7 @@
             if (excede) avisos.push('El descuento global no puede superar el subtotal.');
             tasasNoAdmitidas.forEach(t => avisos.push(`La tasa de ${t} % no está admitida; use exento, 15 % o 18 %.`));
             document.getElementById('t-aviso').textContent = avisos.join(' ');
+            avisarConversion();
 
             // Aviso del monto del consumidor final, en lempiras (el servidor lo vuelve a medir al emitir)
             const moneda = (document.getElementById('Input_Moneda').value || 'HNL').trim().toUpperCase();
@@ -546,8 +600,8 @@
         }
         document.getElementById('descuentoGlobal').addEventListener('input', recalcAll);
         document.getElementById('retencion').addEventListener('input', recalcAll);
-        document.getElementById('Input_Moneda').addEventListener('input', recalcAll);
-        document.getElementById('Input_TipoCambio').addEventListener('input', recalcAll);
+        document.getElementById('Input_Moneda').addEventListener('input', () => { convertirPrecios(); recalcAll(); });
+        document.getElementById('Input_TipoCambio').addEventListener('input', () => { convertirPrecios(); recalcAll(); });
         tipoAdquirente.addEventListener('change', () => { mostrarComprador(); recalcAll(); });
         document.getElementById('Input_IdCliente').addEventListener('change', ev => cargarComprador(ev.target.value));
 

@@ -1,3 +1,4 @@
+using System.Globalization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using Microsoft.AspNetCore.Mvc.Rendering;
@@ -5,6 +6,7 @@ using Microsoft.EntityFrameworkCore;
 using eGestion360Web.Data;
 using eGestion360Web.Models.Facturacion;
 using eGestion360Web.Services;
+using eGestion360Web.Services.Catalogos;
 using eGestion360Web.Services.Facturacion;
 using eGestion360Web.Services.Permisos;
 
@@ -58,7 +60,8 @@ namespace eGestion360Web.Pages.Facturacion
             public int? IdProducto { get; set; }
             public string Descripcion { get; set; } = string.Empty;
             public decimal Cantidad { get; set; }
-            public decimal PrecioUnitario { get; set; }
+            /// <summary>Nulo si la casilla llegó vacía: no es lo mismo que un precio de cero.</summary>
+            public decimal? PrecioUnitario { get; set; }
             public decimal DescuentoPorc { get; set; }
             public int? IdImpuesto { get; set; }
         }
@@ -93,6 +96,15 @@ namespace eGestion360Web.Pages.Facturacion
                 .Where(l => !string.IsNullOrWhiteSpace(l.Descripcion) || l.Cantidad > 0 || l.PrecioUnitario > 0)
                 .ToList();
 
+            // Sin esto un precio en blanco se emitiría como cero.
+            var sinPrecio = Input.Lineas.Select((l, i) => (l.PrecioUnitario, Numero: i + 1)).Where(x => x.PrecioUnitario is null).ToList();
+            if (sinPrecio.Count > 0)
+            {
+                foreach (var l in sinPrecio) ModelState.AddModelError(string.Empty, $"Línea {l.Numero}: escriba el precio.");
+                await CargarListasAsync(idEmpresa);
+                return Page();
+            }
+
             var serviceInput = new EmitirFacturaInput
             {
                 IdEmpresa       = idEmpresa,
@@ -122,7 +134,7 @@ namespace eGestion360Web.Pages.Facturacion
                     IdProducto     = l.IdProducto,
                     Descripcion    = l.Descripcion,
                     Cantidad       = l.Cantidad,
-                    PrecioUnitario = l.PrecioUnitario,
+                    PrecioUnitario = l.PrecioUnitario!.Value,
                     DescuentoPorc  = l.DescuentoPorc,
                     IdImpuesto     = l.IdImpuesto
                 }).ToList()
@@ -159,6 +171,9 @@ namespace eGestion360Web.Pages.Facturacion
 
         /// <summary>Qué falta para poder emitir; nulo si ya se puede.</summary>
         public string? FaltaParaEmitir { get; private set; }
+
+        /// <summary>La empresa no tiene ningún impuesto que sirva en una línea, y cada línea exige uno.</summary>
+        public bool SinImpuestos { get; private set; }
 
         /// <summary>Una venta a consumidor final que lo supere (en lempiras) exige nombre y documento.</summary>
         public decimal MontoIdentificacion { get; private set; } = FiscalDatosEmisor.MontoIdentificacionPorDefecto;
@@ -224,20 +239,25 @@ namespace eGestion360Web.Pages.Facturacion
                     .ToListAsync(),
                 "IdFormaPago", "Nombre");
 
+            // Se ofrece lo mismo que la emisión acepta. La condición solo se usa en ventas a crédito: las de contado no van.
             ViewData["CondicionesPago"] = new SelectList(
                 await _db.CondicionesPago
-                    .Where(c => c.IdEmpresa == idEmpresa && c.Activo && !c.Eliminado)
+                    .Where(c => c.IdEmpresa == idEmpresa && c.Activo && !c.Eliminado
+                        && c.Tipo != TipoDeCondicion.Contado.Clave && c.DiasCredito > 0)
                     .OrderBy(c => c.Nombre)
                     .Select(c => new { c.IdCondicionPago, c.Nombre })
                     .ToListAsync(),
                 "IdCondicionPago", "Nombre");
 
-            ViewData["Impuestos"] = new SelectList(
-                await _db.Impuestos
-                    .Where(i => i.IdEmpresa == idEmpresa && i.Activo && !i.Eliminado && !i.EsRetencion)
+            var impuestos = (await _db.Impuestos.AsNoTracking()
+                    .Where(i => i.IdEmpresa == idEmpresa && i.Activo && !i.Eliminado)
                     .OrderBy(i => i.Tasa)
-                    .Select(i => new { i.IdImpuesto, Display = i.Nombre + " (" + i.Tasa + "%)" })
-                    .ToListAsync(),
+                    .ToListAsync())
+                .Where(TratamientoDeImpuesto.SirveEnUnaLinea)
+                .ToList();
+            SinImpuestos = impuestos.Count == 0;
+            ViewData["Impuestos"] = new SelectList(
+                impuestos.Select(i => new { i.IdImpuesto, Display = i.Nombre + " (" + i.Tasa.ToString("0.##", CultureInfo.InvariantCulture) + "%)" }),
                 "IdImpuesto", "Display");
 
             Productos = await _db.ProductosServicios
