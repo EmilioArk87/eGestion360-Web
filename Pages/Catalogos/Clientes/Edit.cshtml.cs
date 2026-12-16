@@ -6,6 +6,7 @@ using eGestion360Web.Data;
 using eGestion360Web.Models.Catalogos;
 using eGestion360Web.Services;
 using eGestion360Web.Services.Facturacion;
+using eGestion360Web.Services.Formularios;
 using eGestion360Web.Services.Personas;
 using eGestion360Web.Services.Permisos;
 
@@ -80,6 +81,7 @@ namespace eGestion360Web.Pages.Catalogos.Clientes
             foreach (var (campo, mensaje) in ReglasDelAdquirente.ValidarFicha(
                          Cliente.TipoAdquirente, Cliente.IdentificadorFiscal, Cliente.ConstanciaExonerado, Cliente.RegistroAgroindustrial))
                 ModelState.AddModelError("Cliente." + campo, mensaje);
+            await ModelState.ExigirCondicionDePagoAsync("Cliente.IdCondicionPagoDefault", _db, idEmpresa, Cliente.IdCondicionPagoDefault);
 
             if (!ModelState.IsValid)
             {

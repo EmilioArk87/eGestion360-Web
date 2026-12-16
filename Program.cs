@@ -26,6 +26,7 @@ builder.Services.AddRazorPages()
         options.Filters.Add<TenantDeSoporteRequeridoPageFilter>();   // F1.4c: pantallas de datos de un tenant: el administrador general elige antes cuál
         options.Filters.Add<DerechoDeModuloPageFilter>();   // F1.7: cada carpeta de módulo exige el derecho de uso del módulo (403 si no)
         options.Filters.Add<eGestion360Web.Services.Permisos.PermisosPageFilter>();   // F1.6b: permiso de cada pantalla; por omisión solo anota lo que negaría (Permisos:Modo)
+        options.ModelMetadataDetailsProviders.Add(new eGestion360Web.Services.Formularios.SoloCamposDelRegistro());   // F1.10a: un formulario no llena relaciones ni el suscriptor
     });
 builder.Services.Configure<eGestion360Web.Services.Permisos.OpcionesDePermisos>(builder.Configuration.GetSection(eGestion360Web.Services.Permisos.OpcionesDePermisos.Seccion));
 
@@ -148,6 +149,11 @@ builder.Services.AddScoped<eGestion360Web.Services.Psicologia.IImportacionPsicol
 builder.Services.AddScoped<eGestion360Web.Services.Psicologia.ICatalogoPsicologiaService, eGestion360Web.Services.Psicologia.CatalogoPsicologiaService>();
 builder.Services.AddScoped<eGestion360Web.Services.Psicologia.IAtencionService, eGestion360Web.Services.Psicologia.AtencionService>();
 builder.Services.AddScoped<eGestion360Web.Services.Reportes.IMotorReportes, eGestion360Web.Services.Reportes.MotorReportesService>();
+// Fuentes de datos de los reportes (ADR-031, RP19 y RP22): cada módulo registra la suya aquí.
+builder.Services.AddScoped<eGestion360Web.Services.Reportes.FuenteConstanciaPsicologia>();
+builder.Services.AddScoped<eGestion360Web.Services.Reportes.IFuenteDeReporte>(sp => sp.GetRequiredService<eGestion360Web.Services.Reportes.FuenteConstanciaPsicologia>());
+builder.Services.AddScoped<eGestion360Web.Services.Reportes.RegistroDeFuentes>();
+builder.Services.AddScoped<eGestion360Web.Services.Reportes.IGestionDeReportes, eGestion360Web.Services.Reportes.GestionDeReportes>();
 builder.Services.AddScoped<eGestion360Web.Services.Psicologia.IConstanciaService, eGestion360Web.Services.Psicologia.ConstanciaService>();
 builder.Services.AddScoped<eGestion360Web.Services.Psicologia.IProfesionalService, eGestion360Web.Services.Psicologia.ProfesionalService>();
 builder.Services.AddScoped<eGestion360Web.Services.Psicologia.IJornadaService, eGestion360Web.Services.Psicologia.ProfesionalService>();

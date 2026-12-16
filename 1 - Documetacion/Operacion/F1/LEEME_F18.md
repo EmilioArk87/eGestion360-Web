@@ -121,6 +121,7 @@ Qué deja ahora una fila (ver [ADR-030](../../Arquitectura/ADR-030-auditoria-de-
 | Administración | `usuario.creado`, `usuario.editado`, `usuario.eliminado`, `rol.creado`, `rol.editado`, `rol.eliminado`, `rol.permisos`, `modulo.cambiado`, `acceso.cambiado`, `empresa.creada`, `empresa.editada`, `empresa.eliminada` | Tenant; y plataforma si lo hace el personal de la plataforma o no tiene tenant |
 | Invitaciones y accesos denegados | `invitacion.enviada`, `invitacion.anulada`, `acceso.denegado` | Tenant (plataforma si no hay tenant) |
 | Soporte | `soporte.entrada` (estricta), `soporte.salida` | Las dos |
+| Reportes (ADR-031, Fase 2) | `reporte.creado`, `reporte.publicado`, `reporte.revertido`, `reporte.estado` | Tenant si el reporte es de una empresa (y plataforma si lo hace su personal); plataforma si es global |
 | Plataforma | `correo.configurado`, `tasas.configurada`, `tasas.ejecutada`, `tasas.oficial_aprobada`, `tasas.oficial_rechazada`, `cola.reintento`, `cola.procesado_manual` | Plataforma |
 
 Los cambios de administración quedan **en la misma transacción** que el cambio: si la fila de auditoría no se puede dejar, el cambio no se guarda. La entrada al soporte de un tenant también: si no se puede dejar el rastro, no se entra.

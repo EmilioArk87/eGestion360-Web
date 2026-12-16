@@ -302,7 +302,7 @@ namespace eGestion360Web.Tests.Services.Psicologia
                 var motor = new eGestion360Web.Services.Reportes.MotorReportesService(db, _bd.Tenant,
                     new Microsoft.Extensions.Caching.Memory.MemoryCache(new Microsoft.Extensions.Caching.Memory.MemoryCacheOptions()), _reloj,
                     NullLogger<eGestion360Web.Services.Reportes.MotorReportesService>.Instance);
-                var pagina = new ImprimirModel(db, new ConstanciaService(db, _reloj, NullLogger<ConstanciaService>.Instance, motor), motor,
+                var pagina = new ImprimirModel(new eGestion360Web.Services.Reportes.FuenteConstanciaPsicologia(db), new ConstanciaService(db, _reloj, NullLogger<ConstanciaService>.Instance, motor), motor,
                     NullLogger<ImprimirModel>.Instance)
                 {
                     PageContext = new PageContext { HttpContext = SesionFalsa.Contexto("empresa_user", DatosBase.EmpresaA.ToString()) }

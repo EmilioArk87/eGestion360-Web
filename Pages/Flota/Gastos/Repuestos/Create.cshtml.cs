@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using eGestion360Web.Data;
 using eGestion360Web.Models.Flota;
 using eGestion360Web.Services;
+using eGestion360Web.Services.Formularios;
 using eGestion360Web.Services.Permisos;
 
 namespace eGestion360Web.Pages.Flota.Gastos.Repuestos
@@ -31,6 +32,8 @@ namespace eGestion360Web.Pages.Flota.Gastos.Repuestos
         {
             if (!AuthHelper.IsAuthenticated(HttpContext)) return RedirectToPage("/Login");
             ModelState.Remove("Item.TokenConcurrencia");
+            await ModelState.ExigirVehiculoAsync("Item.IdVehiculo", _db, GetIdEmpresa(), Item.IdVehiculo);
+            await ModelState.ExigirCategoriaDeRepuestoAsync("Item.IdCategoriaRepuesto", _db, GetIdEmpresa(), Item.IdCategoriaRepuesto);
             if (!ModelState.IsValid) { await CargarSelectsAsync(); return Page(); }
             Item.IdEmpresa = GetIdEmpresa();
             Item.CreadoPor = HttpContext.Session.GetString("Username") ?? "sistema";

@@ -14,6 +14,9 @@ namespace eGestion360Web.Data.Configuracion
             entity.HasKey(e => e.IdReporte).HasName("PK_rep_reportes");
             entity.Property(e => e.FechaCreacion).HasPrecision(3);
 
+            // Dos personas que publican o revierten a la vez: la segunda no pisa a la primera.
+            entity.Property(e => e.IdVersionActiva).IsConcurrencyToken();
+
             entity.HasIndex(e => e.Codigo).IsUnique().HasDatabaseName("UX_rep_reportes_global").HasFilter("[id_tenant] IS NULL");
             entity.HasIndex(e => new { e.IdTenant, e.Codigo }).IsUnique().HasDatabaseName("UX_rep_reportes_tenant").HasFilter("[id_tenant] IS NOT NULL");
 
@@ -39,9 +42,14 @@ namespace eGestion360Web.Data.Configuracion
 
             // RP6: la huella la calcula la base; la aplicación nunca la escribe.
             entity.Property(e => e.HashSha256)
-                  .HasComputedColumnSql("CONVERT(CHAR(64), HASHBYTES('SHA2_256', [contenido_plantilla] + N'|' + ISNULL([configuracion_json], N'')), 2)", stored: true);
+                  .HasComputedColumnSql("CONVERT(CHAR(64), HASHBYTES('SHA2_256', [contenido_plantilla] + N'|' + ISNULL([configuracion_json], N'')), 2)", stored: true)
+                  .IsConcurrencyToken();
+
+            // RP12: con la huella y el estado como testigos, un borrador que otra persona cambió, publicó o descartó no se pisa.
+            entity.Property(e => e.Estado).IsConcurrencyToken();
 
             entity.HasIndex(e => new { e.IdReporte, e.NumeroVersion }).IsUnique().HasDatabaseName("UX_rep_reporte_versiones_numero");
+            entity.HasIndex(e => e.IdReporte).IsUnique().HasDatabaseName("UX_rep_reporte_versiones_un_borrador").HasFilter("[estado] = 'borrador'");
 
             entity.HasOne(e => e.Reporte)
                   .WithMany(r => r.Versiones)

@@ -2,6 +2,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using eGestion360Web.Services.Reportes;
 
 namespace eGestion360Web.Tests.Arquitectura
 {
@@ -52,6 +53,21 @@ namespace eGestion360Web.Tests.Arquitectura
             var pdfme = fijadas.EnumerateObject().Where(p => p.Name.StartsWith("node_modules/@pdfme/", StringComparison.Ordinal)).ToList();
             Assert.True(pdfme.Count >= 4);
             Assert.Single(pdfme.Select(p => p.Value.GetProperty("version").GetString()).Distinct());
+        }
+
+        [Fact]
+        public void Lo_que_admite_el_servidor_es_lo_que_trae_el_paquete()
+        {
+            var armado = Json(Herramienta("armado.json"));
+            Assert.Equal(MotorDePlantilla.VersionPdfme, armado.GetProperty("versiones").GetProperty("@pdfme/common").GetString());
+
+            var fuentes = armado.GetProperty("archivos").EnumerateObject().Where(a => a.Name.EndsWith(".ttf", StringComparison.Ordinal)).Select(a => a.Name["fuentes/".Length..]);
+            Assert.Equal(fuentes.Order(StringComparer.Ordinal), PlantillaPdfme.Letras.Values.Order(StringComparer.Ordinal));
+
+            // Los tipos de la entrada del paquete: { 'Texto': text, … 'QR': barcodes.qrcode }
+            var plugins = Regex.Match(File.ReadAllText(Herramienta("entrada.js")), @"const plugins = \{(?<c>.*?)\};", RegexOptions.Singleline).Groups["c"].Value;
+            var tipos = Regex.Matches(plugins, @"':\s*(?:barcodes\.)?(?<t>\w+)").Select(m => m.Groups["t"].Value);
+            Assert.Equal(tipos.Order(StringComparer.Ordinal), PlantillaPdfme.TiposPermitidos.Order(StringComparer.Ordinal));
         }
 
         [Fact]

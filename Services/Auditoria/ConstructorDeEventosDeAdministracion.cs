@@ -98,6 +98,16 @@ namespace eGestion360Web.Services.Auditoria
             });
 
         /// <summary>
+        /// Un cambio en un reporte (ADR-031, RP15). Lo pide el servicio de gestión de reportes, que lo guarda en la misma transacción: del reporte
+        /// global queda en la plataforma y del propio de una empresa, en su tenant.
+        /// </summary>
+        public IReadOnlyList<object> Reporte(string tipo, Models.Reportes.Reporte r, Dictionary<string, object?> detalle)
+        {
+            detalle["reporte"] = r.Codigo;
+            return Crear(tipo, "reporte", r.IdReporte.ToString(), r.IdTenant, null, detalle);
+        }
+
+        /// <summary>
         /// El cambio de estado de un suscriptor, con quién y por qué. El motivo lo escribe el operador: se guarda porque es parte del hecho
         /// (D80), con los correos enmascarados.
         /// </summary>
