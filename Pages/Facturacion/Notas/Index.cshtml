@@ -1,4 +1,5 @@
 @page
+@using eGestion360Web.Services.Facturacion
 @model eGestion360Web.Pages.Facturacion.Notas.IndexModel
 @{
     ViewData["Title"] = "Notas de crédito/débito";
@@ -16,7 +17,7 @@
     <div class="d-flex justify-content-between align-items-start mb-4">
         <div>
             <h2 class="mb-1"><i class="fas fa-file-medical me-2"></i>Notas de crédito / débito</h2>
-            <p class="text-muted mb-0">Documentos que ajustan el saldo de facturas emitidas</p>
+            <p class="text-muted mb-0">Documentos fiscales que corrigen facturas emitidas, con sus propias líneas y su número</p>
         </div>
         <div class="d-flex gap-2">
             <a asp-page="Create" asp-route-tipo="credito" class="btn btn-success">
@@ -61,19 +62,20 @@
                             <th>Factura origen</th>
                             <th>Motivo</th>
                             <th class="text-end">Monto</th>
+                            <th class="text-end">A favor del cliente</th>
                         </tr>
                     </thead>
                     <tbody>
                         @if (!Model.Notas.Any())
                         {
-                            <tr><td colspan="7" class="text-center text-muted py-4">Sin notas registradas.</td></tr>
+                            <tr><td colspan="8" class="text-center text-muted py-4">Sin notas registradas.</td></tr>
                         }
                         else
                         {
                             foreach (var n in Model.Notas)
                             {
                                 <tr>
-                                    <td><code>@n.Serie-@(n.Numero?.ToString("D6"))</code></td>
+                                    <td><a asp-page="Details" asp-route-id="@n.IdNota"><code>@NumeracionFiscal.Visible(n.Serie, n.Numero)</code></a></td>
                                     <td>
                                         @if (n.Tipo == "credito") { <span class="badge bg-success">CRÉDITO</span> }
                                         else { <span class="badge bg-warning text-dark">DÉBITO</span> }
@@ -88,6 +90,13 @@
                                     <td><small>@n.Motivo</small></td>
                                     <td class="text-end fw-bold @(n.Tipo == "credito" ? "text-success" : "text-warning")">
                                         @(n.Tipo == "credito" ? "-" : "+")@n.Monto.ToString("N2") @n.Moneda
+                                    </td>
+                                    <td class="text-end">
+                                        @if (n.Tipo == "credito" && n.SaldoFavor > 0m)
+                                        {
+                                            <a asp-page="Aplicar" asp-route-id="@n.IdNota">@n.SaldoFavor.ToString("N2") @n.Moneda</a>
+                                        }
+                                        else { <span class="text-muted">—</span> }
                                     </td>
                                 </tr>
                             }

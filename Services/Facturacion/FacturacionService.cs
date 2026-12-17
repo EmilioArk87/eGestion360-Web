@@ -1,4 +1,3 @@
-using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using eGestion360Web.Data;
 using eGestion360Web.Models.Catalogos;
@@ -224,7 +223,7 @@ namespace eGestion360Web.Services.Facturacion
                 CaiNumero        = reserva.Autorizacion!.Cai,
                 IdAutorizacion   = reserva.Autorizacion.IdAutorizacion,
                 NumeroFiscal     = reserva.NumeroFiscal,
-                DatosFiscales    = CopiaDeDatosFiscales(emisor!, reserva),
+                DatosFiscales    = CopiaDeDatosFiscales.Crear(emisor!, reserva),
                 IdCliente        = input.IdCliente,
                 TipoAdquirente          = adquirente.Tipo,
                 AdquirenteNombre        = adquirente.Nombre,
@@ -325,47 +324,6 @@ namespace eGestion360Web.Services.Facturacion
             return new EmitirFacturaResult(true, factura.IdFactura, factura.Serie, factura.Numero, Array.Empty<string>());
         }
 
-        /// <summary>
-        /// Lo que se imprime junto al número, tal como está hoy: la factura lo conserva aunque después cambien los datos del
-        /// emisor, el establecimiento o la autorización.
-        /// </summary>
-        private static string CopiaDeDatosFiscales(FiscalDatosEmisor emisor, NumeroReservado reserva)
-        {
-            var autorizacion = reserva.Autorizacion!;
-            var punto = reserva.Punto!;
-            var establecimiento = punto.Establecimiento;
-
-            return JsonSerializer.Serialize(new
-            {
-                version = 1,
-                emisor = new
-                {
-                    rtn = emisor.Rtn,
-                    razonSocial = emisor.RazonSocial,
-                    nombreComercial = emisor.NombreComercial,
-                    direccion = emisor.Direccion,
-                    telefono = emisor.Telefono,
-                    correo = emisor.Correo
-                },
-                establecimiento = new
-                {
-                    codigo = establecimiento.Codigo,
-                    nombre = establecimiento.Nombre,
-                    direccion = establecimiento.Direccion,
-                    telefono = establecimiento.Telefono
-                },
-                puntoEmision = new { codigo = punto.Codigo, nombre = punto.Nombre, tipo = punto.Tipo },
-                autorizacion = new
-                {
-                    cai = autorizacion.Cai,
-                    modalidad = autorizacion.Modalidad,
-                    rangoInicial = NumeracionFiscal.Componer(reserva.Prefijo, autorizacion.RangoInicial),
-                    rangoFinal = NumeracionFiscal.Componer(reserva.Prefijo, autorizacion.RangoFinal),
-                    fechaLimiteEmision = autorizacion.FechaLimiteEmision.ToString("yyyy-MM-dd")
-                }
-            });
-        }
-
         // ──────────────────────────────────────────────────────────────────
         //  ANULAR
         // ──────────────────────────────────────────────────────────────────
@@ -389,6 +347,12 @@ namespace eGestion360Web.Services.Facturacion
 
             if (factura.Estado == FacturaEstado.ParcialmentePagada || factura.Estado == FacturaEstado.Pagada)
                 return new AnularFacturaResult(false, new[] { "No se puede anular: la factura ya tiene pagos aplicados. Emita una nota de crédito en su lugar." });
+
+            // Una factura con notas ya es parte de otros documentos fiscales: se corrige con otra nota, no se anula.
+            var tieneNotas = await _db.Notas.AnyAsync(n => n.IdFacturaOrigen == factura.IdFactura && n.IdEmpresa == input.IdEmpresa
+                                                           && !n.Eliminado && n.Estado == "emitida", ct);
+            if (tieneNotas)
+                return new AnularFacturaResult(false, new[] { "No se puede anular: la factura tiene notas de crédito o de débito emitidas." });
 
             var now = DateTime.UtcNow;
             factura.Estado            = FacturaEstado.Anulada;

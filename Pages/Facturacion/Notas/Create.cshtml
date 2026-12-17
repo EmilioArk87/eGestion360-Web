@@ -1,11 +1,15 @@
 @page
+@using eGestion360Web.Models.Facturacion
+@using eGestion360Web.Services.Facturacion
 @model eGestion360Web.Pages.Facturacion.Notas.CreateModel
 @{
-    var esNC = Model.Tipo == "credito";
+    var esNC = Model.EsCredito;
+    var f = Model.Factura;
     ViewData["Title"] = esNC ? "Nueva Nota de Crédito" : "Nueva Nota de Débito";
+    string Num(decimal valor) => valor.ToString("0.####", System.Globalization.CultureInfo.InvariantCulture);
 }
 
-<div class="container">
+<div class="container-fluid">
     <nav aria-label="breadcrumb">
         <ol class="breadcrumb">
             <li class="breadcrumb-item"><a asp-page="/MainMenu">Menú</a></li>
@@ -27,89 +31,471 @@
     <partial name="_AvisoNoFiscal" />
 
     <div class="alert @(esNC ? "alert-success" : "alert-warning")">
+        <i class="fas fa-info-circle me-2"></i>
         @if (esNC)
         {
             <text>
-                <i class="fas fa-info-circle me-2"></i>
-                <strong>Nota de crédito</strong>: reduce el saldo pendiente de la factura origen.
-                Equivale a una devolución o ajuste a favor del cliente. No puede superar el saldo de la factura.
+                <strong>Nota de crédito</strong>: acredita una devolución, un descuento o una corrección de una factura, línea por línea.
+                No cambia la factura: primero baja lo que el cliente todavía debe de ella y, si ya la había pagado, lo que sobra
+                queda <strong>a favor del cliente</strong> para aplicarlo a otras facturas.
             </text>
         }
         else
         {
             <text>
-                <i class="fas fa-info-circle me-2"></i>
-                <strong>Nota de débito</strong>: aumenta el saldo a cobrar al cliente sobre una factura existente.
-                Útil para intereses, recargos o ajustes en contra del cliente.
+                <strong>Nota de débito</strong>: cobra algo más sobre una factura (intereses, recargos, ajustes). No cambia la
+                factura: se suma a lo que el cliente debe de ella.
             </text>
         }
     </div>
 
-    <form method="post" asp-route-tipo="@Model.Tipo">
-        <div asp-validation-summary="All" class="alert alert-danger" style="display: @(ViewData.ModelState.ErrorCount > 0 ? "block" : "none")"></div>
+    <div asp-validation-summary="All" class="alert alert-danger" style="display: @(ViewData.ModelState.ErrorCount > 0 ? "block" : "none")"></div>
 
-        <div class="card border-0 shadow-sm">
+    @if (f is null)
+    {
+        @* ── Paso 1: elegir la factura ─────────────────────────────────────── *@
+        <form method="get" class="card border-0 shadow-sm">
+            <div class="card-header bg-light"><strong>1. Factura que se corrige</strong></div>
             <div class="card-body">
-                <div class="row g-3">
-                    <div class="col-md-7">
-                        <label class="form-label">Factura origen</label>
-                        <select asp-for="Input.IdFacturaOrigen" id="sel-factura" class="form-select" required>
+                <input type="hidden" name="tipo" value="@Model.Tipo" />
+                <div class="row g-3 align-items-end">
+                    <div class="col-md-9">
+                        <label class="form-label" for="sel-factura">Factura de origen</label>
+                        <select id="sel-factura" name="idFactura" class="form-select" required>
                             <option value="">— Seleccionar factura —</option>
-                            @foreach (var f in Model.FacturasDisponibles)
+                            @foreach (var o in Model.FacturasDisponibles)
                             {
-                                <option value="@f.Id" data-saldo="@f.Saldo" data-total="@f.Total" data-moneda="@f.Moneda">@f.Display</option>
+                                <option value="@o.Id">@o.Display</option>
                             }
                         </select>
-                        <small class="text-muted" id="info-factura">Seleccione una factura para ver su saldo.</small>
-                    </div>
-                    <div class="col-md-2">
-                        <label class="form-label">Fecha</label>
-                        <input asp-for="Input.FechaEmision" type="date" class="form-control" required />
                     </div>
                     <div class="col-md-3">
-                        <label class="form-label">Serie</label>
-                        <input asp-for="Input.Serie" class="form-control" maxlength="20" />
-                    </div>
-
-                    <div class="col-md-4">
-                        <label class="form-label">Monto</label>
-                        <input asp-for="Input.Monto" type="number" step="0.01" min="0.01" class="form-control" required />
-                    </div>
-                    <div class="col-md-8">
-                        <label class="form-label">Motivo</label>
-                        <input asp-for="Input.Motivo" class="form-control" maxlength="500" required />
-                    </div>
-
-                    <div class="col-12">
-                        <label class="form-label">Observaciones</label>
-                        <textarea asp-for="Input.Observaciones" class="form-control" rows="2" maxlength="500"></textarea>
+                        <button type="submit" class="btn @(esNC ? "btn-success" : "btn-warning") w-100">
+                            Continuar <i class="fas fa-arrow-right ms-2"></i>
+                        </button>
                     </div>
                 </div>
             </div>
-        </div>
+        </form>
+    }
+    else
+    {
+        <form method="post" asp-route-tipo="@Model.Tipo" id="frm-nota"
+              data-saldo="@Num(f.Saldo)" data-cobrado="@Num(f.CobradoNeto)" data-exonerado="@(f.Exonerado ? "1" : "0")">
+            <input type="hidden" name="IdFactura" value="@f.Id" />
 
-        <div class="d-flex justify-content-end gap-2 mt-3 mb-4">
-            <a asp-page="Index" class="btn btn-outline-secondary">Cancelar</a>
-            <button type="submit" class="btn @(esNC ? "btn-success" : "btn-warning")">
-                <i class="fas @(esNC ? "fa-minus-circle" : "fa-plus-circle") me-2"></i>
-                Emitir nota de @Model.Tipo
-            </button>
-        </div>
-    </form>
+            @* ── La factura ────────────────────────────────────────────────── *@
+            <div class="card border-0 shadow-sm mb-3">
+                <div class="card-header bg-light d-flex justify-content-between">
+                    <strong>Factura que se corrige</strong>
+                    <a asp-page="Create" asp-route-tipo="@Model.Tipo" class="small">Elegir otra factura</a>
+                </div>
+                <div class="card-body">
+                    <div class="row g-2 small">
+                        <div class="col-md-3"><span class="text-muted">Factura</span><br /><strong class="font-monospace">@f.Numero</strong></div>
+                        <div class="col-md-3"><span class="text-muted">Cliente</span><br />@f.Cliente</div>
+                        <div class="col-md-2"><span class="text-muted">Fecha · venta</span><br />@f.Fecha.ToString("dd/MM/yyyy") · @f.TipoVenta</div>
+                        <div class="col-md-2"><span class="text-muted">Total</span><br />@f.Total.ToString("N2") @f.Moneda</div>
+                        <div class="col-md-2"><span class="text-muted">Debe hoy</span><br /><strong>@f.Saldo.ToString("N2") @f.Moneda</strong></div>
+                    </div>
+                    @if (f.AcreditadoPrevio > 0m)
+                    {
+                        <div class="small text-muted mt-2">Ya se acreditó @f.AcreditadoPrevio.ToString("N2") @f.Moneda con notas de crédito anteriores.</div>
+                    }
+                </div>
+            </div>
+
+            @* ── Numeración fiscal ─────────────────────────────────────────── *@
+            @if (Model.FaltaParaEmitir != null)
+            {
+                <div class="alert alert-warning" role="alert" id="falta-para-emitir">
+                    @Model.FaltaParaEmitir No se puede emitir hasta completarlo.
+                    <a asp-page="/Facturacion/Fiscal/Index" class="alert-link">Abrir Configuración fiscal</a>
+                </div>
+            }
+            <div class="card border-0 shadow-sm mb-3">
+                <div class="card-header bg-light"><strong>Numeración fiscal</strong></div>
+                <div class="card-body">
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label asp-for="Input.IdPuntoEmision" class="form-label">Punto de emisión</label>
+                            <select asp-for="Input.IdPuntoEmision" id="puntoEmision" class="form-select" required>
+                                <option value="">— Seleccionar —</option>
+                                @foreach (var p in Model.Puntos)
+                                {
+                                    <option value="@p.IdPuntoEmision">@p.Nombre</option>
+                                }
+                            </select>
+                        </div>
+                        <div class="col-md-4 d-none" id="div-numeroImpreso">
+                            <label asp-for="Input.NumeroImpreso" class="form-label">Número del formulario</label>
+                            <div class="input-group">
+                                <span class="input-group-text font-monospace" id="prefijoImpreso"></span>
+                                <input asp-for="Input.NumeroImpreso" id="numeroImpreso" type="number" min="1" max="99999999" class="form-control" autocomplete="off" />
+                            </div>
+                        </div>
+                        <div class="col-12 small" id="info-cai" aria-live="polite"></div>
+                        <div class="col-12 d-none" id="avisos-cai"><div class="alert alert-warning py-2 mb-0" role="status"></div></div>
+                    </div>
+                </div>
+            </div>
+
+            @* ── Datos de la nota ──────────────────────────────────────────── *@
+            <div class="card border-0 shadow-sm mb-3">
+                <div class="card-header bg-light"><strong>Datos de la nota</strong></div>
+                <div class="card-body">
+                    <div class="row g-3">
+                        <div class="col-md-2">
+                            <label asp-for="Input.FechaEmision" class="form-label">Fecha</label>
+                            <input asp-for="Input.FechaEmision" type="date" class="form-control" required />
+                        </div>
+                        <div class="col-md-10">
+                            <label asp-for="Input.Motivo" class="form-label">Motivo <span class="text-danger">*</span></label>
+                            <input asp-for="Input.Motivo" class="form-control" maxlength="500" required
+                                   placeholder="@(esNC ? "Por ejemplo: devolución de mercadería dañada" : "Por ejemplo: intereses por mora")" />
+                        </div>
+                        <div class="col-12">
+                            <label asp-for="Input.Observaciones" class="form-label">Observaciones</label>
+                            <textarea asp-for="Input.Observaciones" class="form-control" rows="2" maxlength="500"></textarea>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            @if (esNC)
+            {
+                @* ── Quien recibe la nota ──────────────────────────────────── *@
+                <div class="card border-0 shadow-sm mb-3">
+                    <div class="card-header bg-light"><strong>Quien recibe la nota de crédito</strong></div>
+                    <div class="card-body">
+                        <div class="row g-3">
+                            <div class="col-md-5">
+                                <label asp-for="Input.ReceptorNombre" class="form-label">Nombre <span class="text-danger">*</span></label>
+                                <input asp-for="Input.ReceptorNombre" class="form-control" maxlength="200" required />
+                            </div>
+                            <div class="col-md-3">
+                                <label asp-for="Input.ReceptorTipoDocumento" class="form-label">Documento</label>
+                                <select asp-for="Input.ReceptorTipoDocumento" class="form-select">
+                                    <option value="">—</option>
+                                    <option value="RTN">RTN</option>
+                                    <option value="DNI">DNI</option>
+                                    <option value="PASAPORTE">Pasaporte</option>
+                                    <option value="CARNE_RESIDENTE">Carné de residente</option>
+                                </select>
+                            </div>
+                            <div class="col-md-4">
+                                <label asp-for="Input.ReceptorDocumento" class="form-label">Número de documento</label>
+                                <input asp-for="Input.ReceptorDocumento" class="form-control" maxlength="50" />
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                @* ── Líneas de la factura ──────────────────────────────────── *@
+                <div class="card border-0 shadow-sm mb-3">
+                    <div class="card-header bg-light">
+                        <strong>Qué se acredita</strong>
+                        <span class="small text-muted ms-2">Escriba la cantidad devuelta de cada línea (el importe se calcula solo y se puede ajustar para una rebaja de precio).</span>
+                    </div>
+                    <div class="card-body p-0">
+                        <div class="table-responsive">
+                            <table class="table table-sm align-middle mb-0" id="tbl-credito">
+                                <thead class="table-light small">
+                                    <tr>
+                                        <th>#</th>
+                                        <th>Descripción</th>
+                                        <th class="text-end">Facturado</th>
+                                        <th class="text-end">Disponible</th>
+                                        <th style="width: 9rem">Cantidad</th>
+                                        <th style="width: 10rem">Importe (sin ISV)</th>
+                                        <th class="text-end">ISV</th>
+                                        <th class="text-end">Total</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @for (var i = 0; i < f.Lineas.Count; i++)
+                                    {
+                                        var l = f.Lineas[i];
+                                        var agotada = l.CantidadRestante <= 0m && l.BaseRestante <= 0m;
+                                        var enviado = Model.Input.Credito.FirstOrDefault(c => c.IdFacturaDetalle == l.IdFacturaDetalle);
+                                        <tr data-linea
+                                            data-cant-origen="@Num(l.Cantidad)" data-cant-restante="@Num(l.CantidadRestante)"
+                                            data-base-origen="@Num(l.BaseImponible)" data-base-restante="@Num(l.BaseRestante)"
+                                            data-isv-restante="@Num(l.IsvRestante)" data-tasa="@Num(l.Tasa)">
+                                            <td>@l.NumeroLinea</td>
+                                            <td>
+                                                @l.Descripcion
+                                                <div class="small text-muted">@l.PrecioUnitario.ToString("N2") c/u@(l.Tasa > 0m ? $" · ISV {l.Tasa:0.##} %" : $" · {l.Clase}")</div>
+                                            </td>
+                                            <td class="text-end">@l.Cantidad.ToString("0.####") · @l.BaseImponible.ToString("N2")</td>
+                                            <td class="text-end">
+                                                @if (agotada) { <span class="text-muted">ya acreditada</span> }
+                                                else { <text>@l.CantidadRestante.ToString("0.####") · @l.BaseRestante.ToString("N2")</text> }
+                                            </td>
+                                            <td>
+                                                <input type="hidden" name="Input.Credito[@i].IdFacturaDetalle" value="@l.IdFacturaDetalle" />
+                                                <input type="number" name="Input.Credito[@i].Cantidad" class="form-control form-control-sm cantidad"
+                                                       min="0" max="@Num(l.CantidadRestante)" step="any" value="@(enviado is { Cantidad: > 0m } ? Num(enviado.Cantidad.Value) : "")"
+                                                       readonly="@agotada" aria-label="Cantidad de la línea @l.NumeroLinea" />
+                                            </td>
+                                            <td>
+                                                <input type="number" name="Input.Credito[@i].Importe" class="form-control form-control-sm importe"
+                                                       min="0" max="@Num(l.BaseRestante)" step="0.01" value="@(enviado?.Importe is > 0m ? Num(enviado.Importe.Value) : "")"
+                                                       readonly="@agotada" aria-label="Importe de la línea @l.NumeroLinea" />
+                                            </td>
+                                            <td class="text-end isv-linea">0.00</td>
+                                            <td class="text-end total-linea">0.00</td>
+                                        </tr>
+                                    }
+                                </tbody>
+                                <tfoot class="table-light">
+                                    <tr>
+                                        <th colspan="5" class="text-end">Importe sin ISV</th>
+                                        <th class="text-end" id="tot-base">0.00</th>
+                                        <th class="text-end" id="tot-isv">0.00</th>
+                                        <th class="text-end" id="tot-total">0.00</th>
+                                    </tr>
+                                </tfoot>
+                            </table>
+                        </div>
+                    </div>
+                    <div class="card-footer small" id="reparto" aria-live="polite"></div>
+                </div>
+            }
+            else
+            {
+                @* ── Líneas de la nota de débito ───────────────────────────── *@
+                <div class="card border-0 shadow-sm mb-3">
+                    <div class="card-header bg-light d-flex justify-content-between">
+                        <strong>Qué se cobra</strong>
+                        <button type="button" class="btn btn-sm btn-outline-primary" id="btn-agregar"><i class="fas fa-plus me-1"></i>Agregar línea</button>
+                    </div>
+                    @if (f.Exonerado)
+                    {
+                        <div class="card-body py-2 small text-muted">El comprador de la factura está exonerado: la nota no cobra ISV.</div>
+                    }
+                    <div class="card-body p-0">
+                        <div class="table-responsive">
+                            <table class="table table-sm align-middle mb-0" id="tbl-debito">
+                                <thead class="table-light small">
+                                    <tr>
+                                        <th>Descripción</th>
+                                        <th style="width: 8rem">Cantidad</th>
+                                        <th style="width: 10rem">Precio</th>
+                                        <th style="width: 14rem">Impuesto</th>
+                                        <th class="text-end">ISV</th>
+                                        <th class="text-end">Total</th>
+                                        <th></th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @for (var i = 0; i < Model.Input.Debito.Count; i++)
+                                    {
+                                        var d = Model.Input.Debito[i];
+                                        <tr data-linea-debito>
+                                            <td><input type="text" name="Input.Debito[@i].Descripcion" class="form-control form-control-sm" maxlength="300" value="@d.Descripcion" aria-label="Descripción" /></td>
+                                            <td><input type="number" name="Input.Debito[@i].Cantidad" class="form-control form-control-sm cantidad" min="0" step="any" value="@(d.Cantidad is > 0m ? Num(d.Cantidad.Value) : "")" aria-label="Cantidad" /></td>
+                                            <td><input type="number" name="Input.Debito[@i].PrecioUnitario" class="form-control form-control-sm precio" min="0" step="any" value="@(d.PrecioUnitario is not null ? Num(d.PrecioUnitario.Value) : "")" aria-label="Precio" /></td>
+                                            <td>
+                                                <select name="Input.Debito[@i].IdImpuesto" class="form-select form-select-sm impuesto" aria-label="Impuesto">
+                                                    <option value="">— Impuesto —</option>
+                                                    @foreach (var imp in Model.Impuestos)
+                                                    {
+                                                        <option value="@imp.Id" data-tasa="@CreateModel.Tasa(imp.Tasa)" selected="@(d.IdImpuesto == imp.Id)">@imp.Nombre (@CreateModel.Tasa(imp.Tasa)%)</option>
+                                                    }
+                                                </select>
+                                            </td>
+                                            <td class="text-end isv-linea">0.00</td>
+                                            <td class="text-end total-linea">0.00</td>
+                                            <td><button type="button" class="btn btn-sm btn-outline-danger btn-quitar" aria-label="Quitar la línea"><i class="fas fa-times"></i></button></td>
+                                        </tr>
+                                    }
+                                </tbody>
+                                <tfoot class="table-light">
+                                    <tr>
+                                        <th colspan="4" class="text-end">ISV · Total</th>
+                                        <th class="text-end" id="tot-isv">0.00</th>
+                                        <th class="text-end" id="tot-total">0.00</th>
+                                        <th></th>
+                                    </tr>
+                                    <tr><td colspan="7" class="text-end small text-muted">Importe sin ISV: <span id="tot-base">0.00</span></td></tr>
+                                </tfoot>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            }
+
+            <div class="d-flex justify-content-end gap-2 mt-3 mb-4">
+                <a asp-page="Index" class="btn btn-outline-secondary">Cancelar</a>
+                <button type="submit" class="btn @(esNC ? "btn-success" : "btn-warning")" id="btn-emitir" disabled="@(Model.FaltaParaEmitir != null)">
+                    <i class="fas @(esNC ? "fa-minus-circle" : "fa-plus-circle") me-2"></i>
+                    Emitir nota de @Model.Tipo
+                </button>
+            </div>
+        </form>
+    }
 </div>
 
 @section Scripts {
     <partial name="_ValidationScriptsPartial" />
-    <script>
-        const sel = document.getElementById('sel-factura');
-        const info = document.getElementById('info-factura');
-        sel.addEventListener('change', () => {
-            const opt = sel.options[sel.selectedIndex];
-            if (!opt.value) { info.textContent = 'Seleccione una factura para ver su saldo.'; return; }
-            const saldo = parseFloat(opt.dataset.saldo || '0');
-            const total = parseFloat(opt.dataset.total || '0');
-            const mon = opt.dataset.moneda || '';
-            info.innerHTML = `<strong>Total:</strong> ${total.toFixed(2)} ${mon} · <strong>Saldo pendiente:</strong> ${saldo.toFixed(2)} ${mon}`;
-        });
-    </script>
+    @if (f is not null)
+    {
+        <script>
+            const r2 = v => Math.round((v + Number.EPSILON) * 100) / 100;
+            const num = el => { const v = parseFloat(el.value); return isNaN(v) ? 0 : v; };
+            const fmt = v => v.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+            const formulario = document.getElementById('frm-nota');
+
+            // ── Punto de emisión: qué número y qué CAI le tocan (lo decide el servidor; aquí solo se muestra) ──
+            const PUNTOS = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.Puntos));
+            function mostrarPunto() {
+                const punto = PUNTOS.find(p => String(p.IdPuntoEmision) === document.getElementById('puntoEmision').value);
+                const imprenta = !!punto && punto.Modalidad === 'imprenta';
+                const numero = document.getElementById('numeroImpreso');
+                document.getElementById('div-numeroImpreso').classList.toggle('d-none', !imprenta);
+                numero.required = imprenta;
+                numero.disabled = !imprenta;
+                document.getElementById('prefijoImpreso').textContent = punto ? punto.Prefijo + '-' : '';
+
+                const info = document.getElementById('info-cai');
+                const avisos = document.getElementById('avisos-cai');
+                info.textContent = '';
+                avisos.classList.add('d-none');
+                if (!punto) return;
+
+                const correlativo = String(punto.Proximo).padStart(8, '0');
+                const limite = punto.FechaLimite.split('-').reverse().join('/');
+                const lineas = [
+                    imprenta ? `Imprenta: escriba el número impreso en el formulario. El que sigue es ${correlativo}.`
+                             : `Autoimpresor: el sistema asignará el ${punto.Prefijo}-${correlativo}.`,
+                    `CAI ${punto.Cai} · Fecha límite ${limite} · Quedan ${punto.Restantes} números.`
+                ];
+                lineas.forEach(texto => { const div = document.createElement('div'); div.textContent = texto; info.appendChild(div); });
+
+                const textos = punto.Vencida
+                    ? [`Este CAI ya venció: solo puede cargar formularios con fecha hasta el ${limite}.`]
+                    : punto.Avisos;
+                if (textos.length) {
+                    avisos.firstElementChild.textContent = textos.join(' ');
+                    avisos.classList.remove('d-none');
+                }
+            }
+            document.getElementById('puntoEmision').addEventListener('change', () => {
+                document.getElementById('numeroImpreso').value = '';
+                mostrarPunto();
+            });
+            mostrarPunto();
+
+            @if (esNC)
+            {
+                <text>
+                // ── Nota de crédito: la vista previa repite las reglas del servidor (CalculoDeNota); él decide ──
+                const filas = [...document.querySelectorAll('tr[data-linea]')];
+                const saldo = parseFloat(formulario.dataset.saldo);
+                const cobrado = parseFloat(formulario.dataset.cobrado);
+
+                function isvDe(fila, importe) {
+                    const tasa = parseFloat(fila.dataset.tasa), baseResto = parseFloat(fila.dataset.baseRestante);
+                    const isvResto = parseFloat(fila.dataset.isvRestante);
+                    if (!(importe > 0)) return 0;
+                    const isv = Math.abs(importe - baseResto) < 0.005 ? isvResto : r2(importe * tasa / 100);
+                    return Math.max(0, Math.min(isv, isvResto));
+                }
+
+                function recalcular() {
+                    let base = 0, isv = 0;
+                    filas.forEach(fila => {
+                        const importe = num(fila.querySelector('.importe'));
+                        const i = isvDe(fila, importe);
+                        fila.querySelector('.isv-linea').textContent = fmt(i);
+                        fila.querySelector('.total-linea').textContent = fmt(importe + i);
+                        base += importe; isv += i;
+                    });
+                    base = r2(base); isv = r2(isv);
+                    const total = r2(base + isv);
+                    document.getElementById('tot-base').textContent = fmt(base);
+                    document.getElementById('tot-isv').textContent = fmt(isv);
+                    document.getElementById('tot-total').textContent = fmt(total);
+
+                    const aplicado = Math.min(total, Math.max(0, saldo));
+                    const aFavor = Math.min(total - aplicado, Math.max(0, cobrado));
+                    const reparto = document.getElementById('reparto');
+                    reparto.textContent = !(total > 0) ? '' :
+                        `Al emitir (estimado): baja lo que la factura debe en ${fmt(aplicado)}` +
+                        (aFavor > 0 ? ` y quedan ${fmt(aFavor)} a favor del cliente.` : '.');
+                }
+
+                filas.forEach(fila => {
+                    const cantidad = fila.querySelector('.cantidad'), importe = fila.querySelector('.importe');
+                    importe.dataset.manual = importe.value ? '1' : '';
+                    importe.addEventListener('input', () => { importe.dataset.manual = '1'; recalcular(); });
+                    cantidad.addEventListener('input', () => {
+                        if (importe.dataset.manual !== '1' || !importe.value) {
+                            const c = num(cantidad), cantOrigen = parseFloat(fila.dataset.cantOrigen);
+                            const cantResto = parseFloat(fila.dataset.cantRestante), baseOrigen = parseFloat(fila.dataset.baseOrigen);
+                            const baseResto = parseFloat(fila.dataset.baseRestante);
+                            const calculado = !(c > 0) ? 0 : (Math.abs(c - cantResto) < 0.00005 ? baseResto : Math.min(r2(baseOrigen * c / cantOrigen), baseResto));
+                            importe.value = calculado > 0 ? calculado.toFixed(2) : '';
+                            importe.dataset.manual = '';
+                        }
+                        recalcular();
+                    });
+                });
+                recalcular();
+                </text>
+            }
+            else
+            {
+                <text>
+                // ── Nota de débito: líneas libres ──
+                const cuerpo = document.querySelector('#tbl-debito tbody');
+                const exonerado = formulario.dataset.exonerado === '1';
+
+                function reindexar() {
+                    [...cuerpo.querySelectorAll('tr[data-linea-debito]')].forEach((fila, i) => {
+                        fila.querySelectorAll('[name^="Input.Debito["]').forEach(campo => {
+                            campo.name = campo.name.replace(/Input\.Debito\[\d+\]/, `Input.Debito[${i}]`);
+                        });
+                    });
+                }
+
+                function recalcular() {
+                    let base = 0, isv = 0;
+                    cuerpo.querySelectorAll('tr[data-linea-debito]').forEach(fila => {
+                        const b = r2(num(fila.querySelector('.cantidad')) * num(fila.querySelector('.precio')));
+                        const opcion = fila.querySelector('.impuesto').selectedOptions[0];
+                        const tasa = opcion && opcion.dataset.tasa ? parseFloat(opcion.dataset.tasa) : 0;
+                        const i = exonerado ? 0 : r2(b * tasa / 100);
+                        fila.querySelector('.isv-linea').textContent = fmt(i);
+                        fila.querySelector('.total-linea').textContent = fmt(b + i);
+                        base += b; isv += i;
+                    });
+                    document.getElementById('tot-base').textContent = fmt(r2(base));
+                    document.getElementById('tot-isv').textContent = fmt(r2(isv));
+                    document.getElementById('tot-total').textContent = fmt(r2(base + isv));
+                }
+
+                cuerpo.addEventListener('input', recalcular);
+                cuerpo.addEventListener('change', recalcular);
+                cuerpo.addEventListener('click', e => {
+                    const quitar = e.target.closest('.btn-quitar');
+                    if (!quitar) return;
+                    if (cuerpo.querySelectorAll('tr[data-linea-debito]').length > 1) quitar.closest('tr').remove();
+                    reindexar(); recalcular();
+                });
+                document.getElementById('btn-agregar').addEventListener('click', () => {
+                    const molde = cuerpo.querySelector('tr[data-linea-debito]').cloneNode(true);
+                    molde.querySelectorAll('input').forEach(c => { c.value = ''; });
+                    molde.querySelector('.cantidad').value = '1';
+                    molde.querySelector('select').selectedIndex = 0;
+                    cuerpo.appendChild(molde);
+                    reindexar(); recalcular();
+                });
+                formulario.addEventListener('submit', reindexar);
+                recalcular();
+                </text>
+            }
+        </script>
+    }
 }

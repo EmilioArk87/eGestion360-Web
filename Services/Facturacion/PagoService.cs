@@ -337,12 +337,24 @@ namespace eGestion360Web.Services.Facturacion
                 .Where(f => idsFac.Contains(f.IdFactura) && f.IdEmpresa == input.IdEmpresa)
                 .ToDictionaryAsync(f => f.IdFactura, ct);
 
-            foreach (var ap in pago.Aplicaciones)
+            // Si una nota de crédito de esa factura dejó dinero a favor del cliente, ese dinero salió de lo que este pago cobró:
+            // anular el pago lo dejaría a favor sin que se hubiera cobrado. Primero se resuelve la nota.
+            var facturasConFavor = await _db.Notas.AsNoTracking()
+                .Where(n => idsFac.Contains(n.IdFacturaOrigen) && n.IdEmpresa == input.IdEmpresa && n.Tipo == NotaTipo.Credito
+                            && n.Estado == "emitida" && !n.Eliminado && n.SaldoFavorInicial > 0m)
+                .Select(n => n.IdFacturaOrigen)
+                .Distinct()
+                .ToListAsync(ct);
+            if (facturasConFavor.Count > 0)
+                return new AnularPagoResult(false, new[]
+                {
+                    "No se puede anular el pago: una nota de crédito de una de sus facturas dejó saldo a favor del cliente con lo que este pago cobró."
+                });
+
+            // El saldo se recalcula con todo lo que mueve la factura (pagos, notas), sin las aplicaciones de este pago.
+            foreach (var fac in facturas.Values)
             {
-                if (!facturas.TryGetValue(ap.IdFactura, out var fac)) continue;
-                fac.SaldoPendiente += ap.Monto;
-                if (fac.SaldoPendiente >= fac.Total) { fac.SaldoPendiente = fac.Total; fac.Estado = FacturaEstado.Emitida; }
-                else fac.Estado = FacturaEstado.ParcialmentePagada;
+                await SaldoDeFactura.RecalcularAsync(_db, fac, excluirPago: pago.IdPago, ct: ct);
                 fac.ModificadoPor = input.Usuario;
                 fac.FechaModificacion = now;
             }

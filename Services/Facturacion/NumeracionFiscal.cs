@@ -20,6 +20,15 @@ namespace eGestion360Web.Services.Facturacion
             _ => throw new ArgumentOutOfRangeException(nameof(tipoDocumento), tipoDocumento, "Tipo de documento fiscal desconocido.")
         };
 
+        /// <summary>Cómo se llama el documento en los avisos y mensajes.</summary>
+        public static string NombreDelDocumento(string tipoDocumento) => tipoDocumento switch
+        {
+            TipoDocumentoFiscal.Factura     => "factura",
+            TipoDocumentoFiscal.NotaCredito => "nota de crédito",
+            TipoDocumentoFiscal.NotaDebito  => "nota de débito",
+            _ => tipoDocumento
+        };
+
         public static string Prefijo(string establecimiento, string punto, string tipoDocumento)
             => $"{establecimiento}-{punto}-{CodigoDeDocumento(tipoDocumento)}";
 
@@ -29,7 +38,7 @@ namespace eGestion360Web.Services.Facturacion
 
         /// <summary>
         /// Cómo se muestra el número de un documento: con 8 dígitos si salió de un punto de emisión y con 6 los de series libres
-        /// (recibos, notas y las facturas anteriores a la numeración fiscal).
+        /// (recibos y las facturas y notas anteriores a la numeración fiscal).
         /// </summary>
         public static string Visible(string? serie, int? numero)
             => numero is null

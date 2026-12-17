@@ -16,6 +16,9 @@ namespace eGestion360Web.Pages.Facturacion
 
         public Factura? Factura { get; set; }
 
+        /// <summary>Las notas de crédito y de débito que corrigen esta factura (la factura no cambia: las notas la ajustan).</summary>
+        public List<Nota> Notas { get; set; } = new();
+
         public async Task<IActionResult> OnGetAsync(int id)
         {
             if (!AuthHelper.IsAuthenticated(HttpContext)) return RedirectToPage("/Login");
@@ -32,6 +35,11 @@ namespace eGestion360Web.Pages.Facturacion
                 .FirstOrDefaultAsync(f => f.IdFactura == id && f.IdEmpresa == idEmpresa && !f.Eliminado);
 
             if (Factura == null) return RedirectToPage("Index");
+
+            Notas = await _db.Notas.AsNoTracking()
+                .Where(n => n.IdFacturaOrigen == id && n.IdEmpresa == idEmpresa && !n.Eliminado)
+                .OrderBy(n => n.FechaEmision).ThenBy(n => n.IdNota)
+                .ToListAsync();
             return Page();
         }
     }

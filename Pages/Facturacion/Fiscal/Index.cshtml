@@ -12,6 +12,7 @@
         _                            => "bg-dark"
     };
     string Modalidad(string m) => m == ModalidadFiscal.Imprenta ? "Imprenta" : "Autoimpresor";
+    string Documento(string tipo) { var nombre = NumeracionFiscal.NombreDelDocumento(tipo); return char.ToUpperInvariant(nombre[0]) + nombre[1..]; }
 }
 
 <div class="container-fluid">
@@ -149,7 +150,7 @@
                                         var prefijo = NumeracionFiscal.Prefijo(e.Codigo, p.Codigo, a.TipoDocumento);
                                         <tr>
                                             <td class="font-monospace small">@a.Cai</td>
-                                            <td>@(a.TipoDocumento == TipoDocumentoFiscal.Factura ? "Factura" : a.TipoDocumento)</td>
+                                            <td>@Documento(a.TipoDocumento)</td>
                                             <td>@Modalidad(a.Modalidad)</td>
                                             <td class="small">@NumeracionFiscal.Componer(prefijo, a.RangoInicial)<br />@NumeracionFiscal.Componer(prefijo, a.RangoFinal)</td>
                                             <td>@(a.ProximoNumero > a.RangoFinal ? "—" : a.ProximoNumero.ToString("D8"))</td>

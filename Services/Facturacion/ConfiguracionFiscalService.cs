@@ -68,8 +68,9 @@ namespace eGestion360Web.Services.Facturacion
     /// </summary>
     public sealed partial class ConfiguracionFiscalService : IConfiguracionFiscalService
     {
-        /// <summary>Documentos que ya salen con CAI. Las notas de crédito y débito se suman en la fase D del plan fiscal.</summary>
-        public static readonly IReadOnlyList<string> DocumentosHabilitados = new[] { TipoDocumentoFiscal.Factura };
+        /// <summary>Documentos que salen con CAI: la factura y, desde el script 057, las notas de crédito y de débito.</summary>
+        public static readonly IReadOnlyList<string> DocumentosHabilitados =
+            new[] { TipoDocumentoFiscal.Factura, TipoDocumentoFiscal.NotaCredito, TipoDocumentoFiscal.NotaDebito };
 
         private readonly ApplicationDbContext _db;
         private readonly TimeProvider _reloj;
@@ -104,8 +105,17 @@ namespace eGestion360Web.Services.Facturacion
             if (puntosActivos.Count == 0) avisos.Add("No hay ningún punto de emisión activo: sin él no se pueden emitir facturas.");
             foreach (var (e, p) in puntosActivos)
             {
-                var deFacturas = p.Autorizaciones.Where(a => a.TipoDocumento == TipoDocumentoFiscal.Factura).ToList();
-                avisos.AddRange(ReglasDeAutorizacion.Avisos(deFacturas, hoy, $"{e.Codigo}-{p.Codigo}"));
+                foreach (var documento in DocumentosHabilitados)
+                {
+                    var deDocumento = p.Autorizaciones.Where(a => a.TipoDocumento == documento).ToList();
+                    // Una empresa que todavía no emite notas no tiene por qué ver un aviso por no tener su CAI: se avisa de las que ya
+                    // registró (por vencer, por agotarse). Las facturas sí lo exigen siempre.
+                    if (documento != TipoDocumentoFiscal.Factura && deDocumento.Count == 0) continue;
+                    var punto = documento == TipoDocumentoFiscal.Factura
+                        ? $"{e.Codigo}-{p.Codigo}"
+                        : $"{e.Codigo}-{p.Codigo} ({NumeracionFiscal.NombreDelDocumento(documento)})";
+                    avisos.AddRange(ReglasDeAutorizacion.Avisos(deDocumento, hoy, punto));
+                }
             }
 
             return new ResumenFiscal(emisor, establecimientos, anulados, avisos, hoy);

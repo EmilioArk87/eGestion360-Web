@@ -1,0 +1,141 @@
+@page "{id:int}"
+@using eGestion360Web.Services.Facturacion
+@model eGestion360Web.Pages.Facturacion.Notas.AplicarModel
+@{
+    ViewData["Title"] = "Aplicar saldo a favor de la nota";
+}
+
+@if (Model.Nota is null) { return; }
+@{
+    var n = Model.Nota;
+    var numero = NumeracionFiscal.Visible(n.Serie, n.Numero);
+}
+
+<div class="container">
+    <nav aria-label="breadcrumb">
+        <ol class="breadcrumb">
+            <li class="breadcrumb-item"><a asp-page="/MainMenu">Menú</a></li>
+            <li class="breadcrumb-item"><a asp-page="/Facturacion/Index">Facturación</a></li>
+            <li class="breadcrumb-item"><a asp-page="Index">Notas</a></li>
+            <li class="breadcrumb-item"><a asp-page="Details" asp-route-id="@n.IdNota">@numero</a></li>
+            <li class="breadcrumb-item active">Aplicar</li>
+        </ol>
+    </nav>
+
+    <div class="d-flex justify-content-between align-items-start mb-4">
+        <div>
+            <h2 class="mb-1"><i class="fas fa-link me-2"></i>Aplicar saldo a favor</h2>
+            <p class="text-muted mb-0">Nota de crédito @numero · @n.Cliente.RazonSocial</p>
+        </div>
+        <a asp-page="Details" asp-route-id="@n.IdNota" class="btn btn-outline-secondary">
+            <i class="fas fa-arrow-left me-2"></i>Volver
+        </a>
+    </div>
+
+    <div class="alert alert-info">
+        Saldo disponible para aplicar: <strong>@n.SaldoFavor.ToString("N2") @n.Moneda</strong>
+    </div>
+
+    <form method="post">
+        <div asp-validation-summary="All" class="alert alert-danger" style="display: @(ViewData.ModelState.ErrorCount > 0 ? "block" : "none")"></div>
+
+        <div class="card border-0 shadow-sm">
+            <div class="card-header bg-light d-flex justify-content-between align-items-center">
+                <strong>Facturas pendientes del cliente</strong>
+                <span class="badge bg-info" id="info">Aplicado: 0.00 / @n.SaldoFavor.ToString("N2")</span>
+            </div>
+            <div class="card-body p-0">
+                <div class="table-responsive">
+                    <table class="table table-sm mb-0 align-middle">
+                        <thead class="table-light small">
+                            <tr>
+                                <th style="width:40px;"></th>
+                                <th>Documento</th>
+                                <th>Emisión</th>
+                                <th>Vence</th>
+                                <th class="text-end">Total</th>
+                                <th class="text-end">Saldo</th>
+                                <th class="text-end" style="width:180px;">A aplicar</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @if (!Model.FacturasPendientes.Any())
+                            {
+                                <tr><td colspan="7" class="text-center text-muted py-3">No hay facturas pendientes en moneda @n.Moneda.</td></tr>
+                            }
+                            else
+                            {
+                                int i = 0;
+                                foreach (var f in Model.FacturasPendientes)
+                                {
+                                    var capturado = Model.Capturado(f.IdFactura);
+                                    <tr data-saldo="@f.Saldo.ToString(System.Globalization.CultureInfo.InvariantCulture)">
+                                        <td><input type="checkbox" class="chk-fac" name="Aplicaciones[@i].Marcada" value="true" checked="@capturado.Marcada" aria-label="Aplicar a @f.Doc" /></td>
+                                        <td><code>@f.Doc</code></td>
+                                        <td>@f.FechaEmision.ToString("yyyy-MM-dd")</td>
+                                        <td>@(f.FechaVencimiento?.ToString("yyyy-MM-dd") ?? "—")</td>
+                                        <td class="text-end">@f.Total.ToString("N2")</td>
+                                        <td class="text-end fw-bold">@f.Saldo.ToString("N2")</td>
+                                        <td>
+                                            <input type="hidden" name="Aplicaciones[@i].IdFactura" value="@f.IdFactura" />
+                                            <input type="number" step="0.01" min="0" max="@f.Saldo.ToString(System.Globalization.CultureInfo.InvariantCulture)"
+                                                   value="@capturado.Monto.ToString(System.Globalization.CultureInfo.InvariantCulture)"
+                                                   class="form-control form-control-sm text-end fld-aplicar"
+                                                   name="Aplicaciones[@i].Monto" aria-label="Monto a aplicar a @f.Doc" />
+                                        </td>
+                                    </tr>
+                                    i++;
+                                }
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <div class="d-flex justify-content-end gap-2 mt-3 mb-4">
+            <a asp-page="Details" asp-route-id="@n.IdNota" class="btn btn-outline-secondary">Cancelar</a>
+            <button type="submit" class="btn btn-success">
+                <i class="fas fa-link me-2"></i>Aplicar
+            </button>
+        </div>
+    </form>
+</div>
+
+@section Scripts {
+    <script>
+        const SALDO_FAVOR = @n.SaldoFavor.ToString(System.Globalization.CultureInfo.InvariantCulture);
+
+        document.querySelectorAll('.chk-fac').forEach(chk => {
+            chk.addEventListener('change', () => {
+                const tr = chk.closest('tr');
+                const saldoFac = parseFloat(tr.dataset.saldo);
+                const inp = tr.querySelector('.fld-aplicar');
+                inp.value = chk.checked ? Math.min(saldoFac, restanteDisponible(tr)).toFixed(2) : '0';
+                recalc();
+            });
+        });
+        document.querySelectorAll('.fld-aplicar').forEach(inp => inp.addEventListener('input', recalc));
+
+        function restanteDisponible(excluirTr) {
+            let usado = 0;
+            document.querySelectorAll('.fld-aplicar').forEach(inp => {
+                if (inp.closest('tr') !== excluirTr) usado += parseFloat(inp.value || '0');
+            });
+            return Math.max(0, SALDO_FAVOR - usado);
+        }
+
+        function recalc() {
+            let total = 0;
+            document.querySelectorAll('.fld-aplicar').forEach(inp => total += parseFloat(inp.value || '0'));
+            const info = document.getElementById('info');
+            info.textContent = `Aplicado: ${total.toFixed(2)} / ${SALDO_FAVOR.toFixed(2)}`;
+            info.className = total > SALDO_FAVOR
+                ? 'badge bg-danger'
+                : (Math.abs(total - SALDO_FAVOR) < 0.005 ? 'badge bg-success' : 'badge bg-warning text-dark');
+        }
+
+        // Tras un rechazo vuelven los montos capturados: el contador tiene que reflejarlos desde el inicio.
+        if ([...document.querySelectorAll('.fld-aplicar')].some(i => parseFloat(i.value) > 0)) recalc();
+    </script>
+}

@@ -41,7 +41,7 @@ namespace eGestion360Web.Tests.Arquitectura
     /// del 2026-10-10, las 6 del módulo contable que solo existen en el modelo de EF (el script 010 está en espera,
     /// ADR-014), las 9 de la identidad global que crea el script 038 (F1.5), las 5 de planes y derechos del 040 (F1.7) y las 4 de
     /// permisos del 041 (F1.6a) y las 2 de auditoría de seguridad del 045 (F1.8a) , las 4 del motor de reportes del 047
-    /// y las 5 de la configuración fiscal del 054. <see cref="ArnesAislamientoTests"/> falla si aparece una tabla sin clasificar.
+    /// las 5 de la configuración fiscal del 054 y las 2 de las líneas y aplicaciones de las notas del 057. <see cref="ArnesAislamientoTests"/> falla si aparece una tabla sin clasificar.
     /// </summary>
     public static class ClasificacionDeTablas
     {
@@ -211,6 +211,10 @@ namespace eGestion360Web.Tests.Arquitectura
             new("fiscal_autorizaciones", T, true, false,
                 "CAI de cada punto de emisión y documento, con su rango, fecha límite, modalidad y próximo número: tabla de TENANT con RLS (script 054).", "054"),
             new("fiscal_numeros_anulados", T, true, false, "Formularios preimpresos anulados con su motivo: tabla de TENANT con RLS (script 054).", "054"),
+            new("nota_detalles", T, true, false,
+                "Líneas de cada nota de crédito o de débito, con lo que se acredita o cobra y su ISV: tabla de TENANT con RLS (script 057).", "057"),
+            new("nota_aplicaciones", T, true, false,
+                "A qué facturas se aplicó el saldo a favor que dejó una nota de crédito: tabla de TENANT con RLS (script 057).", "057"),
 
             // ── Legado: no las usa el código (paso F0.7, script 023) ──────────────────────────────────────────────
             new("usuarios", L, false, true, "Gemela vieja de Users; 0 filas. El script 023 la mueve al esquema retirado."),

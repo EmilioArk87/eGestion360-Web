@@ -1,0 +1,180 @@
+@page "{id:int}"
+@using eGestion360Web.Models.Facturacion
+@using eGestion360Web.Services.Facturacion
+@model eGestion360Web.Pages.Facturacion.Notas.DetailsModel
+@{
+    ViewData["Title"] = "Detalle de nota";
+}
+
+@if (Model.Nota is null) { return; }
+@{
+    var n = Model.Nota;
+    var esNC = n.Tipo == NotaTipo.Credito;
+    var numero = NumeracionFiscal.Visible(n.Serie, n.Numero);
+    var facturaOrigen = NumeracionFiscal.Visible(n.FacturaOrigen.Serie, n.FacturaOrigen.Numero);
+    var sinDestino = n.Monto - n.AplicadoAFactura - n.SaldoFavorInicial;
+}
+
+<div class="container">
+    <nav aria-label="breadcrumb">
+        <ol class="breadcrumb">
+            <li class="breadcrumb-item"><a asp-page="/MainMenu">Menú</a></li>
+            <li class="breadcrumb-item"><a asp-page="/Facturacion/Index">Facturación</a></li>
+            <li class="breadcrumb-item"><a asp-page="Index">Notas</a></li>
+            <li class="breadcrumb-item active">@numero</li>
+        </ol>
+    </nav>
+
+    <div class="d-flex justify-content-between align-items-start mb-4">
+        <div>
+            <h2 class="mb-1">
+                @if (esNC) { <i class="fas fa-minus-circle me-2 text-success"></i> } else { <i class="fas fa-plus-circle me-2 text-warning"></i> }
+                Nota de @(esNC ? "crédito" : "débito") <span class="font-monospace">@numero</span>
+            </h2>
+            <p class="text-muted mb-0">@n.Cliente.RazonSocial · @n.FechaEmision.ToString("dd/MM/yyyy")</p>
+        </div>
+        <div class="d-flex gap-2">
+            @if (esNC && n.SaldoFavor > 0m && n.Estado == "emitida")
+            {
+                <a asp-page="Aplicar" asp-route-id="@n.IdNota" class="btn btn-success"><i class="fas fa-link me-2"></i>Aplicar saldo a favor</a>
+            }
+            <a asp-page="Index" class="btn btn-outline-secondary"><i class="fas fa-arrow-left me-2"></i>Volver</a>
+        </div>
+    </div>
+
+    @if (TempData["NotasMessage"] != null)
+    {
+        <div class="alert alert-success alert-dismissible fade show">
+            <i class="fas fa-check-circle me-2"></i>@TempData["NotasMessage"]
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+    }
+
+    <partial name="_AvisoNoFiscal" />
+
+    <div class="row g-3 mb-3">
+        <div class="col-lg-7">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-header bg-light"><strong>Documento</strong></div>
+                <div class="card-body small">
+                    <dl class="row mb-0">
+                        <dt class="col-sm-4">Número fiscal</dt><dd class="col-sm-8 font-monospace">@(n.NumeroFiscal ?? numero)</dd>
+                        <dt class="col-sm-4">CAI</dt><dd class="col-sm-8 font-monospace">@(n.CaiNumero ?? "—")</dd>
+                        <dt class="col-sm-4">Motivo</dt><dd class="col-sm-8">@n.Motivo</dd>
+                        @if (!string.IsNullOrWhiteSpace(n.Observaciones))
+                        {
+                            <dt class="col-sm-4">Observaciones</dt><dd class="col-sm-8">@n.Observaciones</dd>
+                        }
+                        <dt class="col-sm-4">Comprobante que corrige</dt>
+                        <dd class="col-sm-8">
+                            <a asp-page="/Facturacion/Details" asp-route-id="@n.IdFacturaOrigen" class="font-monospace">@(n.OrigenNumero ?? facturaOrigen)</a>
+                            @if (n.OrigenFecha.HasValue) { <text> · @n.OrigenFecha.Value.ToString("dd/MM/yyyy")</text> }
+                            @if (!string.IsNullOrWhiteSpace(n.OrigenCai)) { <div class="text-muted">CAI @n.OrigenCai</div> }
+                        </dd>
+                        <dt class="col-sm-4">Adquirente de la factura</dt>
+                        <dd class="col-sm-8">
+                            @(n.AdquirenteNombre ?? n.Cliente.RazonSocial)
+                            @if (!string.IsNullOrWhiteSpace(n.AdquirenteDocumento)) { <text> · @n.AdquirenteTipoDocumento @n.AdquirenteDocumento</text> }
+                        </dd>
+                        @if (esNC)
+                        {
+                            <dt class="col-sm-4">Quien recibe la nota</dt>
+                            <dd class="col-sm-8">
+                                @n.ReceptorNombre
+                                @if (!string.IsNullOrWhiteSpace(n.ReceptorDocumento)) { <text> · @n.ReceptorTipoDocumento @n.ReceptorDocumento</text> }
+                            </dd>
+                        }
+                        @if (n.Moneda != "HNL")
+                        {
+                            <dt class="col-sm-4">Tipo de cambio</dt><dd class="col-sm-8">@n.TipoCambio.ToString("0.####") (1 @n.Moneda en lempiras)</dd>
+                        }
+                    </dl>
+                </div>
+            </div>
+        </div>
+        <div class="col-lg-5">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-header bg-light"><strong>Importes</strong></div>
+                <div class="card-body small">
+                    <table class="table table-sm mb-0">
+                        <tr><td>Importe sin ISV</td><td class="text-end">@n.BaseImponible.ToString("N2")</td></tr>
+                        <tr><td class="ps-3 text-muted">de ello exento</td><td class="text-end text-muted">@n.Exento.ToString("N2")</td></tr>
+                        <tr><td class="ps-3 text-muted">de ello exonerado</td><td class="text-end text-muted">@n.Exonerado.ToString("N2")</td></tr>
+                        <tr><td class="ps-3 text-muted">de ello a tasa cero</td><td class="text-end text-muted">@n.TasaCero.ToString("N2")</td></tr>
+                        <tr><td>ISV 15 %</td><td class="text-end">@n.Isv15.ToString("N2")</td></tr>
+                        <tr><td>ISV 18 %</td><td class="text-end">@n.Isv18.ToString("N2")</td></tr>
+                        <tr class="fw-bold"><td>Total de la nota</td><td class="text-end">@n.Monto.ToString("N2") @n.Moneda</td></tr>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    @if (esNC)
+    {
+        <div class="card border-0 shadow-sm mb-3">
+            <div class="card-header bg-light"><strong>A dónde fue el dinero</strong></div>
+            <div class="card-body small">
+                <div class="row g-2">
+                    <div class="col-md-3"><span class="text-muted">Bajó lo que debía la factura</span><br /><strong>@n.AplicadoAFactura.ToString("N2") @n.Moneda</strong></div>
+                    <div class="col-md-3"><span class="text-muted">Quedó a favor del cliente</span><br /><strong>@n.SaldoFavorInicial.ToString("N2") @n.Moneda</strong></div>
+                    <div class="col-md-3"><span class="text-muted">Disponible por aplicar</span><br /><strong>@n.SaldoFavor.ToString("N2") @n.Moneda</strong></div>
+                    @if (sinDestino > 0m)
+                    {
+                        <div class="col-md-3"><span class="text-muted">Sin deuda ni pago que acreditar</span><br />@sinDestino.ToString("N2") @n.Moneda</div>
+                    }
+                </div>
+                @if (Model.Aplicaciones.Count > 0)
+                {
+                    <table class="table table-sm mt-3 mb-0">
+                        <thead class="table-light"><tr><th>Se aplicó a</th><th>Fecha</th><th>Usuario</th><th class="text-end">Monto</th></tr></thead>
+                        <tbody>
+                            @foreach (var a in Model.Aplicaciones)
+                            {
+                                <tr>
+                                    <td><a asp-page="/Facturacion/Details" asp-route-id="@a.IdFactura" class="font-monospace">@a.Factura</a></td>
+                                    <td>@a.Fecha.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</td>
+                                    <td>@a.Usuario</td>
+                                    <td class="text-end">@a.Monto.ToString("N2")</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                }
+            </div>
+        </div>
+    }
+
+    <div class="card border-0 shadow-sm mb-4">
+        <div class="card-header bg-light"><strong>Líneas</strong></div>
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table table-sm align-middle mb-0">
+                    <thead class="table-light small">
+                        <tr>
+                            <th>#</th><th>Descripción</th>
+                            <th class="text-end">Cantidad</th><th class="text-end">Precio</th>
+                            <th>ISV</th>
+                            <th class="text-end">Importe</th><th class="text-end">ISV</th><th class="text-end">Total</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var l in n.Detalle.OrderBy(d => d.NumeroLinea))
+                        {
+                            <tr>
+                                <td>@l.NumeroLinea</td>
+                                <td>@l.Descripcion</td>
+                                <td class="text-end">@l.Cantidad.ToString("0.####")</td>
+                                <td class="text-end">@l.PrecioUnitario.ToString("N2")</td>
+                                <td>@(l.ClaseIsv == "gravado" ? $"{l.ImpuestoTasa:0.##} %" : l.ClaseIsv)</td>
+                                <td class="text-end">@l.BaseImponible.ToString("N2")</td>
+                                <td class="text-end">@l.MontoImpuesto.ToString("N2")</td>
+                                <td class="text-end">@l.TotalLinea.ToString("N2")</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>

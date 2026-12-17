@@ -55,7 +55,6 @@ namespace eGestion360Web.Pages.Facturacion.CxC
             var facturasQ = _db.Facturas.AsNoTracking()
                 .Where(f => f.IdEmpresa == idEmpresa
                          && !f.Eliminado
-                         && f.TipoVenta == "credito"
                          && (f.Estado == "emitida" || f.Estado == "parcialmente_pagada")
                          && f.SaldoPendiente > 0);
 
@@ -65,12 +64,20 @@ namespace eGestion360Web.Pages.Facturacion.CxC
                 .Select(f => new { f.IdCliente, f.FechaVencimiento, f.FechaEmision, f.SaldoPendiente })
                 .ToListAsync();
 
-            // Saldos a favor (anticipos)
+            // Saldos a favor: anticipos de pagos y lo que dejaron a favor las notas de crédito (script 057)
             var anticipos = await _db.Pagos.AsNoTracking()
                 .Where(p => p.IdEmpresa == idEmpresa && !p.Eliminado && p.SaldoFavor > 0 && p.Estado != "anulado")
                 .GroupBy(p => p.IdCliente)
                 .Select(g => new { IdCliente = g.Key, Saldo = g.Sum(x => x.SaldoFavor) })
                 .ToDictionaryAsync(x => x.IdCliente, x => x.Saldo);
+
+            var deNotas = await _db.Notas.AsNoTracking()
+                .Where(n => n.IdEmpresa == idEmpresa && !n.Eliminado && n.Tipo == "credito" && n.Estado == "emitida" && n.SaldoFavor > 0)
+                .GroupBy(n => n.IdCliente)
+                .Select(g => new { IdCliente = g.Key, Saldo = g.Sum(x => x.SaldoFavor) })
+                .ToListAsync();
+            foreach (var n in deNotas)
+                anticipos[n.IdCliente] = anticipos.GetValueOrDefault(n.IdCliente) + n.Saldo;
 
             // Clientes referenciados (más filtro opcional)
             var idsCli = facturas.Select(f => f.IdCliente).Concat(anticipos.Keys).Distinct().ToList();

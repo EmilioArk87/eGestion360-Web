@@ -149,6 +149,8 @@ namespace eGestion360Web.Data
         public DbSet<Pago> Pagos { get; set; }
         public DbSet<PagoAplicacion> PagoAplicaciones { get; set; }
         public DbSet<Nota> Notas { get; set; }
+        public DbSet<NotaDetalle> NotaDetalles { get; set; }
+        public DbSet<NotaAplicacion> NotaAplicaciones { get; set; }
 
         // Configuración fiscal (script 054)
         public DbSet<FiscalDatosEmisor> FiscalDatosEmisor { get; set; }

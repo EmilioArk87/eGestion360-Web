@@ -54,12 +54,16 @@ WHERE id_empresa = @IdEmpresa AND id_punto_emision = @IdPunto AND tipo_documento
                 .ToListAsync(ct);
 
             var codigo = $"{punto.Establecimiento.Codigo}-{punto.Codigo}";
+            // En los mensajes, una nota dice de cuál de sus CAI se trata: el de las facturas puede estar al día y el de ella no.
+            var etiqueta = tipoDocumento == TipoDocumentoFiscal.Factura
+                ? codigo
+                : $"{codigo} ({NumeracionFiscal.NombreDelDocumento(tipoDocumento)})";
             var fecha = DateOnly.FromDateTime(fechaDocumento);
             var hoy = ZonaHorariaHonduras.Hoy(reloj);
 
             var elegida = ReglasDeAutorizacion.Elegir(autorizaciones, fecha, hoy);
             if (elegida is null)
-                return NumeroReservado.Rechazo(ReglasDeAutorizacion.MotivoSinAutorizacion(autorizaciones, fecha, hoy, codigo));
+                return NumeroReservado.Rechazo(ReglasDeAutorizacion.MotivoSinAutorizacion(autorizaciones, fecha, hoy, etiqueta));
 
             var numero = elegida.ProximoNumero;
             var prefijo = NumeracionFiscal.Prefijo(punto.Establecimiento.Codigo, punto.Codigo, tipoDocumento);

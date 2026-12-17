@@ -230,7 +230,7 @@ namespace eGestion360Web.Tests.SqlServer.Facturacion
                 Assert.Equal((punto, "000-001-01", 5, "ABC123-DEF456", 96), (ofrecido.IdPuntoEmision, ofrecido.Prefijo, ofrecido.Proximo, ofrecido.Cai, ofrecido.Restantes));
             }
 
-            var elPunto = new PuntoDePrueba(punto, "000-001-01", primero);
+            var elPunto = new PuntoDePrueba(punto, "000-001-01", primero, "000");
             Assert.Equal(5, await EmitirAsync(banco, TenantA, empresa, FacturaContado(empresa, elPunto)));
 
             // Cancelar y corregir: el CAI nuevo no puede volver a dar un número ya usado

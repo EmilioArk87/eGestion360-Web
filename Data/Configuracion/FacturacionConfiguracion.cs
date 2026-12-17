@@ -136,10 +136,53 @@ namespace eGestion360Web.Data.Configuracion
                   .HasDatabaseName("UX_notas_empresa_tipo_serie_numero");
             entity.HasIndex(e => new { e.IdEmpresa, e.IdFacturaOrigen })
                   .HasDatabaseName("IX_notas_empresa_factura");
+            entity.HasIndex(e => new { e.IdEmpresa, e.NumeroFiscal })
+                  .IsUnique()
+                  .HasFilter("[numero_fiscal] IS NOT NULL")
+                  .HasDatabaseName("UX_notas_empresa_numero_fiscal");
+
+            entity.HasOne<FiscalAutorizacion>()
+                  .WithMany()
+                  .HasForeignKey(e => e.IdAutorizacion)
+                  .OnDelete(DeleteBehavior.Restrict)
+                  .IsRequired(false);
 
             entity.HasOne(e => e.Empresa).WithMany().HasForeignKey(e => e.IdEmpresa).OnDelete(DeleteBehavior.Restrict);
             entity.HasOne(e => e.Cliente).WithMany().HasForeignKey(e => e.IdCliente).OnDelete(DeleteBehavior.Restrict);
             entity.HasOne(e => e.FacturaOrigen).WithMany().HasForeignKey(e => e.IdFacturaOrigen).OnDelete(DeleteBehavior.Restrict);
+        }
+    }
+
+    public sealed class NotaDetalleConfiguracion : IEntityTypeConfiguration<NotaDetalle>
+    {
+        public void Configure(EntityTypeBuilder<NotaDetalle> entity)
+        {
+            entity.HasKey(e => e.IdNotaDetalle);
+            entity.HasIndex(e => new { e.IdNota, e.NumeroLinea })
+                  .IsUnique()
+                  .HasDatabaseName("UX_nota_detalles_nota_linea");
+            entity.HasIndex(e => e.IdFacturaDetalle)
+                  .HasFilter("[id_factura_detalle] IS NOT NULL")
+                  .HasDatabaseName("IX_nota_detalles_factura_detalle");
+
+            entity.HasOne(e => e.Nota).WithMany(n => n.Detalle).HasForeignKey(e => e.IdNota).OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne(e => e.FacturaDetalle).WithMany().HasForeignKey(e => e.IdFacturaDetalle).OnDelete(DeleteBehavior.Restrict)
+                  .IsRequired(false);
+            entity.HasOne(e => e.Producto).WithMany().HasForeignKey(e => e.IdProducto).OnDelete(DeleteBehavior.Restrict).IsRequired(false);
+            entity.HasOne(e => e.Impuesto).WithMany().HasForeignKey(e => e.IdImpuesto).OnDelete(DeleteBehavior.Restrict).IsRequired(false);
+        }
+    }
+
+    public sealed class NotaAplicacionConfiguracion : IEntityTypeConfiguration<NotaAplicacion>
+    {
+        public void Configure(EntityTypeBuilder<NotaAplicacion> entity)
+        {
+            entity.HasKey(e => e.IdAplicacion);
+            entity.HasIndex(e => e.IdNota).HasDatabaseName("IX_nota_aplicaciones_nota");
+            entity.HasIndex(e => e.IdFactura).HasDatabaseName("IX_nota_aplicaciones_factura");
+
+            entity.HasOne(e => e.Nota).WithMany(n => n.Aplicaciones).HasForeignKey(e => e.IdNota).OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne(e => e.Factura).WithMany().HasForeignKey(e => e.IdFactura).OnDelete(DeleteBehavior.Restrict);
         }
     }
 }

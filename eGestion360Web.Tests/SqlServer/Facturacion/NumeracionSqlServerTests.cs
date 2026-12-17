@@ -61,10 +61,15 @@ namespace eGestion360Web.Tests.SqlServer.Facturacion
             if (ServidorSqlDePrueba.MotivoParaOmitir != null) return;
             Entorno = await PrepararAsync();
 
-            // Las filas que EntornoRlsReal fabrica para probar la política apuntan a empresas y puntos cualesquiera: en las tablas
-            // fiscales chocarían con las que crean estas pruebas.
+            // Las filas que EntornoRlsReal fabrica para probar la política apuntan a empresas, puntos y facturas cualesquiera: en las
+            // tablas fiscales chocarían con las que crean estas pruebas, y una línea o una nota sembradas con el número de una factura
+            // que emite una prueba se sumarían a las de esa factura (depende de cuántas facturas se hayan emitido antes).
             foreach (var tenant in new[] { TenantA, TenantB })
-                foreach (var tabla in new[] { "fiscal_numeros_anulados", "fiscal_autorizaciones", "fiscal_puntos_emision", "fiscal_establecimientos", "fiscal_datos_emisor" })
+                foreach (var tabla in new[]
+                {
+                    "nota_aplicaciones", "nota_detalles", "notas", "factura_detalle",
+                    "fiscal_numeros_anulados", "fiscal_autorizaciones", "fiscal_puntos_emision", "fiscal_establecimientos", "fiscal_datos_emisor"
+                })
                     await ConContexto(Entorno.Cadena, tenant, "tenant", $"DELETE FROM dbo.{tabla}");
 
             var ahora = DateTime.UtcNow;
@@ -242,7 +247,7 @@ namespace eGestion360Web.Tests.SqlServer.Facturacion
         }
 
         /// <summary>Un punto de emisión propio de la prueba: su prefijo es distinto del de las demás y sirve de filtro.</summary>
-        private sealed record PuntoDePrueba(int IdPunto, string Prefijo, int IdAutorizacion);
+        private sealed record PuntoDePrueba(int IdPunto, string Prefijo, int IdAutorizacion, string Establecimiento);
 
         private static DateOnly Hoy => ZonaHorariaHonduras.Hoy(TimeProvider.System);
 
@@ -273,16 +278,16 @@ namespace eGestion360Web.Tests.SqlServer.Facturacion
             var id = conCai
                 ? await AgregarCaiAsync(banco, tenant, empresa, punto.IdPuntoEmision, modalidad, rangoInicial, rangoFinal, proximo, limite, cai ?? "CAI-" + establecimiento)
                 : 0;
-            return new PuntoDePrueba(punto.IdPuntoEmision, prefijo, id);
+            return new PuntoDePrueba(punto.IdPuntoEmision, prefijo, id, establecimiento);
         }
 
         private async Task<int> AgregarCaiAsync(Banco banco, int tenant, int empresa, int idPunto, string modalidad,
-            int rangoInicial, int rangoFinal, int? proximo, DateOnly? limite, string cai)
+            int rangoInicial, int rangoFinal, int? proximo, DateOnly? limite, string cai, string tipoDocumento = TipoDocumentoFiscal.Factura)
         {
             await using var p = banco.Abrir(tenant, empresa);
             var autorizacion = new FiscalAutorizacion
             {
-                IdEmpresa = empresa, IdPuntoEmision = idPunto, TipoDocumento = TipoDocumentoFiscal.Factura, Modalidad = modalidad,
+                IdEmpresa = empresa, IdPuntoEmision = idPunto, TipoDocumento = tipoDocumento, Modalidad = modalidad,
                 Cai = cai, RangoInicial = rangoInicial, RangoFinal = rangoFinal, ProximoNumero = proximo ?? rangoInicial,
                 FechaLimiteEmision = limite ?? Hoy.AddYears(1), Activa = true, CreadoPor = "pruebas", FechaCreacion = DateTime.UtcNow
             };
@@ -312,8 +317,44 @@ namespace eGestion360Web.Tests.SqlServer.Facturacion
             return input;
         }
 
-        private EmitirNotaInput Nota(int empresa, int idFactura, string tipo, string serie, decimal monto)
-            => new() { IdEmpresa = empresa, Tipo = tipo, Serie = serie, IdFacturaOrigen = idFactura, FechaEmision = DateTime.UtcNow.Date, Monto = monto, Motivo = "Ajuste de ensayo", Usuario = "pruebas" };
+        /// <summary>Los CAI de las notas de un punto: las notas ya no usan series libres, llevan su propio CAI por punto de emisión.</summary>
+        private sealed record CaiDeNotas(int IdCredito, int IdDebito, string PrefijoCredito, string PrefijoDebito);
+
+        private async Task<CaiDeNotas> RegistrarCaiDeNotasAsync(Banco banco, int tenant, int empresa, PuntoDePrueba punto, int rangoFinal = 1000)
+        {
+            var credito = await AgregarCaiAsync(banco, tenant, empresa, punto.IdPunto, ModalidadFiscal.Autoimpresor, 1, rangoFinal, null, null,
+                "CAI-NC-" + punto.Establecimiento, TipoDocumentoFiscal.NotaCredito);
+            var debito = await AgregarCaiAsync(banco, tenant, empresa, punto.IdPunto, ModalidadFiscal.Autoimpresor, 1, rangoFinal, null, null,
+                "CAI-ND-" + punto.Establecimiento, TipoDocumentoFiscal.NotaDebito);
+            return new CaiDeNotas(credito, debito,
+                NumeracionFiscal.Prefijo(punto.Establecimiento, "001", TipoDocumentoFiscal.NotaCredito),
+                NumeracionFiscal.Prefijo(punto.Establecimiento, "001", TipoDocumentoFiscal.NotaDebito));
+        }
+
+        /// <summary>
+        /// Una nota por <paramref name="importe"/> sin ISV sobre la factura (de 100, con una sola línea exenta): el crédito toma esa parte
+        /// de la línea de la factura y el débito agrega una línea libre.
+        /// </summary>
+        private async Task<EmitirNotaInput> NotaAsync(Banco banco, int tenant, int empresa, PuntoDePrueba punto, int idFactura, string tipo, decimal importe)
+        {
+            var input = new EmitirNotaInput
+            {
+                IdEmpresa = empresa, Tipo = tipo, IdFacturaOrigen = idFactura, IdPuntoEmision = punto.IdPunto,
+                FechaEmision = Hoy.ToDateTime(TimeOnly.MinValue), Motivo = "Ajuste de ensayo", Usuario = "pruebas"
+            };
+            if (tipo == NotaTipo.Credito)
+            {
+                await using var p = banco.Abrir(tenant, empresa);
+                var idLinea = await p.Db.FacturaDetalles.Where(d => d.IdFactura == idFactura).Select(d => d.IdFacturaDetalle).FirstAsync();
+                input.Receptor = new DatosDelAdquirente(Nombre: "Receptor de ensayo");
+                input.LineasCredito.Add(new LineaDeCreditoInput(idLinea, importe / 100m, importe));
+            }
+            else
+            {
+                input.LineasDebito.Add(new LineaDeDebitoInput(null, "Cargo de ensayo", 1m, importe, _bd.Exento[empresa]));
+            }
+            return input;
+        }
 
         private RegistrarPagoInput Pago(int empresa, string serie, decimal monto, params (int IdFactura, decimal Monto)[] aplicaciones)
         {
@@ -422,10 +463,11 @@ namespace eGestion360Web.Tests.SqlServer.Facturacion
         }
 
         [FactSqlServer]
-        public async Task Notas_de_credito_y_de_debito_y_recibos_numeran_cada_uno_en_su_serie_y_mueven_los_saldos()
+        public async Task Notas_de_credito_y_de_debito_numeran_en_su_cai_y_los_recibos_en_su_serie_y_mueven_los_saldos_sin_tocar_la_factura()
         {
             await using var banco = new Banco(Entorno.Cadena);
             var punto = await CrearPuntoAsync(banco, TenantA, EmpresaA, "102");
+            var cai = await RegistrarCaiDeNotasAsync(banco, TenantA, EmpresaA, punto);
 
             int idFactura;
             await using (var p = banco.Abrir(TenantA, EmpresaA))
@@ -436,17 +478,21 @@ namespace eGestion360Web.Tests.SqlServer.Facturacion
             }
 
             var numeros = new List<(string Que, int? Numero)>();
-            async Task<EmitirNotaResult> EmitirNota(string tipo, string serie, decimal monto)
+            async Task<EmitirNotaResult> EmitirNota(string tipo, decimal importe)
             {
+                var input = await NotaAsync(banco, TenantA, EmpresaA, punto, idFactura, tipo, importe);
                 await using var p = banco.Abrir(TenantA, EmpresaA);
-                var r = await p.Notas.EmitirAsync(Nota(EmpresaA, idFactura, tipo, serie, monto));
+                var r = await p.Notas.EmitirAsync(input);
                 Assert.True(r.Ok, string.Join("; ", r.Errores));
                 return r;
             }
 
-            numeros.Add(("NC1", (await EmitirNota("credito", "NC-NUM02", 10m)).Numero));
-            numeros.Add(("NC2", (await EmitirNota("credito", "NC-NUM02", 10m)).Numero));
-            numeros.Add(("ND1", (await EmitirNota("debito", "ND-NUM02", 5m)).Numero));
+            var nc1 = await EmitirNota("credito", 10m);
+            var nc2 = await EmitirNota("credito", 10m);
+            var nd1 = await EmitirNota("debito", 5m);
+            numeros.Add(("NC1", nc1.Numero));
+            numeros.Add(("NC2", nc2.Numero));
+            numeros.Add(("ND1", nd1.Numero));
 
             await using (var p = banco.Abrir(TenantA, EmpresaA))
             {
@@ -463,14 +509,33 @@ namespace eGestion360Web.Tests.SqlServer.Facturacion
             }
 
             Assert.Equal(new (string, int?)[] { ("NC1", 1), ("NC2", 2), ("ND1", 1), ("RC1", 1), ("RC2", 2) }, numeros);
-            Assert.Equal(3, await Proximo(TenantA, EmpresaA, "nota_credito", "NC-NUM02"));
-            Assert.Equal(2, await Proximo(TenantA, EmpresaA, "nota_debito", "ND-NUM02"));
+            // Cada nota sale del CAI de su tipo en el punto: serie = establecimiento-punto-06/07 y número de 16 dígitos
+            Assert.Equal(cai.PrefijoCredito, nc1.Serie);
+            Assert.Equal("102-001-06-00000001", nc1.NumeroFiscal);
+            Assert.Equal("102-001-06-00000002", nc2.NumeroFiscal);
+            Assert.Equal("102-001-07-00000001", nd1.NumeroFiscal);
+            Assert.Equal(3, await ProximoDelCai(TenantA, cai.IdCredito));
+            Assert.Equal(2, await ProximoDelCai(TenantA, cai.IdDebito));
             Assert.Equal(3, await Proximo(TenantA, EmpresaA, "recibo", "RC-NUM02"));
+            // Las notas ya no usan las series libres
+            Assert.Equal(0, await Series(TenantA, EmpresaA, "nota_credito", cai.PrefijoCredito));
+            Assert.Equal(0, await Series(TenantA, EmpresaA, "nota_debito", cai.PrefijoDebito));
 
-            // 100 − 10 − 10 + 5 (débito) − 20 (pago) = 65, con la factura subida a 105 por la nota de débito
+            // La nota guarda el CAI y la autorización con que salió, el comprobante que corrige y sus líneas
+            Assert.Equal(2, await Contar(TenantA,
+                $"SELECT COUNT(*) FROM dbo.notas WHERE serie = '{cai.PrefijoCredito}' AND cai_numero = 'CAI-NC-102' AND id_autorizacion = {cai.IdCredito} " +
+                $"AND id_factura_origen = {idFactura} AND origen_numero IS NOT NULL AND receptor_nombre = 'Receptor de ensayo'"));
+            Assert.Equal(1, await Contar(TenantA,
+                $"SELECT COUNT(*) FROM dbo.notas WHERE serie = '{cai.PrefijoDebito}' AND cai_numero = 'CAI-ND-102' AND receptor_nombre IS NULL"));
+            Assert.Equal(3, await Contar(TenantA,
+                $"SELECT COUNT(*) FROM dbo.nota_detalles d JOIN dbo.notas n ON n.id_nota = d.id_nota WHERE n.id_factura_origen = {idFactura}"));
+
+            // La factura queda idéntica (la nota de débito ya no sube su total): lo que debe sale de la factura, sus pagos y sus notas
+            // 100 − 10 − 10 (créditos) + 5 (débito) − 20 (pago) = 65
             Assert.Equal(65m, await Monto(TenantA, $"SELECT saldo_pendiente FROM dbo.facturas WHERE id_factura = {idFactura}"));
-            Assert.Equal(105m, await Monto(TenantA, $"SELECT total FROM dbo.facturas WHERE id_factura = {idFactura}"));
-            Assert.Equal(2, await Eventos(TenantA, "notas", "NC-NUM02", "nota_credito.emitida"));
+            Assert.Equal(100m, await Monto(TenantA, $"SELECT total FROM dbo.facturas WHERE id_factura = {idFactura}"));
+            Assert.Equal(2, await Eventos(TenantA, "notas", cai.PrefijoCredito, "nota_credito.emitida"));
+            Assert.Equal(1, await Eventos(TenantA, "notas", cai.PrefijoDebito, "nota_debito.emitida"));
             Assert.Equal(2, await Eventos(TenantA, "pagos", "RC-NUM02", "pago.recibido"));
         }
 
@@ -502,20 +567,24 @@ namespace eGestion360Web.Tests.SqlServer.Facturacion
             Assert.Equal(1, await Eventos(TenantA, "facturas", punto.Prefijo, "factura.emitida.contado"));
             Assert.Equal(2, await EmitirAsync(banco, TenantA, EmpresaA, FacturaContado(EmpresaA, punto)));
 
-            // Nota: el saldo de la factura tampoco cambia
+            // Nota: ni el número del CAI de la nota, ni sus líneas, ni el saldo de la factura cambian
             int idFactura;
             await using (var p = banco.Abrir(TenantA, EmpresaA))
                 idFactura = (await p.Facturas.EmitirAsync(FacturaCredito(EmpresaA, punto))).IdFactura!.Value;
+            var cai = await RegistrarCaiDeNotasAsync(banco, TenantA, EmpresaA, punto);
+            var nota = await NotaAsync(banco, TenantA, EmpresaA, punto, idFactura, NotaTipo.Credito, 10m);
             await using (var p = banco.Abrir(TenantA, EmpresaA))
-                Assert.True((await p.Notas.EmitirAsync(Nota(EmpresaA, idFactura, "credito", "NC-FALLO", 10m))).Ok);
+                Assert.True((await p.Notas.EmitirAsync(nota)).Ok);
 
             banco.Falla.Activo = true;
             await using (var p = banco.Abrir(TenantA, EmpresaA))
-                await Assert.ThrowsAsync<InvalidOperationException>(() => p.Notas.EmitirAsync(Nota(EmpresaA, idFactura, "credito", "NC-FALLO", 10m)));
+                await Assert.ThrowsAsync<InvalidOperationException>(() => p.Notas.EmitirAsync(nota));
             banco.Falla.Activo = false;
 
-            Assert.Equal(2, await Proximo(TenantA, EmpresaA, "nota_credito", "NC-FALLO"));
-            Assert.Equal(1, await Contar(TenantA, "SELECT COUNT(*) FROM dbo.notas WHERE serie = 'NC-FALLO'"));
+            Assert.Equal(2, await ProximoDelCai(TenantA, cai.IdCredito));
+            Assert.Equal(1, await Contar(TenantA, $"SELECT COUNT(*) FROM dbo.notas WHERE serie = '{cai.PrefijoCredito}'"));
+            Assert.Equal(1, await Contar(TenantA,
+                $"SELECT COUNT(*) FROM dbo.nota_detalles d JOIN dbo.notas n ON n.id_nota = d.id_nota WHERE n.id_factura_origen = {idFactura}"));
             Assert.Equal(90m, await Monto(TenantA, $"SELECT saldo_pendiente FROM dbo.facturas WHERE id_factura = {idFactura}"));
 
             // Recibo: ni el pago, ni su aplicación, ni el saldo de la factura
@@ -773,24 +842,36 @@ namespace eGestion360Web.Tests.SqlServer.Facturacion
             var sinCai = await CrearPuntoAsync(banco, TenantA, EmpresaA, "114", conCai: false);
             Assert.Contains("No hay un CAI registrado", await RechazoAsync(banco, TenantA, EmpresaA, FacturaContado(EmpresaA, sinCai)));
 
-            // Notas y recibos siguen con las series libres: un rango de un solo número
+            // Las notas llevan su propio CAI: sin uno registrado para el punto no se emite, aunque las facturas sí tengan el suyo
             var punto = await CrearPuntoAsync(banco, TenantA, EmpresaA, "115");
             int idFactura;
             await using (var p = banco.Abrir(TenantA, EmpresaA))
                 idFactura = (await p.Facturas.EmitirAsync(FacturaCredito(EmpresaA, punto))).IdFactura!.Value;
 
-            await CrearSecuenciaAsync(banco, TenantA, EmpresaA, "nota_credito", "NC-RANGO", rangoFinal: 1);
-            await using (var p = banco.Abrir(TenantA, EmpresaA))
-                Assert.True((await p.Notas.EmitirAsync(Nota(EmpresaA, idFactura, "credito", "NC-RANGO", 10m))).Ok);
+            var sinCaiDeNota = await NotaAsync(banco, TenantA, EmpresaA, punto, idFactura, NotaTipo.Credito, 10m);
             await using (var p = banco.Abrir(TenantA, EmpresaA))
             {
-                var r = await p.Notas.EmitirAsync(Nota(EmpresaA, idFactura, "credito", "NC-RANGO", 10m));
+                var r = await p.Notas.EmitirAsync(sinCaiDeNota);
                 Assert.False(r.Ok);
-                Assert.Contains("Rango CAI agotado", Assert.Single(r.Errores));
+                Assert.Contains("No hay un CAI registrado", Assert.Single(r.Errores));
             }
-            Assert.Equal(2, await Proximo(TenantA, EmpresaA, "nota_credito", "NC-RANGO"));
-            Assert.Equal(1, await Contar(TenantA, "SELECT COUNT(*) FROM dbo.notas WHERE serie = 'NC-RANGO'"));
+            Assert.Equal(0, await Contar(TenantA, $"SELECT COUNT(*) FROM dbo.notas WHERE id_factura_origen = {idFactura}"));
+
+            // Un rango de un solo número: la segunda nota se rechaza y el contador queda en 2
+            var cai = await RegistrarCaiDeNotasAsync(banco, TenantA, EmpresaA, punto, rangoFinal: 1);
+            await using (var p = banco.Abrir(TenantA, EmpresaA))
+                Assert.True((await p.Notas.EmitirAsync(await NotaAsync(banco, TenantA, EmpresaA, punto, idFactura, NotaTipo.Credito, 10m))).Ok);
+            await using (var p = banco.Abrir(TenantA, EmpresaA))
+            {
+                var r = await p.Notas.EmitirAsync(await NotaAsync(banco, TenantA, EmpresaA, punto, idFactura, NotaTipo.Credito, 10m));
+                Assert.False(r.Ok);
+                Assert.Contains("está agotado", Assert.Single(r.Errores));
+            }
+            Assert.Equal(2, await ProximoDelCai(TenantA, cai.IdCredito));
+            Assert.Equal(1, await Contar(TenantA, $"SELECT COUNT(*) FROM dbo.notas WHERE serie = '{cai.PrefijoCredito}'"));
             Assert.Equal(90m, await Monto(TenantA, $"SELECT saldo_pendiente FROM dbo.facturas WHERE id_factura = {idFactura}"));
+
+            // Los recibos siguen con las series libres: un rango de un solo número
 
             await CrearSecuenciaAsync(banco, TenantA, EmpresaA, "recibo", "RC-RANGO", rangoFinal: 1);
             await using (var p = banco.Abrir(TenantA, EmpresaA))
