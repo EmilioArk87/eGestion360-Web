@@ -5,11 +5,11 @@ Complementa el [ADR-029](ADR-029-permisos-por-accion.md). Lista, pantalla por pa
 vigila el código: si una pantalla nueva no declara su permiso, o declara uno que no está en el catálogo, falla. Esa prueba no revisa esta tabla,
 así que se rehace desde el código cuando se agregan o cambian pantallas. Para cambiar un permiso se cambia el atributo de la clase o del handler.
 
-**Actualizado el 2026-12-13** con las pantallas de reportes (ADR-031, etapa R2d); lo anterior, el 2026-11-29 desde el código de la etapa F1.9d. El 2026-11-28 se retiró `/DebugUsers` (mostraba los hashes de las
+**Actualizado el 2026-12-18** con la impresión de reportes (ADR-031, etapa R2e) y el 2026-12-13 con sus pantallas (R2d); lo anterior, el 2026-11-29 desde el código de la etapa F1.9d. El 2026-11-28 se retiró `/DebugUsers` (mostraba los hashes de las
 contraseñas) y el 2026-11-29 `/ResetCodesHistory` (mostraba completos los códigos para restablecer la clave).
 
-**119 pantallas piden un permiso y 27 no piden ninguno** (públicas, de la propia cuenta, centros de navegación y el aviso de Flota sin empresa).
-En total, 146 pantallas.
+**119 pantallas piden un permiso y 28 no declaran uno fijo** (públicas, de la propia cuenta, centros de navegación, el aviso de Flota sin empresa
+y la impresión de reportes, cuyo permiso depende del reporte pedido). En total, 147 pantallas.
 
 `administracion.auditoria.ver` no se puede dar a un rol: la tiene el administrador de la empresa ([ADR-030](ADR-030-auditoria-de-seguridad.md)).
 Lo mismo `administracion.reportes.editar` y `administracion.reportes.publicar` ([ADR-031](ADR-031-reportes-versionados-en-bd.md), RP14).
@@ -199,6 +199,11 @@ Lo mismo `administracion.reportes.editar` y `administracion.reportes.publicar` (
 | `/Preferencias/EstiloMenu` | Preferencias de la propia cuenta |
 | `/Psicologia/Catalogos/Index` | Centro de navegación del módulo: cada opción pide su propio permiso |
 | `/Psicologia/Index` | Centro de navegación del módulo: cada opción pide su propio permiso |
+| `/Reportes/Imprimir` | El permiso no es fijo: es el de la fuente del reporte pedido (`IFuenteDeReporte.PermisoDeImpresion`; para las constancias, `psicologia.documentos.imprimir`) |
+
+`/Reportes/Imprimir` sí se protege: implementa `IPaginaConPermisoSegunLoPedido` y `PermisosPageFilter` le pregunta, antes del handler, qué permiso
+pide lo pedido. Lo exige igual que uno declarado (mismo 403, mismo rastro de auditoría, mismos modos), y sin sesión ni siquiera pregunta. Es la única
+pantalla así, y una prueba de arquitectura lo vigila.
 
 Un centro de navegación no pide permiso porque solo ofrece enlaces: cada pantalla a la que lleva pide el suyo. `/Products` está hoy oculta (no tiene ruta) y queda marcada para que, si se vuelve a mostrar, ya tenga decidido su permiso.
 

@@ -225,6 +225,32 @@
     pintarHoja();
   }
 
+  // ── La plantilla como archivo ─────────────────────────────────────────
+
+  function bajarPlantilla() {
+    const enlace = document.createElement('a');
+    enlace.href = URL.createObjectURL(new Blob([JSON.stringify(actual(), null, 2)], { type: 'application/json' }));
+    enlace.download = 'plantilla.json';
+    enlace.click();
+    setTimeout(() => URL.revokeObjectURL(enlace.href), 1000);
+  }
+
+  // Lo cargado queda en la pantalla, como cualquier otro cambio: el servidor lo revisa al validar y al guardar.
+  async function cargarPlantilla(archivo) {
+    try {
+      const plantilla = JSON.parse(await archivo.text());
+      if (!plantilla?.basePdf || !Array.isArray(plantilla.schemas)) throw new Error('El archivo no es una plantilla de pdfme.');
+      disenador.updateTemplate(plantilla);
+    } catch (error) {
+      avisar('alert-danger', 'No se pudo cargar el archivo. ' + (error instanceof SyntaxError ? 'Su contenido no es una plantilla válida.' : error.message));
+      return;
+    }
+    pintarHoja();
+    pintarEstado();
+    $('json').textContent = JSON.stringify(actual(), null, 2);
+    avisar('alert-info', 'Plantilla cargada en la pantalla: revísala y usa «Guardar borrador». Todavía no se guardó nada.');
+  }
+
   // ── Vista previa ──────────────────────────────────────────────────────
 
   const valores = () => Object.fromEntries(datos.campos.map(c => [c.nombre, $('ejemplo-' + c.nombre).value]));
@@ -310,6 +336,13 @@
       $(id).addEventListener('change', () => cambiarHoja(Number($('hoja-ancho').value), Number($('hoja-alto').value)));
 
     $('b-guardar').addEventListener('click', () => ocupar(guardar));
+    $('b-bajar-json').addEventListener('click', bajarPlantilla);
+    $('b-cargar-json').addEventListener('click', () => $('archivo-json').click());
+    $('archivo-json').addEventListener('change', e => {
+      const [archivo] = e.target.files;
+      e.target.value = '';   // así se puede volver a elegir el mismo archivo
+      if (archivo) ocupar(() => cargarPlantilla(archivo));
+    });
     $('b-validar').addEventListener('click', () => ocupar(validar));
     $('b-publicar')?.addEventListener('click', () => ocupar(async () => {
       if (hayCambios() && !await guardar()) return;

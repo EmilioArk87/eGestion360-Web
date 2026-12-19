@@ -9,14 +9,20 @@ namespace eGestion360Web.Tests.Services.Reportes
     /// <summary>Plantillas de pdfme para las pruebas: la constancia que salió del diseñador del prototipo, y otras que parten de ella.</summary>
     internal static class PlantillaDePrueba
     {
-        public static readonly string[] Campos = { "fecha_dia", "fecha_mes", "fecha_anio", "tratamiento", "nombre", "dni", "resultado", "pruebas" };
+        public static readonly string[] Campos = { "fecha_dia", "fecha_mes", "fecha_anio", "tratamiento", "nombre", "dni", "resultado", "pruebas",
+            "nombre_junto", "dni_junto" };
 
-        public static string Constancia()
+        public static string Constancia() => Leer("constancia_licencia_pdfme.json");
+
+        /// <summary>La plantilla con la que se arma la versión 5 de la constancia: los datos como se imprimen hoy (etapa R2e).</summary>
+        public static string Version5() => Leer("constancia_licencia_v5_pdfme.json");
+
+        private static string Leer(string archivo)
         {
             var carpeta = new DirectoryInfo(AppContext.BaseDirectory);
             while (carpeta != null && !File.Exists(Path.Combine(carpeta.FullName, "eGestion360Web.csproj"))) carpeta = carpeta.Parent;
             Assert.NotNull(carpeta);
-            return File.ReadAllText(Path.Combine(carpeta!.FullName, "eGestion360Web.Tests", "Services", "Reportes", "constancia_licencia_pdfme.json"), Encoding.UTF8);
+            return File.ReadAllText(Path.Combine(carpeta!.FullName, "eGestion360Web.Tests", "Services", "Reportes", archivo), Encoding.UTF8);
         }
 
         /// <summary>La constancia con un cambio en su JSON.</summary>
@@ -55,6 +61,20 @@ namespace eGestion360Web.Tests.Services.Reportes
         {
             Assert.Empty(Validar(PlantillaDePrueba.Constancia()));
             Assert.Empty(Validar(PlantillaDePrueba.Constancia(), paraPublicar: true));
+        }
+
+        [Fact]
+        public void La_version_5_de_la_constancia_se_puede_publicar_y_deja_el_nombre_y_el_DNI_enteros()
+        {
+            var v5 = PlantillaDePrueba.Version5();
+            Assert.Empty(Validar(v5, paraPublicar: true));
+            var raiz = JsonNode.Parse(v5)!.AsObject();
+            var cuerpo = (string)PlantillaDePrueba.Elemento(raiz, "cuerpo")["content"]!;
+            Assert.Contains("{tratamiento} {nombre_junto}, con {dni_junto}, ", cuerpo);
+            // La lista de pruebas empieza después de la etiqueta impresa: la sangría son espacios que pdfme no recorta ni parte.
+            var pruebas = PlantillaDePrueba.Elemento(raiz, "lista_pruebas");
+            Assert.Equal(new string('\u00a0', 83) + "{pruebas}", (string)pruebas["content"]!);
+            Assert.Equal((13.0, 209.5, 190.0), ((double)pruebas["position"]!["x"]!, (double)pruebas["position"]!["y"]!, (double)pruebas["width"]!));
         }
 
         [Fact]

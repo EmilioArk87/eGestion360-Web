@@ -27,6 +27,8 @@ namespace eGestion360Web.Tests.Arquitectura
             "/Psicologia/Index", "/Psicologia/Catalogos/Index",
             // Explica por qué Flota no abre sin empresa.
             "/Flota/SinEmpresa",
+            // El permiso depende del reporte pedido (cada fuente de datos tiene el suyo): el filtro se lo pregunta a la página.
+            "/Reportes/Imprimir",
         };
 
         private static string RaizDelRepositorio()
@@ -143,6 +145,15 @@ namespace eGestion360Web.Tests.Arquitectura
             var revisadas = PaginasSinPermiso.OrderBy(r => r, StringComparer.Ordinal).ToList();
 
             Assert.Equal(revisadas, declaradas);
+        }
+
+        [Fact]
+        public void Solo_la_impresion_de_reportes_decide_su_permiso_segun_lo_pedido()
+        {
+            var paginas = Paginas().Where(p => typeof(IPaginaConPermisoSegunLoPedido).IsAssignableFrom(p.Tipo)).ToList();
+
+            Assert.Equal(new[] { "/Reportes/Imprimir" }, paginas.Select(p => p.Ruta));
+            Assert.All(paginas, p => Assert.NotNull(p.Tipo.GetCustomAttribute<PaginaSinPermisoAttribute>(inherit: false)));
         }
 
         [Fact]

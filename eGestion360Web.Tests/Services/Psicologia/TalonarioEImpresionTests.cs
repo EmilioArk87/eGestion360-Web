@@ -353,7 +353,11 @@ namespace eGestion360Web.Tests.Services.Psicologia
             Assert.Contains("<span class=\"junto\">@t.Partes.Dni</span>", vista);
             Assert.Matches(@"\.cuerpo \.junto\s*\{\s*white-space:\s*nowrap;", vista);
             Assert.DoesNotContain("@t.Cuerpo", vista);   // el párrafo entero dejaría que el navegador corte el nombre
-            Assert.Contains("id=\"ajuste-junto\"", vista); // un nombre que no cabe en un renglón entero se achica en vez de salirse
+            // Un nombre que no cabe en un renglón entero se achica en vez de salirse; lo hace la parcial que comparten las páginas de impresión.
+            Assert.Contains("<partial name=\"_AjusteJunto\" />", vista);
+            var ajuste = File.ReadAllText(Path.Combine(carpeta.FullName, "Pages", "Shared", "_AjusteJunto.cshtml"));
+            Assert.Contains("id=\"ajuste-junto\"", ajuste);
+            Assert.Contains(".cuerpo .junto", ajuste);
         }
     }
 }

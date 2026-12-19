@@ -7,6 +7,7 @@ using eGestion360Web.Services;
 using eGestion360Web.Services.Permisos;
 using eGestion360Web.Services.Personas;
 using eGestion360Web.Services.Psicologia;
+using eGestion360Web.Services.Reportes;
 
 namespace eGestion360Web.Pages.Psicologia.Pacientes
 {
@@ -21,12 +22,17 @@ namespace eGestion360Web.Pages.Psicologia.Pacientes
         private readonly ApplicationDbContext _db;
         private readonly IConstanciaService _constancias;
         private readonly TimeProvider _tiempo;
+        private readonly IMotorReportes _motor;
+        private readonly FuenteConstanciaPsicologia _fuente;
 
-        public DetalleModel(ApplicationDbContext db, IConstanciaService constancias, TimeProvider tiempo)
+        public DetalleModel(ApplicationDbContext db, IConstanciaService constancias, TimeProvider tiempo, IMotorReportes motor,
+            FuenteConstanciaPsicologia fuente)
         {
             _db = db;
             _constancias = constancias;
             _tiempo = tiempo;
+            _motor = motor;
+            _fuente = fuente;
         }
 
         /// <summary>Hoy en Honduras (UTC-6), igual que el servicio de constancias.</summary>
@@ -44,13 +50,21 @@ namespace eGestion360Web.Pages.Psicologia.Pacientes
         public Dictionary<int, List<PruebaCatalogo>> PruebasPorAtencion { get; private set; } = new();
 
         /// <param name="Imprimible">Su tipo tiene formato de impresión.</param>
+        /// <param name="ReporteDelFormato">El reporte del motor que es ese formato; nulo si no tiene.</param>
         /// <param name="Rango">Entre qué fechas se puede corregir su fecha de emisión (la misma regla que al emitir).</param>
         /// <param name="Impresiones">Cuántas veces se imprimió: la hoja impresa conserva la fecha que tenía entonces.</param>
         public sealed record FilaConstancia(int Id, string Numero, DateOnly Fecha, string Tipo, string? Profesional, string Estado,
             string? Motivo, IReadOnlyList<string> Pruebas, DateOnly? FechaAtencion, string? Resultado, bool Imprimible,
-            RangoFechaEmision Rango, int Impresiones);
+            RangoFechaEmision Rango, int Impresiones, string? ReporteDelFormato);
 
         public List<FilaConstancia> Constancias { get; private set; } = new();
+
+        /// <summary>Los reportes publicados de constancias psicológicas, para «Imprimir con…»; vacío si la persona no puede imprimir.</summary>
+        private IReadOnlyList<ReporteImprimible> _reportes = Array.Empty<ReporteImprimible>();
+
+        /// <summary>Con qué otros reportes se puede imprimir esa constancia, además de su formato.</summary>
+        public IReadOnlyList<ReporteImprimible> OtrosFormatos(FilaConstancia c)
+            => _reportes.Where(r => r.Codigo != c.ReporteDelFormato && _fuente.Admite(r.Codigo, c.ReporteDelFormato)).ToList();
 
         public bool PuedeEditar => this.Puede("psicologia.pacientes.editar");
         public bool PuedeVerAtenciones => this.Puede("psicologia.atenciones.ver");
@@ -157,7 +171,10 @@ namespace eGestion360Web.Pages.Psicologia.Pacientes
                 var hoy = Hoy();
                 Constancias = filas.Select(c => new FilaConstancia(c.IdConstancia, c.NumeroConstancia, c.FechaEmision, c.Tipo, c.NombreProfesional,
                     c.Estado, c.MotivoAnulacion, c.Pruebas, c.FechaAtencion, c.Resultado, PlantillasConstancia.Buscar(c.Plantilla) != null,
-                    RangoFechaEmision.Calcular(hoy, paciente.FechaApertura, c.FechaAtencion, c.InicioBrigada, c.FinBrigada), c.Impresiones)).ToList();
+                    RangoFechaEmision.Calcular(hoy, paciente.FechaApertura, c.FechaAtencion, c.InicioBrigada, c.FinBrigada), c.Impresiones,
+                    PlantillasConstancia.Buscar(c.Plantilla)?.CodigoReporte)).ToList();
+                if (Constancias.Count > 0 && PuedeImprimir)
+                    _reportes = await _motor.ListarImprimiblesAsync(_fuente.Codigo, HttpContext.RequestAborted);
             }
             return true;
         }

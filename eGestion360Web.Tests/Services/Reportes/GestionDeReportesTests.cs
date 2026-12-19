@@ -360,9 +360,10 @@ namespace eGestion360Web.Tests.Services.Reportes
             Assert.Null(Assert.Single(await Como(TenantB, s => s.ListarAsync())).IdPersonalizacion);
             Assert.Equal(global, (await Motor(TenantA))!.IdReporte);
 
-            // Publicada la propia, deja de usarse el global; este motor no imprime pdfme, así que la pantalla usa su formato en código.
+            // Publicada la propia, deja de usarse el global: la empresa imprime la suya, hecha con el diseñador.
             await PublicarOtra(TenantA, r.IdReporte.Value, r.Huella!, "{nombre}");
-            Assert.Null(await Motor(TenantA));
+            var propia = (await Motor(TenantA))!;
+            Assert.Equal((r.IdReporte.Value, MotorDePlantilla.Pdfme, true), (propia.IdReporte, propia.Motor, propia.EsPersonalizada));
             Assert.Equal(global, (await Motor(TenantB))!.IdReporte);
 
             // Desactivarla devuelve a la empresa al global.

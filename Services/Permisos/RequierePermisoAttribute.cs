@@ -35,6 +35,20 @@ namespace eGestion360Web.Services.Permisos
         public string Motivo { get; }
     }
 
+    /// <summary>
+    /// Una pantalla cuyo permiso depende de lo que se le pide, como la que imprime cualquier reporte: cada fuente de datos tiene el suyo
+    /// (ADR-031, RP22). <see cref="PermisosPageFilter"/> se lo pregunta antes del handler y lo exige igual que uno declarado: mismo 403, mismo
+    /// rastro de auditoría y mismos modos. La clase declara además <see cref="PaginaSinPermisoAttribute"/> para decir que no tiene uno fijo.
+    /// </summary>
+    public interface IPaginaConPermisoSegunLoPedido
+    {
+        /// <summary>
+        /// El permiso que exige esta petición, o nulo si no hay nada que proteger porque lo pedido no existe: entonces la pantalla tiene que
+        /// responder sin mostrar ningún dato (un 404).
+        /// </summary>
+        Task<string?> PermisoDeLoPedidoAsync(CancellationToken ct);
+    }
+
     /// <summary>Qué se sabe de lo que exige una pantalla.</summary>
     public enum TipoDeRequisito
     {

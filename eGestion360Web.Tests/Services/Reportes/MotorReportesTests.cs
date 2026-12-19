@@ -232,17 +232,63 @@ namespace eGestion360Web.Tests.Services.Reportes
             Assert.Null(await Motor(db, DatosBase.TenantA).ResolverAsync(Codigo));
         }
 
+        private async Task DecirElMotor(int idVersion, string configuracion)
+        {
+            using var db = _bd.Crear();
+            (await db.ReporteVersiones.SingleAsync(v => v.IdVersion == idVersion)).ConfiguracionJson = configuracion;
+            await db.SaveChangesAsync();
+        }
+
         [Fact]
-        public async Task Una_version_del_disenador_no_se_imprime_como_texto_con_este_motor()
+        public async Task Una_version_del_disenador_se_resuelve_como_pdfme_y_no_se_genera_en_el_servidor()
         {
             var (_, idVersion) = await NuevoReporte(null, PlantillaPdfme.HojaCartaEnBlanco);
-            using (var db = _bd.Crear())
-            {
-                (await db.ReporteVersiones.SingleAsync(v => v.IdVersion == idVersion)).ConfiguracionJson = MotorDePlantilla.ConfiguracionPdfme;
-                await db.SaveChangesAsync();
-            }
+            await DecirElMotor(idVersion, MotorDePlantilla.ConfiguracionPdfme);
+
+            using var leer = _bd.CrearComo(DatosBase.TenantA);
+            var motor = Motor(leer, DatosBase.TenantA);
+            var v = (await motor.ResolverAsync(Codigo))!;
+            Assert.Equal((MotorDePlantilla.Pdfme, PlantillaPdfme.HojaCartaEnBlanco, "Constancia"), (v.Motor, v.Contenido, v.Nombre));
+            Assert.Null(v.Compilada);
+            Assert.Throws<InvalidOperationException>(() => motor.Renderizar(v, new Dictionary<string, object?>()));
+        }
+
+        [Theory]
+        [InlineData("{ no es json", MotorDePlantilla.ConfiguracionPdfme)]
+        [InlineData("<p>hola</p>", MotorDePlantilla.ConfiguracionPdfme)]
+        [InlineData(PlantillaPdfme.HojaCartaEnBlanco, "{\"motor\":\"otro\"}")]
+        public async Task Una_version_que_no_se_puede_generar_no_se_usa(string plantilla, string configuracion)
+        {
+            var (_, idVersion) = await NuevoReporte(null, plantilla);
+            await DecirElMotor(idVersion, configuracion);
             using var leer = _bd.CrearComo(DatosBase.TenantA);
             Assert.Null(await Motor(leer, DatosBase.TenantA).ResolverAsync(Codigo));
+        }
+
+        [Fact]
+        public async Task Los_reportes_de_una_fuente_salen_uno_por_codigo_con_el_del_tenant_primero_y_sin_los_de_otros()
+        {
+            await NuevoReporte(null, "global");
+            await NuevoReporte(DatosBase.TenantA, "de A");
+            await NuevoReporte(DatosBase.TenantA, "de A", codigo: "emp_constancia_general");
+            await NuevoReporte(DatosBase.TenantB, "de B", codigo: "emp_de_b");
+            await NuevoReporte(DatosBase.TenantA, "apagado", activo: false, codigo: "emp_apagado");
+            var (otraFuente, _) = await NuevoReporte(null, "otra", codigo: "fac_factura");
+            var (sinVersion, _) = await NuevoReporte(null, "sin publicar", codigo: "psi_borrador");
+            using (var db = _bd.Crear())
+            {
+                (await db.Reportes.SingleAsync(r => r.IdReporte == otraFuente)).FuenteDatos = "fac.factura";
+                (await db.Reportes.SingleAsync(r => r.IdReporte == sinVersion)).IdVersionActiva = null;
+                await db.SaveChangesAsync();
+            }
+
+            using var leer = _bd.CrearComo(DatosBase.TenantA);
+            var lista = await Motor(leer, DatosBase.TenantA).ListarImprimiblesAsync(ConstanciaPsicologiaDataSource.Fuente);
+            Assert.Equal(new[] { ("emp_constancia_general", true), (Codigo, true) }, lista.OrderBy(r => r.Codigo).Select(r => (r.Codigo, r.EsPersonalizado)));
+
+            using var plataforma = _bd.CrearComo(null, plataforma: true);
+            var sinTenant = await Motor(plataforma, null).ListarImprimiblesAsync(ConstanciaPsicologiaDataSource.Fuente);
+            Assert.Equal((Codigo, false), (Assert.Single(sinTenant).Codigo, sinTenant[0].EsPersonalizado));
         }
 
         [Fact]

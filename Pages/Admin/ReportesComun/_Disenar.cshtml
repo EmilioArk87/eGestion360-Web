@@ -70,7 +70,15 @@
             <div id="vista" class="rep-vista" data-panel="vista" role="tabpanel" aria-labelledby="t-vista" hidden>
                 <partial name="~/Pages/Admin/ReportesComun/_VistaPrevia.cshtml" model="r.Codigo" />
             </div>
-            <pre id="json" class="m-0 p-3 overflow-auto small" data-panel="json" role="tabpanel" aria-labelledby="t-json" tabindex="0" hidden></pre>
+            <div class="rep-json" data-panel="json" role="tabpanel" aria-labelledby="t-json" hidden>
+                <div class="d-flex flex-wrap gap-2 p-2 border-bottom">
+                    <button type="button" class="btn btn-sm btn-outline-secondary" id="b-bajar-json" data-accion disabled>Descargar</button>
+                    <button type="button" class="btn btn-sm btn-outline-secondary" id="b-cargar-json" data-accion disabled>Cargar desde un archivo…</button>
+                    <input type="file" id="archivo-json" accept=".json,application/json" hidden />
+                    <span class="small text-muted align-self-center">Sirve para pasar un diseño de un lugar a otro. Lo cargado no se guarda hasta «Guardar borrador».</span>
+                </div>
+                <pre id="json" class="m-0 p-3 overflow-auto small" tabindex="0"></pre>
+            </div>
         </section>
     </div>
 

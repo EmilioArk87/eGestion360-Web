@@ -1,0 +1,15 @@
+@using eGestion360Web.Pages.Reportes
+@model VisorDePdfme
+<div id="visor-de-pdf" class="visor" data-guia="@(Model.Guia ? "si" : "no")" data-imprimir="@(Model.Imprimir ? "si" : "no")">
+    <div class="visor-barra">
+        <span data-aviso role="status">Preparando el PDF…</span>
+        <a data-abrir class="disabled" target="_blank" rel="noopener">Abrir en otra pestaña</a>
+        <a data-bajar class="disabled" download="documento.pdf">Descargar</a>
+    </div>
+    <iframe data-marco title="Vista del PDF"></iframe>
+</div>
+
+<script type="application/json" id="datos-de-impresion">@Model.Datos.Json()</script>
+<script src="~/lib/pdfme/pdfme.bundle.js" asp-append-version="true"></script>
+<script src="~/js/reportes-pdf.js" asp-append-version="true"></script>
+<script src="~/js/reportes-imprimir.js" asp-append-version="true"></script>

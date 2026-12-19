@@ -4,6 +4,8 @@
 .rep-lienzo { position: relative; overflow: hidden; border: 1px solid var(--bs-border-color); border-radius: .375rem; background: #f4f6f9; }
 .rep-lienzo > [data-panel] { position: absolute; inset: 0; }
 .rep-lienzo > [hidden] { display: none; }
+.rep-json { display: flex; flex-direction: column; background: var(--bs-body-bg); }
+.rep-json > pre { flex: 1; min-height: 0; }
 .rep-cargando { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; color: var(--bs-secondary-color); }
 .rep-vista { display: flex; flex-direction: column; background: var(--bs-body-bg); }
 .rep-marco { flex: 1; width: 100%; min-height: 0; border: 0; border-top: 1px solid var(--bs-border-color); background: #fff; }

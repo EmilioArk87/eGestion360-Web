@@ -75,5 +75,15 @@ namespace eGestion360Web.Services.Reportes
 
         /// <summary>Hoja carta en blanco (8.5 × 11 pulgadas), sin márgenes: con lo que empieza un reporte nuevo (RP21).</summary>
         public const string HojaCartaEnBlanco = "{\"basePdf\":{\"width\":215.9,\"height\":279.4,\"padding\":[0,0,0,0]},\"schemas\":[[]]}";
+
+        /// <summary>Si la plantilla tiene algún elemento de la guía: solo entonces hay una hoja de prueba distinta de la que se imprime.</summary>
+        public static bool TieneGuia(string plantilla)
+        {
+            using var json = JsonDocument.Parse(plantilla);
+            return json.RootElement.TryGetProperty("schemas", out var paginas) && paginas.ValueKind == JsonValueKind.Array
+                && paginas.EnumerateArray().Where(p => p.ValueKind == JsonValueKind.Array).SelectMany(p => p.EnumerateArray())
+                    .Any(e => e.ValueKind == JsonValueKind.Object && e.TryGetProperty("name", out var n) && n.ValueKind == JsonValueKind.String
+                        && n.GetString()!.StartsWith(PrefijoGuia, StringComparison.Ordinal));
+        }
     }
 }

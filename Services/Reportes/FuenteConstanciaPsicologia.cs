@@ -34,7 +34,21 @@ namespace eGestion360Web.Services.Reportes
 
         public IReadOnlyList<CampoDeFuente> Campos => LosCampos;
 
+        public IReadOnlySet<string> ReportesDeFormato => LosReportesDeFormato;
+
         public RegistroDeFuente Ejemplo => ElEjemplo;
+
+        private static readonly IReadOnlySet<string> LosReportesDeFormato =
+            PlantillasConstancia.Todas.Select(p => p.CodigoReporte).OfType<string>().ToHashSet(StringComparer.Ordinal);
+
+        /// <summary>
+        /// Hasta cuántas letras se mantiene el nombre en un solo renglón: lo que cabe seguro en el párrafo de la constancia. Uno más largo se
+        /// puede partir entre palabras, que es mejor que partirlo por la mitad de una.
+        /// </summary>
+        private const int LargoMaximoSinPartir = 45;
+
+        // El espacio de no separación: pdfme no corta el renglón ahí.
+        private const char EspacioFijo = '\u00a0';
 
         // Una persona inventada (RP13): la vista previa y la hoja de prueba nunca usan pacientes reales.
         private static readonly RegistroDeFuente ElEjemplo = Armar(0, "Constancia de ejemplo", null, new DateOnly(2026, 12, 8), "Carlos Mejía Ávila", "M",
@@ -51,6 +65,8 @@ namespace eGestion360Web.Services.Reportes
             Campo("dni", "DNI", "El DNI con guiones; vacío si el paciente no tiene uno registrado."),
             Campo("resultado", "Resultado", "La conclusión: «apto» o «no_apto»; vacío si el tipo de constancia no la pide."),
             Campo("pruebas", "Pruebas aplicadas", "Las pruebas con su código entre paréntesis, separadas por comas."),
+            Campo("nombre_junto", "Nombre sin partir", "El nombre completo, sin que se corte entre dos renglones."),
+            Campo("dni_junto", "DNI con su palabra, sin partir", "«DNI» y el número, siempre en el mismo renglón; con una raya si el paciente no tiene DNI."),
         };
 
         private static CampoDeFuente Campo(string nombre, string titulo, string explicacion) => new(nombre, titulo, explicacion, ElEjemplo.Valores[nombre]);
@@ -85,7 +101,8 @@ namespace eGestion360Web.Services.Reportes
             var impedimento = c.Estado == EstadosConstancia.Emitida ? null : $"La constancia {c.NumeroConstancia} está anulada: no se imprime.";
 
             return new ConstanciaParaImprimir(
-                Armar(c.IdConstancia, $"Constancia {c.NumeroConstancia} de {paciente}", impedimento, c.FechaEmision, paciente, c.Sexo, dni, c.Resultado, pruebas),
+                Armar(c.IdConstancia, $"Constancia {c.NumeroConstancia} de {paciente}", impedimento, c.FechaEmision, paciente, c.Sexo, dni, c.Resultado, pruebas)
+                    with { ReporteDelFormato = plantilla?.CodigoReporte },
                 c.IdConstancia, c.IdPaciente, c.NumeroConstancia, paciente, c.Impresiones, plantilla,
                 plantilla?.Codigo == PlantillasConstancia.LicenciaConducir
                     ? RedaccionDeConstancias.LicenciaConducir(c.FechaEmision, paciente, c.Sexo, dni, c.Resultado, pruebas)
@@ -107,8 +124,12 @@ namespace eGestion360Web.Services.Reportes
                 ["dni"] = dni ?? string.Empty,
                 ["resultado"] = resultado ?? string.Empty,
                 ["pruebas"] = (string)modelo["pruebas_texto"]!,
+                ["nombre_junto"] = SinPartir(nombre.Trim()),
+                ["dni_junto"] = "DNI" + EspacioFijo + (dni ?? "________________"),
             }, modelo);
         }
+
+        private static string SinPartir(string texto) => texto.Length <= LargoMaximoSinPartir ? texto.Replace(' ', EspacioFijo) : texto;
 
         public object? NuevoRegistroDelModulo(ImpresionDeFuente impresion)
         {
