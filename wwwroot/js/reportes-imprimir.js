@@ -15,7 +15,7 @@
       marco.contentWindow.focus();
       marco.contentWindow.print();
     } catch {
-      aviso.textContent = 'Usa el botón de imprimir del visor, o «Abrir en otra pestaña», en «Tamaño real (100 %)».';
+      aviso.textContent = 'Usa el botón de imprimir del visor, en «Tamaño real (100 %)».';
     }
   }
 

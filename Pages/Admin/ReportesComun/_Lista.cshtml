@@ -60,6 +60,10 @@
                                     @if (r.VersionActiva is { } version)
                                     {
                                         <text>Versión @version</text>
+                                        if (r.MotorActivo is { } motor)
+                                        {
+                                            <div class="small">@PaginaDeReportes.NombreDelMotor(motor)</div>
+                                        }
                                         if (r.PublicadaEl is { } fecha)
                                         {
                                             <div class="small text-muted">@PaginaDeReportes.Fecha(fecha)</div>

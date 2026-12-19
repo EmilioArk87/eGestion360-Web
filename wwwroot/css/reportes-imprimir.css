@@ -21,7 +21,6 @@
 .visor-barra { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; padding: 8px 12px; border-bottom: 1px solid #ddd; font-size: 13px; }
 .visor-barra [data-aviso] { flex: 1; color: #555; }
 .visor-barra [data-aviso].text-danger { color: #b00020; }
-.visor-barra a.disabled { color: #999; pointer-events: none; }
 .visor iframe { flex: 1; width: 100%; min-height: 0; border: 0; }
 
 @media print {

@@ -2,9 +2,8 @@
 @model VisorDePdfme
 <div id="visor-de-pdf" class="visor" data-guia="@(Model.Guia ? "si" : "no")" data-imprimir="@(Model.Imprimir ? "si" : "no")">
     <div class="visor-barra">
+        @* Sin enlaces para abrir ni descargar el PDF: por ahí salía el documento sin quedar anotado. El visor del navegador trae los suyos. *@
         <span data-aviso role="status">Preparando el PDF…</span>
-        <a data-abrir class="disabled" target="_blank" rel="noopener">Abrir en otra pestaña</a>
-        <a data-bajar class="disabled" download="documento.pdf">Descargar</a>
     </div>
     <iframe data-marco title="Vista del PDF"></iframe>
 </div>

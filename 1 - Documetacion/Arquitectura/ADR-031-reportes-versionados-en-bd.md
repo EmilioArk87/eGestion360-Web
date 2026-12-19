@@ -1,6 +1,6 @@
 # ADR-031 · Reportes versionados en la base de datos por tenant
 
-- **Estado:** Propuesta (pendiente de aprobación de Emilio; RP3 sin PDF nativo ya decidido el 2026-11-22). Fase 1: script 047 aplicado en `eBD_SPD` y código publicado el 2026-11-25 (`dev` `f222fc1`); ese día se verificó en producción con impresiones reales de la constancia de licencia (versión 1, con su fila en `dbo.rep_ejecuciones`).
+- **Estado:** Propuesta (pendiente de aprobación de Emilio; RP3 sin PDF nativo ya decidido el 2026-11-22). Fase 1: script 047 aplicado en `eBD_SPD` y código publicado el 2026-11-25 (`dev` `f222fc1`); ese día se verificó en producción con impresiones reales de la constancia de licencia (versión 1, con su fila en `dbo.rep_ejecuciones`). Fase 2: R2a a R2c publicadas el 2026-12-15; R2d a R2f (pantallas, impresión y cierre) terminadas el 2026-12-18 y por publicar juntas.
 - **Fecha:** 2026-11-22
 - **Decide:** Emilio. Diseño de Claude, a partir de [PLAN_MOTOR_REPORTES_BD.md](../PLAN_MOTOR_REPORTES_BD.md)
 - **Fase:** complementaria al roadmap F0–F9 (Fase 1 del plan de reportes: infraestructura y piloto de constancias)
@@ -32,9 +32,9 @@ Se quiere que el diseño, las medidas y los textos de cada reporte se guarden en
 | RP8 | **Bitácora y ejecuciones inmutables** | `dbo.rep_reporte_bitacora` (mixta) registra cada acción sobre definiciones y versiones. `dbo.rep_ejecuciones` (de tenant, `seg.fn_tenant_actual`) registra cada generación con la versión exacta (`id_version` y `numero_version`). Las dos rechazan `UPDATE` y `DELETE` con un disparador `INSTEAD OF`, como la auditoría (045). La vista previa de un borrador no deja ejecución |
 | RP9 | **Convivencia con Psicología** | `psi.impresiones` no cambia en la Fase 1. Al conectar el motor, la impresión registra además una fila en `dbo.rep_ejecuciones`, y `version_plantilla` pasa a guardar el `numero_version` real de la BD |
 
-### Fase 2: pantallas para ver, diseñar y publicar (en curso)
+### Fase 2: pantallas para ver, diseñar y publicar
 
-El detalle de la Fase 2 (decisiones RP10 a RP22, etapas R2a a R2f) está en el plan «Gestión de reportes», https://claude.ai/artifact/2HiwiqUydicq16G3fXQ67L (privado; solo lo abre quien tenga acceso). Lo decidido hasta el 2026-12-15:
+El detalle de la Fase 2 (decisiones RP10 a RP23, etapas R2a a R2f) está en el plan «Gestión de reportes», https://claude.ai/artifact/2HiwiqUydicq16G3fXQ67L (privado; solo lo abre quien tenga acceso). Lo decidido e implementado hasta el 2026-12-18:
 
 - **RP10 (permisos de edición), decidida C:** editan el operador (los reportes globales) y el administrador de cada empresa (sus reportes propios y sus personalizaciones).
 - **RP16, decidida pdfme:** los reportes se diseñan con un diseñador visual en milímetros (pdfme, MIT) y se guarda un JSON, no HTML; el filtro de HTML que pedía RP10 se reemplaza por la validación del JSON.
@@ -58,7 +58,9 @@ El detalle de la Fase 2 (decisiones RP10 a RP22, etapas R2a a R2f) está en el p
   - **Registro:** el botón «Imprimir» anota en `rep_ejecuciones` y en el registro del módulo (`psi.impresiones`) en el mismo `SaveChanges`, y solo si la versión sigue siendo la que la persona miraba. La hoja de prueba (con las marcas de la guía) no se anota.
   - **Reportes de un formato:** `psi_constancia_licencia` (y sus personalizaciones, que conservan el código) solo imprime constancias de ese formato: su redacción da por hecho el resultado, y en otra constancia diría «APTO para conducir». Los demás reportes de la fuente sirven para cualquiera (`IFuenteDeReporte.ReportesDeFormato`).
   - **Constancias:** su página conserva la dirección y elige según el motor. Si el PDF no se puede armar, ofrece la hoja de respaldo (`?respaldo=true`, la de siempre en Razor), que se anota con la versión del formato en código. En el expediente, «Imprimir con…» lista los demás reportes que sirven para cada constancia.
-  - **Nombre y DNI enteros:** pdfme corta renglones en los espacios normales, así que la fuente ofrece `nombre_junto` y `dni_junto` (espacios de no separación; un nombre de más de 45 letras se deja partir entre palabras). La plantilla de la versión 5 está en `eGestion360Web.Tests/Services/Reportes/constancia_licencia_v5_pdfme.json`.
+  - **Nombre y DNI enteros:** pdfme corta renglones en los espacios normales, así que la fuente ofrece `nombre_junto` y `dni_junto` (espacios de no separación; un nombre de más de 45 letras se deja partir entre palabras). La plantilla de la versión 5 está en `eGestion360Web.Tests/Services/Reportes/constancia_licencia_v5_pdfme.json`; el 2026-12-18 sus dos hojas de prueba (con y sin guía) calzaron en papel. Se publica en producción desde la pantalla, después de desplegar R2d a R2f.
+- **Cierre, etapa R2f:** fichas de las pantallas en `1 - Documetacion/Vistas/` (`Admin_Reportes.md` y `Reportes_Imprimir.md`), plan del motor al día, unión con `dev` compilada y probada en una copia temporal, y recorrido de los criterios de aceptación del plan en el navegador. La lista de reportes muestra ahora el motor de la versión en uso, que el plan pedía y faltaba. Las dos pantallas de impresión ya no ofrecen «Descargar» ni «Abrir en otra pestaña» (decidido el 2026-12-18): por ahí salía el documento sin quedar anotado. No lo cierra del todo, porque el visor de PDF del navegador trae sus propios botones. La vista previa del diseñador, con datos inventados, los conserva. Sin cambios en la base.
+- **RP23 (peso de la primera descarga), decidida A como entrega aparte:** pdfme pesa 7,0 MB en la primera visita de cada equipo porque el sitio no comprime los archivos estáticos. Servir las copias comprimidas que .NET ya genera los deja en 1,5 MB, pero cambia cómo se sirven todos los estáticos: va sola, probada en local y en Somee. No frena R2d a R2f.
 
 
 ## El modelo de datos (script 047)
@@ -92,5 +94,5 @@ El script siembra el reporte global `psi_constancia_licencia` con su versión 1 
 ## Consecuencias
 
 - **A favor:** un ajuste de medidas o de redacción deja de exigir una publicación; cada impresión queda atada a la versión exacta; un tenant puede tener su propia versión sin tocar la de los demás; el mismo motor sirve para facturas y contabilidad.
-- **En contra:** una plantilla mal escrita rompe la impresión en tiempo de ejecución en vez de en compilación (se mitiga con la vista previa antes de publicar y validando que la plantilla compile al guardar el borrador); el HTML editable por tenants exige limitar lo que se acepta (ver pendientes).
+- **En contra:** una plantilla mal escrita rompe la impresión en tiempo de ejecución en vez de en compilación (se mitiga con la vista previa antes de publicar y validando que la plantilla compile al guardar el borrador); lo que las empresas editan desde la Fase 2 es el JSON del diseñador, que el servidor valida; el HTML de Scriban solo entra por script.
 - **Límite conocido:** `TRUNCATE TABLE` no dispara los disparadores; solo quien puede modificar el esquema puede hacerlo (igual que en la auditoría, ADR-016).

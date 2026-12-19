@@ -58,7 +58,8 @@
   const ejemplo = datos => Object.fromEntries(datos.campos.map(c => [c.nombre, c.ejemplo]));
 
   /**
-   * Muestra el PDF en el panel `raiz`, que trae: [data-marco] (iframe), [data-abrir] y [data-bajar] (enlaces) y [data-aviso].
+   * Muestra el PDF en el panel `raiz`, que trae [data-marco] (iframe) y [data-aviso], y en la vista previa además los enlaces
+   * [data-abrir] y [data-bajar].
    * Devuelve la función que lo vuelve a armar. Si se pide otro antes de terminar, gana el último.
    */
   function visor(raiz) {
@@ -83,7 +84,7 @@
       if (direccion) URL.revokeObjectURL(direccion);
       direccion = URL.createObjectURL(pdf);
       parte('marco').src = direccion;
-      for (const enlace of [parte('abrir'), parte('bajar')]) {
+      for (const enlace of [parte('abrir'), parte('bajar')].filter(Boolean)) {
         enlace.href = direccion;
         enlace.classList.remove('disabled');
       }

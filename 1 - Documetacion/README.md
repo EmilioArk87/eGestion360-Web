@@ -50,6 +50,8 @@ Proyecto web de gestión de flota de transporte (ASP.NET Core 10 / Razor Pages /
 | [Vistas/Catalogos_Clientes.md](Vistas/Catalogos_Clientes.md) | Clientes: alta con ficha de persona (reutilizada entre empresas), edición, baja y eliminación |
 | [Vistas/Admin_Personas.md](Vistas/Admin_Personas.md) | Personas del sistema (solo administrador general): todas las personas con sus empresas y roles, edición de datos personales e historial completo |
 | [Vistas/Admin_Usuarios.md](Vistas/Admin_Usuarios.md) | Usuarios y su persona: crear y editar usuarios vinculados a la persona que los usa (script 021) |
+| [Vistas/Admin_Reportes.md](Vistas/Admin_Reportes.md) | Reportes y formatos: diseñar, publicar, revertir y comparar, en la plataforma y en cada empresa |
+| [Vistas/Reportes_Imprimir.md](Vistas/Reportes_Imprimir.md) | Imprimir un registro con cualquier reporte publicado, con su registro de impresión |
 | [Vistas/_PlantillaVista.md](Vistas/_PlantillaVista.md) | Plantilla para documentar una vista nueva |
 
 ## Base de Datos
