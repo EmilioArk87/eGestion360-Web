@@ -1,0 +1,14 @@
+@page
+@model eGestion360Web.Pages.Admin.Reportes.DisenarModel
+@{
+    ViewData["Title"] = "Diseñar " + Model.Detalle.Resumen.Nombre;
+}
+<partial name="~/Pages/Admin/ReportesComun/_Disenar.cshtml" model="Model" />
+@section Head {
+    <link rel="stylesheet" href="~/css/reportes.css" asp-append-version="true" />
+}
+@section Scripts {
+    <script src="~/lib/pdfme/pdfme.bundle.js" asp-append-version="true"></script>
+    <script src="~/js/reportes-pdf.js" asp-append-version="true"></script>
+    <script src="~/js/reportes-disenador.js" asp-append-version="true"></script>
+}

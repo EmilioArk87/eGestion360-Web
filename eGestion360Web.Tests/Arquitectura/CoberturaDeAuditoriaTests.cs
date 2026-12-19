@@ -76,6 +76,14 @@ namespace eGestion360Web.Tests.Arquitectura
             ["eGestion360Web.Pages.Admin.Invitaciones.CreateModel"] = new(Como.Servicio, "invitacion.enviada (y usuario.creado por el interceptor)", "Services/Identidad/ServicioDeInvitaciones.cs"),
             ["eGestion360Web.Pages.Admin.Invitaciones.IndexModel"] = new(Como.Servicio, "invitacion.enviada (reenvío) e invitacion.anulada", "Services/Identidad/ServicioDeInvitaciones.cs"),
 
+            // Reportes y formatos (ADR-031, etapa R2d): el servicio arma el evento en la misma transacción que el cambio
+            ["eGestion360Web.Pages.Admin.Reportes.NuevoModel"] = new(Como.Servicio, "reporte.creado", "Services/Reportes/GestionDeReportes.cs"),
+            ["eGestion360Web.Pages.Admin.Reportes.DetalleModel"] = new(Como.Servicio, "reporte.publicado, reporte.revertido y reporte.estado; abrir, descartar y archivar no cambian lo que se imprime y quedan en rep_reporte_bitacora", "Services/Reportes/GestionDeReportes.cs"),
+            ["eGestion360Web.Pages.Admin.Reportes.DisenarModel"] = new(Como.Servicio, "guardar un borrador queda en rep_reporte_bitacora, con sus huellas; «Validar» no cambia nada", "Services/Reportes/GestionDeReportes.cs"),
+            ["eGestion360Web.Pages.Admin.ReportesPlataforma.NuevoModel"] = new(Como.Servicio, "reporte.creado", "Services/Reportes/GestionDeReportes.cs"),
+            ["eGestion360Web.Pages.Admin.ReportesPlataforma.DetalleModel"] = new(Como.Servicio, "reporte.publicado, reporte.revertido y reporte.estado; abrir, descartar y archivar no cambian lo que se imprime y quedan en rep_reporte_bitacora", "Services/Reportes/GestionDeReportes.cs"),
+            ["eGestion360Web.Pages.Admin.ReportesPlataforma.DisenarModel"] = new(Como.Servicio, "guardar un borrador queda en rep_reporte_bitacora, con sus huellas; «Validar» no cambia nada", "Services/Reportes/GestionDeReportes.cs"),
+
             // Soporte y acciones del operador sobre la plataforma: las pantallas llaman al servicio
             ["eGestion360Web.Pages.Admin.Soporte.IndexModel"] = new(Como.Pantalla, "soporte.entrada (estricto: sin rastro no se entra) y soporte.salida, en las dos tablas"),
             ["eGestion360Web.Pages.Admin.EmailConfigModel"] = new(Como.Pantalla, "correo.configurado (alta, edición, predeterminado, activar o desactivar y eliminar; nunca la contraseña)"),

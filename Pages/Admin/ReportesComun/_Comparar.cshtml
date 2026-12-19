@@ -1,0 +1,106 @@
+@using eGestion360Web.Pages.Admin.ReportesComun
+@using eGestion360Web.Services.Reportes
+@model CompararReportePagina
+@{
+    var r = Model.Detalle.Resumen;
+}
+
+<div class="container">
+    <nav aria-label="breadcrumb">
+        <ol class="breadcrumb">
+            <li class="breadcrumb-item"><a asp-page="/MainMenu">Menú Principal</a></li>
+            <li class="breadcrumb-item"><a asp-page="Index">@Model.Area.Titulo</a></li>
+            <li class="breadcrumb-item"><a asp-page="Detalle" asp-route-id="@Model.Id">@r.Nombre</a></li>
+            <li class="breadcrumb-item active" aria-current="page">Comparar</li>
+        </ol>
+    </nav>
+
+    <div class="d-flex align-items-start justify-content-between mb-3 flex-wrap gap-2">
+        <h2 class="mb-0">Comparar versiones de @r.Nombre</h2>
+        <a asp-page="Detalle" asp-route-id="@Model.Id" class="btn btn-outline-secondary"><i class="fas fa-arrow-left me-2"></i>Volver</a>
+    </div>
+
+    @if (Model.VersionAntes is not { } antes || Model.VersionDespues is not { } despues)
+    {
+        <div class="alert alert-info">Este reporte tiene una sola versión: no hay con qué compararla.</div>
+    }
+    else
+    {
+        <form method="get" class="card border-0 shadow-sm mb-4">
+            <div class="card-body row g-2 align-items-end">
+                <input type="hidden" name="id" value="@Model.Id" />
+                <div class="col-md">
+                    <label class="form-label" for="antes">Antes</label>
+                    <select class="form-select" id="antes" name="antes">
+                        @foreach (var o in Model.Opciones)
+                        {
+                            <option value="@o.IdVersion" selected="@(o == antes)">@o.Etiqueta</option>
+                        }
+                    </select>
+                </div>
+                <div class="col-md">
+                    <label class="form-label" for="despues">Después</label>
+                    <select class="form-select" id="despues" name="despues">
+                        @foreach (var o in Model.Opciones)
+                        {
+                            <option value="@o.IdVersion" selected="@(o == despues)">@o.Etiqueta</option>
+                        }
+                    </select>
+                </div>
+                <div class="col-md-auto"><button type="submit" class="btn btn-primary">Comparar</button></div>
+            </div>
+        </form>
+
+        @if (Model.Cambios == null)
+        {
+            <div class="alert alert-info">
+                Una de las dos no se hizo con el diseñador, así que no se pueden comparar elemento por elemento. Mira cómo sale cada una:
+                <div class="d-flex flex-wrap gap-2 mt-2">
+                    <a asp-page="Version" asp-route-id="@antes.IdReporte" asp-route-v="@antes.IdVersion" class="btn btn-sm btn-outline-primary">@antes.Etiqueta</a>
+                    <a asp-page="Version" asp-route-id="@despues.IdReporte" asp-route-v="@despues.IdVersion" class="btn btn-sm btn-outline-primary">@despues.Etiqueta</a>
+                </div>
+            </div>
+        }
+        else if (Model.Cambios.Count == 0)
+        {
+            <div class="alert alert-success">Son iguales.</div>
+        }
+        else
+        {
+            <div class="card border-0 shadow-sm">
+                <div class="table-responsive">
+                    <table class="table align-top mb-0" id="cambios">
+                        <thead class="table-light"><tr><th>Elemento</th><th>Qué cambió</th><th>Antes</th><th>Después</th></tr></thead>
+                        <tbody>
+                            @foreach (var c in Model.Cambios)
+                            {
+                                if (c.Tipo != TipoDeCambio.Cambiado)
+                                {
+                                    <tr>
+                                        <td><strong>@c.Elemento</strong></td>
+                                        <td colspan="3">
+                                            <span class="badge @(c.Tipo == TipoDeCambio.Agregado ? "bg-success" : "bg-danger")">@(c.Tipo == TipoDeCambio.Agregado ? "Agregado" : "Quitado")</span>
+                                        </td>
+                                    </tr>
+                                    continue;
+                                }
+                                @for (var i = 0; i < c.Detalle.Count; i++)
+                                {
+                                    <tr>
+                                        @if (i == 0)
+                                        {
+                                            <td rowspan="@c.Detalle.Count"><strong>@c.Elemento</strong></td>
+                                        }
+                                        <td>@c.Detalle[i].Propiedad</td>
+                                        <td class="text-break">@(c.Detalle[i].Antes.Length == 0 ? "—" : c.Detalle[i].Antes)</td>
+                                        <td class="text-break">@(c.Detalle[i].Despues.Length == 0 ? "—" : c.Detalle[i].Despues)</td>
+                                    </tr>
+                                }
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        }
+    }
+</div>

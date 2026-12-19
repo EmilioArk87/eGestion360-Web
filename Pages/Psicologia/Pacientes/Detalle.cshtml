@@ -194,6 +194,19 @@
                                                             <i class="fas fa-print"></i>
                                                         </button>
                                                     }
+                                                    var otros = Model.OtrosFormatos(c);
+                                                    if (otros.Count > 0)
+                                                    {
+                                                        <div class="dropdown">
+                                                            <button type="button" class="btn btn-sm btn-outline-primary dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false">Imprimir con…</button>
+                                                            <ul class="dropdown-menu dropdown-menu-end">
+                                                                @foreach (var r in otros)
+                                                                {
+                                                                    <li><a class="dropdown-item" asp-page="/Reportes/Imprimir" asp-route-reporte="@r.Codigo" asp-route-id="@c.Id" target="_blank" rel="noopener">@r.Nombre</a></li>
+                                                                }
+                                                            </ul>
+                                                        </div>
+                                                    }
                                                     @if (Model.PuedeCorregirFecha)
                                                     {
                                                         <a class="btn btn-sm btn-outline-secondary" data-bs-toggle="collapse" href="#fecha-@c.Id" role="button" aria-expanded="false" aria-controls="fecha-@c.Id" title="Corregir la fecha de emisión">

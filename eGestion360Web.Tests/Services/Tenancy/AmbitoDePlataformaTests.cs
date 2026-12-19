@@ -29,7 +29,7 @@ namespace eGestion360Web.Tests.Services.Tenancy
                 {
                     "/Empresas", "/UserManagement", "/Catalogos/TiposCambio",
                     "/Admin/Soporte", "/Admin/Modulos", "/Admin/Outbox", "/Admin/EmailConfig", "/Admin/ResetPassword",
-                    "/Admin/Suscriptores"
+                    "/Admin/Suscriptores", "/Admin/ReportesPlataforma"
                 },
                 AmbitoDePlataformaPageFilter.RutasDelAdministradorGeneral);
 

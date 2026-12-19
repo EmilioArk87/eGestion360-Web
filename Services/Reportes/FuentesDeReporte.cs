@@ -13,7 +13,14 @@ namespace eGestion360Web.Services.Reportes
     /// <param name="Valores">Un texto por campo, con los nombres de <see cref="IFuenteDeReporte.Campos"/>: lo que recibe una plantilla de pdfme.</param>
     /// <param name="Modelo">Las variables de una plantilla de Scriban de esta fuente.</param>
     public sealed record RegistroDeFuente(long IdRegistro, string Descripcion, string? Impedimento, IReadOnlyDictionary<string, string> Valores,
-        IReadOnlyDictionary<string, object?> Modelo);
+        IReadOnlyDictionary<string, object?> Modelo)
+    {
+        /// <summary>
+        /// El reporte que imprime el formato propio de este registro (ver <see cref="IFuenteDeReporte.ReportesDeFormato"/>); nulo si su tipo no
+        /// tiene formato.
+        /// </summary>
+        public string? ReporteDelFormato { get; init; }
+    }
 
     /// <summary>Los datos de una impresión, para el registro propio del módulo.</summary>
     public sealed record ImpresionDeFuente(int IdEmpresa, long IdRegistro, string CodigoReporte, int NumeroVersion, double AnchoMm, double AltoMm,
@@ -41,6 +48,12 @@ namespace eGestion360Web.Services.Reportes
 
         IReadOnlyList<CampoDeFuente> Campos { get; }
 
+        /// <summary>
+        /// Los códigos de reporte que son de un formato del módulo: solo imprimen los registros de ese formato, porque su redacción da por hechos
+        /// datos que los demás no tienen. Una personalización conserva el código, así que la regla también la alcanza.
+        /// </summary>
+        IReadOnlySet<string> ReportesDeFormato { get; }
+
         /// <summary>Un registro inventado completo, para la vista previa y la hoja de prueba (RP13).</summary>
         RegistroDeFuente Ejemplo { get; }
 
@@ -52,6 +65,17 @@ namespace eGestion360Web.Services.Reportes
         /// para que queden en la misma transacción. Nulo si el módulo no lleva un registro propio.
         /// </summary>
         object? NuevoRegistroDelModulo(ImpresionDeFuente impresion);
+    }
+
+    public static class ReglasDeFuente
+    {
+        /// <summary>Si ese reporte puede imprimir ese registro: uno de un formato, solo los registros de su formato.</summary>
+        public static bool Admite(this IFuenteDeReporte fuente, string codigoReporte, RegistroDeFuente registro)
+            => fuente.Admite(codigoReporte, registro.ReporteDelFormato);
+
+        /// <summary>Lo mismo cuando solo se sabe de qué formato es el registro, como en una lista.</summary>
+        public static bool Admite(this IFuenteDeReporte fuente, string codigoReporte, string? reporteDelFormato)
+            => !fuente.ReportesDeFormato.Contains(codigoReporte) || reporteDelFormato == codigoReporte;
     }
 
     /// <summary>Las fuentes registradas en la aplicación. Un reporte solo se puede crear sobre una de ellas (RP21).</summary>

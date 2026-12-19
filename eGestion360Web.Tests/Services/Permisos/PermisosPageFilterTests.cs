@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Abstractions;
 using Microsoft.AspNetCore.Mvc.Filters;
+using Microsoft.AspNetCore.Mvc.Infrastructure;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using Microsoft.AspNetCore.Mvc.RazorPages.Infrastructure;
 using Microsoft.AspNetCore.Routing;
@@ -61,6 +62,61 @@ namespace eGestion360Web.Tests.Services.Permisos
         private sealed class PaginaConCodigoInventado : PageModel
         {
             public void OnGet() { }
+        }
+
+        [PaginaSinPermiso("Prueba: el permiso depende de lo pedido")]
+        private sealed class PaginaSegunLoPedido : PageModel, IPaginaConPermisoSegunLoPedido
+        {
+            public string? Pedido { get; set; }
+            public int Preguntas { get; private set; }
+
+            public Task<string?> PermisoDeLoPedidoAsync(CancellationToken ct)
+            {
+                Preguntas++;
+                return Task.FromResult(Pedido);
+            }
+
+            public void OnGet() { }
+        }
+
+        private static async Task<(bool Siguio, IActionResult? Respuesta, int Preguntas)> SegunLoPedido(HttpContext http, string? pedido, params string[] permisos)
+        {
+            var filtro = new PermisosPageFilter(new EvaluadorFalso(permisos), new OpcionesFalsas("Aplicar"), new RegistroEnMemoria<PermisosPageFilter>());
+            var (pageContext, contexto) = Armar(typeof(PaginaSegunLoPedido), null, http, ruta: "/Reportes/Imprimir");
+            var pagina = (PaginaSegunLoPedido)contexto.HandlerInstance;
+            pagina.Pedido = pedido;
+
+            var siguio = false;
+            await filtro.OnPageHandlerExecutionAsync(contexto, () =>
+            {
+                siguio = true;
+                return Task.FromResult(new PageHandlerExecutedContext(pageContext, Array.Empty<IFilterMetadata>(), contexto.HandlerMethod!, contexto.HandlerInstance));
+            });
+            return (siguio, contexto.Result, pagina.Preguntas);
+        }
+
+        [Fact]
+        public async Task Una_pantalla_que_decide_su_permiso_segun_lo_pedido_lo_exige_como_uno_declarado()
+        {
+            const string permiso = "psicologia.documentos.imprimir";
+
+            var sinSesion = await SegunLoPedido(SinSesion(), permiso, permiso);
+            Assert.False(sinSesion.Siguio);
+            Assert.IsType<RedirectToPageResult>(sinSesion.Respuesta);
+            Assert.Equal(0, sinSesion.Preguntas);   // sin sesión ni siquiera se busca lo pedido
+
+            var con = await SegunLoPedido(Usuario(modulos: new[] { "psicologia" }), permiso, permiso);
+            Assert.True(con.Siguio);
+
+            var sin = await SegunLoPedido(Usuario(modulos: new[] { "psicologia" }), permiso, "psicologia.pacientes.ver");
+            Assert.False(sin.Siguio);
+            Assert.Equal(StatusCodes.Status403Forbidden, Assert.IsAssignableFrom<IStatusCodeActionResult>(sin.Respuesta).StatusCode);
+
+            // Lo pedido no existe: no hay qué proteger y la pantalla responde 404.
+            Assert.True((await SegunLoPedido(Usuario(), null)).Siguio);
+
+            // Un código que no está en el catálogo cierra por omisión, como una pantalla mal declarada.
+            Assert.False((await SegunLoPedido(Usuario(), "no.existe.nada", "no.existe.nada")).Siguio);
         }
 
         // ── Piezas falsas ─────────────────────────────────────────────────────────────────────────────────────────────────────

@@ -177,6 +177,7 @@ namespace eGestion360Web.Services.Navegacion
                     new PantallaDeNavegacion("/Admin/Invitaciones/Index", "Invitaciones", "Invita por correo a las personas de tu empresa", "fa-envelope"),
                     new PantallaDeNavegacion("/Admin/RolesPermisos/Index", "Roles y permisos", "Crea, edita y gestiona roles por empresa", "fa-user-tag", Palabras: "seguridad accesos"),
                     new PantallaDeNavegacion("/Admin/Auditoria/Index", "Auditoría", "Quién cambió usuarios, roles y permisos, y los accesos denegados de tu empresa", "fa-clipboard-list", Palabras: "bitacora historial seguridad"),
+                    new PantallaDeNavegacion("/Admin/Reportes/Index", "Reportes y formatos", "Con qué formato imprime tu empresa, y el diseño de los suyos", "fa-file-signature", Palabras: "plantilla diseñador constancia impresion"),
                 },
                 PrefijoDePermiso: "administracion."),
 
@@ -191,6 +192,7 @@ namespace eGestion360Web.Services.Navegacion
                     new PantallaDeNavegacion("/Admin/Modulos/Index", "Módulos", "Catálogo de módulos disponibles", "fa-puzzle-piece"),
                     new PantallaDeNavegacion("/Admin/Outbox/Index", "Outbox / Bus de eventos", "Eventos de dominio publicados por los módulos", "fa-stream"),
                     new PantallaDeNavegacion("/Admin/AuditoriaPlataforma/Index", "Auditoría de la plataforma", "Entradas, fallos, bloqueos, soporte y acciones del personal de la plataforma", "fa-shield-alt", Palabras: "bitacora historial seguridad"),
+                    new PantallaDeNavegacion("/Admin/ReportesPlataforma/Index", "Reportes globales", "Los formatos que usan las empresas que no tienen el suyo", "fa-file-signature", Palabras: "plantilla diseñador constancia impresion"),
                     new PantallaDeNavegacion("/Admin/EmailConfig", "Correo corporativo", "Servidor SMTP y notificaciones", "fa-envelope-open-text", Palabras: "smtp email"),
                     new PantallaDeNavegacion("/UserManagement", "Gestión de usuarios", "Administra usuarios, roles y permisos", "fa-users"),
                 },

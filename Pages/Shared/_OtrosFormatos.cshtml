@@ -1,0 +1,14 @@
+@using eGestion360Web.Pages.Reportes
+@model OtrosFormatos
+@if (Model.Reportes.Count > 0)
+{
+    <details class="otros">
+        <summary>Imprimir con…</summary>
+        <ul>
+            @foreach (var reporte in Model.Reportes)
+            {
+                <li><a asp-page="/Reportes/Imprimir" asp-route-reporte="@reporte.Codigo" asp-route-id="@Model.IdRegistro">@reporte.Nombre</a></li>
+            }
+        </ul>
+    </details>
+}

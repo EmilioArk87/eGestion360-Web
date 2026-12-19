@@ -1,0 +1,52 @@
+@using eGestion360Web.Pages.Admin.ReportesComun
+@model VersionDeReportePagina
+@{
+    var r = Model.Detalle.Resumen;
+    var v = Model.Version;
+}
+
+<div class="container">
+    <nav aria-label="breadcrumb">
+        <ol class="breadcrumb">
+            <li class="breadcrumb-item"><a asp-page="/MainMenu">Menú Principal</a></li>
+            <li class="breadcrumb-item"><a asp-page="Index">@Model.Area.Titulo</a></li>
+            <li class="breadcrumb-item"><a asp-page="Detalle" asp-route-id="@Model.Id">@r.Nombre</a></li>
+            <li class="breadcrumb-item active" aria-current="page">Versión @v.Numero</li>
+        </ol>
+    </nav>
+
+    <div class="d-flex align-items-start justify-content-between mb-3 flex-wrap gap-2">
+        <div>
+            <h2 class="mb-0">@r.Nombre, versión @v.Numero</h2>
+            <p class="text-muted mb-0">@(v.EsActiva ? "En uso" : PaginaDeReportes.NombreDelEstado(v.Estado)) · @PaginaDeReportes.NombreDelMotor(v.Motor) · con datos inventados</p>
+        </div>
+        <a asp-page="Detalle" asp-route-id="@Model.Id" class="btn btn-outline-secondary"><i class="fas fa-arrow-left me-2"></i>Volver</a>
+    </div>
+
+    @if (Model.Datos is { } datos)
+    {
+        <div id="vista" class="rep-vista rep-version">
+            <partial name="~/Pages/Admin/ReportesComun/_VistaPrevia.cshtml" model="r.Codigo" />
+        </div>
+        <script type="application/json" id="datos-del-disenador">@datos.Json()</script>
+    }
+    else if (Model.Hoja != null)
+    {
+        <p>
+            @if (Model.Guia)
+            {
+                <a asp-page="Version" asp-route-id="@Model.Id" asp-route-v="@v.IdVersion" class="btn btn-sm btn-outline-primary">Quitar la guía</a>
+            }
+            else
+            {
+                <a asp-page="Version" asp-route-id="@Model.Id" asp-route-v="@v.IdVersion" asp-route-guia="true" class="btn btn-sm btn-outline-primary">Con la guía (hoja de prueba)</a>
+            }
+        </p>
+        @* Marco aislado: sin scripts, sin formularios y sin acceso a la sesión. *@
+        <iframe class="rep-version w-100" sandbox="" srcdoc="@Model.Hoja" title="La versión @v.Numero con datos de ejemplo"></iframe>
+    }
+    else
+    {
+        <div class="alert alert-warning">Esta versión no se pudo armar con los datos de ejemplo.</div>
+    }
+</div>

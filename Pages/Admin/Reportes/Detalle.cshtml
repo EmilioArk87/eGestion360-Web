@@ -1,0 +1,6 @@
+@page
+@model eGestion360Web.Pages.Admin.Reportes.DetalleModel
+@{
+    ViewData["Title"] = Model.Detalle.Resumen.Nombre;
+}
+<partial name="~/Pages/Admin/ReportesComun/_Detalle.cshtml" model="Model" />

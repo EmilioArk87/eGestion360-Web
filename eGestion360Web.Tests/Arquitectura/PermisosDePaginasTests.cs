@@ -27,6 +27,8 @@ namespace eGestion360Web.Tests.Arquitectura
             "/Psicologia/Index", "/Psicologia/Catalogos/Index",
             // Explica por qué Flota no abre sin empresa.
             "/Flota/SinEmpresa",
+            // El permiso depende del reporte pedido (cada fuente de datos tiene el suyo): el filtro se lo pregunta a la página.
+            "/Reportes/Imprimir",
         };
 
         private static string RaizDelRepositorio()
@@ -146,6 +148,15 @@ namespace eGestion360Web.Tests.Arquitectura
         }
 
         [Fact]
+        public void Solo_la_impresion_de_reportes_decide_su_permiso_segun_lo_pedido()
+        {
+            var paginas = Paginas().Where(p => typeof(IPaginaConPermisoSegunLoPedido).IsAssignableFrom(p.Tipo)).ToList();
+
+            Assert.Equal(new[] { "/Reportes/Imprimir" }, paginas.Select(p => p.Ruta));
+            Assert.All(paginas, p => Assert.NotNull(p.Tipo.GetCustomAttribute<PaginaSinPermisoAttribute>(inherit: false)));
+        }
+
+        [Fact]
         public void Una_pagina_con_handlers_de_otro_permiso_los_declara_dentro_del_mismo_modulo_que_su_clase()
         {
             var problemas = new List<string>();
@@ -242,9 +253,6 @@ namespace eGestion360Web.Tests.Arquitectura
                 "administracion.usuarios.ver",
                 // Consola del operador (script 049): cada uno se quita de aquí cuando su pantalla existe (F1.9d).
                 "plataforma.accesos.ver", "plataforma.accesos.editar",
-                // Reportes y formatos (script 060, ADR-031 Fase 2): cada uno se quita de aquí cuando su pantalla existe (etapa R2d).
-                "plataforma.reportes.ver", "plataforma.reportes.editar", "plataforma.reportes.publicar",
-                "administracion.reportes.ver", "administracion.reportes.editar", "administracion.reportes.publicar",
             };
 
             var huerfanos = CatalogoDePermisos.Todos.Select(p => p.Codigo).Where(c => !pedidos.Contains(c) && !sinPantalla.Contains(c)).ToList();

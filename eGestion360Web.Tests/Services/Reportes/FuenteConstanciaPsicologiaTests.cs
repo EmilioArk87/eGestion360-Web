@@ -23,33 +23,40 @@ namespace eGestion360Web.Tests.Services.Reportes
 
         private ApplicationDbContext Contexto() => _bd.Crear(new AuditoriaCambiosInterceptor(new ContextoAuditoriaFijo { Usuario = "psi.ana", IdEmpresa = DatosBase.EmpresaA }));
 
-        private async Task<int> Constancia(string? sexo = "M", string resultado = ResultadosConstancia.Apto)
+        private Task<int> Constancia(string? sexo = "M", string resultado = ResultadosConstancia.Apto) => EmitirAsync(_bd, _reloj, sexo, resultado);
+
+        /// <summary>Una constancia emitida en la empresa A a un paciente inventado; sin <paramref name="plantilla"/>, de un tipo sin formato.</summary>
+        internal static async Task<int> EmitirAsync(BaseDeDatosDePrueba bd, RelojFijo reloj, string? sexo = "M", string resultado = ResultadosConstancia.Apto,
+            string? plantilla = PlantillasConstancia.LicenciaConducir, string primerNombre = "Carlos", string primerApellido = "Mejía")
         {
+            ApplicationDbContext Contexto() => bd.Crear(new AuditoriaCambiosInterceptor(new ContextoAuditoriaFijo { Usuario = "psi.ana", IdEmpresa = DatosBase.EmpresaA }));
+
             int paciente, tipo;
             var pruebas = new List<int>();
             using (var db = Contexto())
             {
-                var catalogo = new CatalogoPsicologiaService(db, _reloj, NullLogger<CatalogoPsicologiaService>.Instance);
+                var catalogo = new CatalogoPsicologiaService(db, reloj, NullLogger<CatalogoPsicologiaService>.Instance);
                 tipo = (await catalogo.GuardarTipoConstanciaAsync(new ElementoCatalogoInput
                 {
-                    IdEmpresa = DatosBase.EmpresaA, Codigo = "LICENCIA", Nombre = "Licencia", Plantilla = PlantillasConstancia.LicenciaConducir,
+                    IdEmpresa = DatosBase.EmpresaA, Codigo = "LICENCIA", Nombre = "Licencia", Plantilla = plantilla,
                     FolioDesde = 100, FolioHasta = 120, Usuario = "psi.ana"
                 })).Valor;
                 foreach (var (codigo, nombre) in new[] { ("PPM", "Prueba Psicológica de Manejo"), ("IP2", "Inventario de Personalidad") })
                     pruebas.Add((await catalogo.GuardarPruebaAsync(new ElementoCatalogoInput { IdEmpresa = DatosBase.EmpresaA, Codigo = codigo, Nombre = nombre, Usuario = "psi.ana" })).Valor);
-                var rp = await PacienteServiceTests.Servicio(db, _reloj).RegistrarAsync(new RegistrarPacienteInput
+                var rp = await PacienteServiceTests.Servicio(db, reloj).RegistrarAsync(new RegistrarPacienteInput
                 {
                     IdEmpresa = DatosBase.EmpresaA, Usuario = "psi.ana",
-                    Persona = new PersonaDatosInput { PrimerNombre = "Carlos", PrimerApellido = "Mejía", Documento = "0501-1998-00412", Sexo = sexo }
+                    Persona = new PersonaDatosInput { PrimerNombre = primerNombre, PrimerApellido = primerApellido, Documento = "0501-1998-00412", Sexo = sexo }
                 });
                 Assert.True(rp.Ok, string.Join(" | ", rp.Errores.Select(e => e.Mensaje)));
                 paciente = rp.Paciente!.IdPaciente;
             }
             using (var db = Contexto())
             {
-                var r = await new ConstanciaService(db, _reloj, NullLogger<ConstanciaService>.Instance).EmitirAsync(new EmitirConstanciaInput
+                var r = await new ConstanciaService(db, reloj, NullLogger<ConstanciaService>.Instance).EmitirAsync(new EmitirConstanciaInput
                 {
-                    IdEmpresa = DatosBase.EmpresaA, IdPaciente = paciente, IdTipoConstancia = tipo, IdsPruebas = pruebas, Resultado = resultado, Usuario = "psi.ana"
+                    IdEmpresa = DatosBase.EmpresaA, IdPaciente = paciente, IdTipoConstancia = tipo, IdsPruebas = pruebas,
+                    Resultado = plantilla == null ? null : resultado, Usuario = "psi.ana"
                 });
                 Assert.True(r.Ok, string.Join(" | ", r.Errores.Select(e => e.Mensaje)));
                 return r.Valor!.IdConstancia;
@@ -66,8 +73,10 @@ namespace eGestion360Web.Tests.Services.Reportes
             Assert.Equal(new Dictionary<string, string>
             {
                 ["fecha_dia"] = "8", ["fecha_mes"] = "diciembre", ["fecha_anio"] = "26", ["tratamiento"] = "el señor", ["nombre"] = "Carlos Mejía",
-                ["dni"] = "0501-1998-00412", ["resultado"] = "apto", ["pruebas"] = "Inventario de Personalidad (IP2), Prueba Psicológica de Manejo (PPM)"
+                ["dni"] = "0501-1998-00412", ["resultado"] = "apto", ["pruebas"] = "Inventario de Personalidad (IP2), Prueba Psicológica de Manejo (PPM)",
+                ["nombre_junto"] = "Carlos\u00a0Mejía", ["dni_junto"] = "DNI\u00a00501-1998-00412"
             }, r.Valores);
+            Assert.Equal(PlantillasConstancia.CodigoReporteLicenciaConducir, r.ReporteDelFormato);
             Assert.Null(r.Impedimento);
             Assert.StartsWith("Constancia ", r.Descripcion);
 
@@ -91,6 +100,32 @@ namespace eGestion360Web.Tests.Services.Reportes
             using var db = _bd.Crear();
             var r = (await new FuenteConstanciaPsicologia(db).CargarAsync(DatosBase.EmpresaA, id))!;
             Assert.Equal(("", "el (la) señor(a)", "no_apto"), (r.Valores["dni"], r.Valores["tratamiento"], r.Valores["resultado"]));
+            Assert.Equal("DNI\u00a0________________", r.Valores["dni_junto"]);
+        }
+
+        [Fact]
+        public async Task Un_nombre_que_no_cabe_en_un_renglon_se_puede_partir_entre_palabras()
+        {
+            var id = await EmitirAsync(_bd, _reloj, primerNombre: "Maximiliano Alejandro", primerApellido: "Fernández de Villavicencio y Santamaría");
+            using var db = _bd.Crear();
+            var r = (await new FuenteConstanciaPsicologia(db).CargarAsync(DatosBase.EmpresaA, id))!;
+            Assert.True(r.Valores["nombre"].Length > 45);
+            Assert.Equal(r.Valores["nombre"], r.Valores["nombre_junto"]);
+            Assert.DoesNotContain('\u00a0', r.Valores["nombre_junto"]);
+        }
+
+        [Fact]
+        public async Task El_reporte_de_un_formato_solo_sirve_para_las_constancias_de_ese_formato()
+        {
+            var id = await EmitirAsync(_bd, _reloj, plantilla: null);
+            using var db = _bd.Crear();
+            var fuente = new FuenteConstanciaPsicologia(db);
+            var r = (await fuente.CargarAsync(DatosBase.EmpresaA, id))!;
+
+            Assert.Null(r.ReporteDelFormato);
+            Assert.False(fuente.Admite(PlantillasConstancia.CodigoReporteLicenciaConducir, r));   // diría «APTO para conducir» sin resultado
+            Assert.True(fuente.Admite("emp_constancia_general", r));
+            Assert.True(fuente.Admite(PlantillasConstancia.CodigoReporteLicenciaConducir, PlantillasConstancia.CodigoReporteLicenciaConducir));
         }
 
         [Fact]

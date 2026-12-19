@@ -1,0 +1,10 @@
+<script id="ajuste-junto">
+    // Un nombre (o un DNI) que no cabe ni en un renglón entero se achica lo justo para caber, en vez de salirse de la hoja
+    // (mínimo 10 pt, o el que diga la plantilla del motor en data-minimo-pt).
+    document.querySelectorAll('.cuerpo .junto').forEach(s => {
+        const ancho = s.parentElement.clientWidth;
+        const minimo = parseFloat(s.parentElement.dataset.minimoPt) || 10;
+        let pt = parseFloat(getComputedStyle(s).fontSize) * 0.75;
+        while (s.getBoundingClientRect().width > ancho && pt > minimo) { pt -= 0.5; s.style.fontSize = pt + 'pt'; }
+    });
+</script>

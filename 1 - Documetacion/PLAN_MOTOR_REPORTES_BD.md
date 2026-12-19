@@ -1,7 +1,7 @@
 # Plan — Motor de Reportes Versionados en Base de Datos por Tenant (`eGestión360`)
 
 > **Tipo:** Plan de arquitectura e implementación (complementario al roadmap principal F0–F9 en [Arquitectura/README.md](Arquitectura/README.md)).  
-> **Estado:** Fase 1 (infraestructura y piloto de la constancia de licencia) en producción desde el 2026-11-25: script `047_motor_reportes_versionados.sql` aplicado y código publicado desde `dev` `f222fc1`. Las fases siguientes están sin empezar. Detalle en [ADR-031](Arquitectura/ADR-031-reportes-versionados-en-bd.md).  
+> **Estado:** Fase 1 (infraestructura y piloto de la constancia de licencia) en producción desde el 2026-11-25: script `047_motor_reportes_versionados.sql` aplicado y código publicado desde `dev` `f222fc1`. Fase 2 (pantallas, diseñador e impresión) terminada el 2026-12-18: sus etapas R2a a R2c están en producción desde el 2026-12-15 y R2d a R2f se publican juntas. La Fase 3 está sin empezar. Detalle en [ADR-031](Arquitectura/ADR-031-reportes-versionados-en-bd.md).  
 > **Fecha:** 2026-11-21  
 > **ADR propuesto:** `ADR-031-reportes-versionados-en-bd.md`
 
@@ -272,20 +272,23 @@ Migra lo que hoy vive en `Services/Psicologia/PlantillasConstancia.cs` y `Pages/
 ## 6. Etapas de implementación
 
 ### Fase 1 — Infraestructura base + Piloto Constancias (Mínimo Viable)
-- [ ] Redactar `1 - Documetacion/Arquitectura/ADR-031-reportes-versionados-en-bd.md`.
-- [ ] Crear script de migración en `2 - Script SQL/NNN_motor_reportes_versionados.sql` (tablas `rep_*`, triggers de inmutabilidad, predicados en `seg.pol_tenant`, semilla global `psi_constancia_licencia` v1, PRECHECK, POSTCHECK y ROLLBACK) y registrarlo en `1 - Documetacion/INDICE_SCRIPTS_SQL.md`.
-- [ ] Disparar `/alerta-bd` antes de ejecutar el script contra `eBD_SPD`.
-- [ ] Agregar paquete NuGet `Scriban` en `eGestion360Web.csproj`.
-- [ ] Crear modelos `Models/Reportes/` (`Reporte`, `ReporteVersion`, `ReporteBitacora`, `ReporteEjecucion`) y configuración EF `Data/Configuracion/ReportesConfiguracion.cs`.
-- [ ] Actualizar `ScriptsRlsTests` y pruebas de aislamiento RLS en `eGestion360Web.Tests`.
-- [ ] Implementar `Services/Reportes/` (`IReporteDataSource`, `ConstanciaPsicologiaDataSource`, `ScribanReporteRenderer`, `MotorReportesService` con caché por `(id_tenant, codigo, id_version)`).
-- [ ] Conectar `Pages/Psicologia/Constancias/Imprimir.cshtml.cs` y `Imprimir.cshtml` al motor en BD manteniendo la hoja de prueba (`Guía`) y `psi.impresiones`.
+- [x] Redactar `1 - Documetacion/Arquitectura/ADR-031-reportes-versionados-en-bd.md`.
+- [x] Crear script de migración en `2 - Script SQL/NNN_motor_reportes_versionados.sql` (tablas `rep_*`, triggers de inmutabilidad, predicados en `seg.pol_tenant`, semilla global `psi_constancia_licencia` v1, PRECHECK, POSTCHECK y ROLLBACK) y registrarlo en `1 - Documetacion/INDICE_SCRIPTS_SQL.md`.
+- [x] Disparar `/alerta-bd` antes de ejecutar el script contra `eBD_SPD`.
+- [x] Agregar paquete NuGet `Scriban` en `eGestion360Web.csproj`.
+- [x] Crear modelos `Models/Reportes/` (`Reporte`, `ReporteVersion`, `ReporteBitacora`, `ReporteEjecucion`) y configuración EF `Data/Configuracion/ReportesConfiguracion.cs`.
+- [x] Actualizar `ScriptsRlsTests` y pruebas de aislamiento RLS en `eGestion360Web.Tests`.
+- [x] Implementar `Services/Reportes/` (`IReporteDataSource`, `ConstanciaPsicologiaDataSource`, `ScribanReporteRenderer`, `MotorReportesService` con caché por `(id_tenant, codigo, id_version)`).
+- [x] Conectar `Pages/Psicologia/Constancias/Imprimir.cshtml.cs` y `Imprimir.cshtml` al motor en BD manteniendo la hoja de prueba (`Guía`) y `psi.impresiones`.
 
 ### Fase 2 — Pantallas de gestión, versionamiento y bitácora
-- [ ] Registrar permisos `reportes.plantillas.ver`, `reportes.plantillas.editar` y `reportes.plantillas.publicar` en `CatalogoDePermisos` y `saas.permisos`.
-- [ ] Crear `Pages/Admin/Reportes/Index.cshtml` (listado con indicador Global vs. Personalizado y versión activa).
-- [ ] Crear `Pages/Admin/Reportes/Editar.cshtml` (clonar desde global, editar borrador con formulario visual para `configuracion_json` y editor Scriban, vista previa con datos de prueba, publicar nueva versión).
-- [ ] Crear `Pages/Admin/Reportes/Historial.cshtml` (lista de versiones, comparación *diff*, bitácora completa y acción **Revertir a esta versión**).
+> Se hizo con otro diseño (RP10 a RP23, ADR-031): los reportes se diseñan con **pdfme** y se guardan como JSON, no con un editor de Scriban; los permisos son `plataforma.reportes.*` y `administracion.reportes.*`; la impresión genérica está en `/Reportes/Imprimir`.
+
+- [x] Permisos `ver`, `editar` y `publicar` de la plataforma y de la empresa en `CatalogoDePermisos` y `saas.permisos` (script 060).
+- [x] `Pages/Admin/Reportes/Index.cshtml` y `Pages/Admin/ReportesPlataforma/Index.cshtml` (listado con propios, globales y versión activa).
+- [x] Alta, detalle y diseñador (`Nuevo`, `Detalle`, `Disenar`): personalizar un global, editar el borrador en pdfme, vista previa con datos inventados y publicar.
+- [x] Versiones, bitácora y volver a otra versión (`Detalle`, `Version`, `Comparar`).
+- [x] Impresión genérica y menú «Imprimir con…» (`/Reportes/Imprimir`).
 
 ### Fase 3 — Reportes tabulares (Excel con ClosedXML) y expansión al ERP
 - [ ] Implementar `ClosedXmlReporteRenderer` leyendo `configuracion_json` (hojas, columnas, formatos, totales).
@@ -295,6 +298,6 @@ Migra lo que hoy vive en `Services/Psicologia/PlantillasConstancia.cs` y `Pages/
 ---
 
 ## 7. Plan de verificación y pruebas
-- [ ] **Pruebas unitarias:** resolución Tenant → Global, clonación, renderizado Scriban de `psi_constancia_licencia` (casos borde: sexo nulo, DNI nulo, apto/no apto, modo guía).
-- [ ] **Pruebas de BD y RLS:** inmutabilidad de versiones publicadas y bitácora, aislamiento entre tenants (tenant A no ve ni modifica versiones del tenant B), `ScriptsRlsTests`.
-- [ ] **Prueba funcional en navegador:** imprimir constancia con `Guía`, publicar versión 2 ajustando `fecha.base_mm`, comprobar renderizado con v2, revertir a v1 y verificar trazabilidad en `rep_reporte_bitacora` y `rep_ejecuciones`.
+- [x] **Pruebas unitarias:** resolución Tenant → Global, clonación, renderizado Scriban de `psi_constancia_licencia` (casos borde: sexo nulo, DNI nulo, apto/no apto, modo guía).
+- [x] **Pruebas de BD y RLS:** inmutabilidad de versiones publicadas y bitácora, aislamiento entre tenants (tenant A no ve ni modifica versiones del tenant B), `ScriptsRlsTests`.
+- [x] **Prueba funcional en navegador:** imprimir constancia con `Guía`, publicar una versión nueva, comprobar que se imprime con ella, volver a la anterior y verificar trazabilidad en `rep_reporte_bitacora` y `rep_ejecuciones`.

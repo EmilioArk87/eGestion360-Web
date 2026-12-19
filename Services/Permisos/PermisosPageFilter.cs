@@ -70,6 +70,14 @@ namespace eGestion360Web.Services.Permisos
             var http = context.HttpContext;
             var requisito = RequisitoDePagina.De(TipoDeLaPagina(context), context.HandlerMethod?.MethodInfo);
 
+            if (context.HandlerInstance is IPaginaConPermisoSegunLoPedido segunLoPedido)
+            {
+                // Sin sesión no se pregunta: saber qué permiso pide lo pedido ya lee datos.
+                if (!AuthHelper.IsAuthenticated(http)) return SinSesion(http);
+                if (await segunLoPedido.PermisoDeLoPedidoAsync(http.RequestAborted) is not { } pedido) return null;
+                requisito = new RequisitoDePagina(TipoDeRequisito.Permiso, pedido, null, DelHandler: true);
+            }
+
             if (requisito.Tipo == TipoDeRequisito.SinPermiso) return null;
             if (!AuthHelper.IsAuthenticated(http)) return SinSesion(http);
 

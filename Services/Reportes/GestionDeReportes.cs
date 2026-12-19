@@ -375,8 +375,8 @@ namespace eGestion360Web.Services.Reportes
                 (Cantidad: elementos.Count(c => c.Tipo == TipoDeCambio.Agregado), Que: "agregados"),
                 (Cantidad: elementos.Count(c => c.Tipo == TipoDeCambio.Cambiado), Que: "cambiados"),
                 (Cantidad: elementos.Count(c => c.Tipo == TipoDeCambio.Quitado), Que: "quitados"),
-            }.Where(p => p.Cantidad > 0).Select(p => $"{p.Cantidad} {p.Que}").ToList();
-            var texto = partes.Count == 0 ? string.Empty : "elementos: " + string.Join(", ", partes);
+            }.Where(p => p.Cantidad > 0).Select(p => $"{p.Que}: {p.Cantidad}").ToList();
+            var texto = partes.Count == 0 ? string.Empty : "elementos " + string.Join(", ", partes);
             return elementos.Count == cambios.Count ? (texto.Length == 0 ? "sin cambios en los elementos" : texto)
                 : texto.Length == 0 ? "cambió la hoja" : texto + "; cambió la hoja";
         }

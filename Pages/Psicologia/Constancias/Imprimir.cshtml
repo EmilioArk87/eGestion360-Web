@@ -9,6 +9,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Constancia @Model.Numero</title>
+    <link rel="stylesheet" href="~/css/reportes-imprimir.css" asp-append-version="true" />
     <style>
         /*
          * Hoja "Constancia de examen psicologico para solicitud de licencia de conducir" del Colegio de Psicologos de Honduras.
@@ -86,34 +87,60 @@
     <div class="barra">
         <strong>Constancia @Model.Numero</strong>
         <span class="dato">@Model.Paciente</span>
+        @{ var respaldo = Model.Respaldo ? "true" : null; }
         @if (Model.Impedimento == null)
         {
-            <form method="post" asp-page-handler="Registrar" asp-route-id="@Model.IdConstancia" style="display:inline">
-                <button type="submit" class="principal">Imprimir en la hoja del Colegio</button>
+            <form method="post" asp-page-handler="Registrar" asp-route-id="@Model.IdConstancia" asp-route-respaldo="@respaldo" style="display:inline">
+                <input type="hidden" name="idVersion" value="@Model.IdVersionDelMotor" />
+                <button type="submit" class="principal" data-con-pdf disabled="@(Model.Visor != null)">Imprimir en la hoja del Colegio</button>
             </form>
-            @if (Model.Guia)
+            if (Model.TieneGuia)
             {
-                <a asp-page="Imprimir" asp-route-id="@Model.IdConstancia">Quitar la guía</a>
-                <button type="button" onclick="window.print()">Imprimir hoja de prueba</button>
-            }
-            else
-            {
-                <a asp-page="Imprimir" asp-route-id="@Model.IdConstancia" asp-route-guia="true">Hoja de prueba (con guía)</a>
+                if (Model.Guia)
+                {
+                    <a asp-page="Imprimir" asp-route-id="@Model.IdConstancia" asp-route-respaldo="@respaldo">Quitar la guía</a>
+                    if (Model.Visor != null)
+                    {
+                        <button type="button" data-con-pdf data-imprimir-pdf disabled>Imprimir hoja de prueba</button>
+                    }
+                    else
+                    {
+                        <button type="button" onclick="window.print()">Imprimir hoja de prueba</button>
+                    }
+                }
+                else
+                {
+                    <a asp-page="Imprimir" asp-route-id="@Model.IdConstancia" asp-route-guia="true" asp-route-respaldo="@respaldo">Hoja de prueba (con guía)</a>
+                }
             }
         }
+        @if (Model.Visor != null)
+        {
+            <a asp-page="Imprimir" asp-route-id="@Model.IdConstancia" asp-route-respaldo="true" data-si-falla hidden>Usar la hoja de respaldo</a>
+        }
+        <partial name="_OtrosFormatos" model="Model.Otros" />
         <a asp-page="/Psicologia/Pacientes/Detalle" asp-route-id="@Model.IdPaciente">Volver al expediente</a>
         <span class="dato">Impresa @Model.Impresiones vez(ces)</span>
         @if (Model.VersionDelMotor is int v) { <span class="dato">Formato: versión @v</span> }
+        @if (Model.Respaldo)
+        {
+            <span class="aviso">Estás usando la hoja de respaldo de la aplicación, no el formato publicado. <a asp-page="Imprimir" asp-route-id="@Model.IdConstancia">Volver al formato publicado</a></span>
+        }
         @if (TempData["ImprimirError"] is string error) { <span class="error">@error</span> }
         @if (Model.Impedimento != null) { <span class="error">@Model.Impedimento</span> }
         else
         {
-            <span class="aviso">En el cuadro de impresión: papel Carta, márgenes «Ninguno», escala 100 % y sin encabezados ni pies. La fecha ya va con las medidas reales de la hoja; el párrafo y las pruebas siguen en posiciones provisionales.
+            <span class="aviso">En el cuadro de impresión: papel Carta, márgenes «Ninguno», escala 100 % y sin encabezados ni pies.
                 @if (Model.Guia) { <text> La hoja de prueba no queda registrada: imprímela en papel blanco y compárala a contraluz con la hoja del Colegio.</text> }</span>
         }
     </div>
 
-    @if (Model.Impedimento == null && Model.HojaDelMotor != null)
+    @if (Model.Impedimento == null && Model.Visor != null)
+    {
+        @* Versión hecha con el diseñador: el PDF lo arma el navegador (RP18). *@
+        <partial name="_VisorDePdfme" model="Model.Visor" />
+    }
+    else if (Model.Impedimento == null && Model.HojaDelMotor != null)
     {
         @* La hoja sale del motor de reportes (ADR-031): versión publicada en la BD, con sus propios estilos y medidas. *@
         @Html.Raw(Model.HojaDelMotor)
@@ -152,21 +179,12 @@
         </div>
     }
 
-    @if (Model.Impedimento == null && (Model.HojaDelMotor != null || Model.Texto != null))
+    @if (Model.Impedimento == null && Model.Visor == null && (Model.HojaDelMotor != null || Model.Texto != null))
     {
-        <script id="ajuste-junto">
-            // Un nombre (o un DNI) que no cabe ni en un renglón entero se achica lo justo para caber, en vez de salirse de la hoja
-            // (mínimo 10 pt, o el que diga la plantilla del motor en data-minimo-pt).
-            document.querySelectorAll('.cuerpo .junto').forEach(s => {
-                const ancho = s.parentElement.clientWidth;
-                const minimo = parseFloat(s.parentElement.dataset.minimoPt) || 10;
-                let pt = parseFloat(getComputedStyle(s).fontSize) * 0.75;
-                while (s.getBoundingClientRect().width > ancho && pt > minimo) { pt -= 0.5; s.style.fontSize = pt + 'pt'; }
-            });
-        </script>
+        <partial name="_AjusteJunto" />
     }
 
-    @if (Model.Imprimir && Model.Impedimento == null)
+    @if (Model.Imprimir && Model.Impedimento == null && Model.Visor == null)
     {
         <script>window.addEventListener('load', () => window.print());</script>
     }

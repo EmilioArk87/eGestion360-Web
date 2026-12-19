@@ -68,6 +68,16 @@ namespace eGestion360Web.Tests.Arquitectura
         }
 
         [Fact]
+        public void El_visor_de_las_pantallas_de_impresion_no_ofrece_abrir_ni_descargar_el_PDF()
+        {
+            // Por esos enlaces salía el documento sin anotarse en el registro del módulo (ADR-031, RP22).
+            var visor = Leer("Pages/Shared/_VisorDePdfme.cshtml");
+
+            Assert.DoesNotContain("data-abrir", visor, StringComparison.Ordinal);
+            Assert.DoesNotContain("data-bajar", visor, StringComparison.Ordinal);
+        }
+
+        [Fact]
         public void Los_botones_de_las_pantallas_de_modulo_ya_no_leen_las_casillas_viejas()
         {
             // Las banderas PuedeCrear/PuedeEditar/TienePermisoCrear salen del catálogo (this.Puede), no de AuthHelper.PuedeX.

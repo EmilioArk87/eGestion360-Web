@@ -1,0 +1,77 @@
+@page
+@model eGestion360Web.Pages.Reportes.ImprimirModel
+@{
+    Layout = null;
+}
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>@Model.NombreDelReporte · @Model.Registro.Descripcion</title>
+    <link rel="stylesheet" href="~/css/reportes-imprimir.css" asp-append-version="true" />
+    <style>
+        * { box-sizing: border-box; }
+        html, body { margin: 0; padding: 0; background: #e9ecef; font-family: Arial, Helvetica, sans-serif; color: #000; }
+        @@media print { html, body { background: #fff; } }
+    </style>
+</head>
+<body>
+    <div class="barra">
+        <strong>@Model.NombreDelReporte</strong>
+        <span class="dato">@Model.Registro.Descripcion</span>
+        @if (Model.Impedimento == null)
+        {
+            <form method="post" asp-page-handler="Registrar" asp-route-reporte="@Model.Reporte" asp-route-id="@Model.Id" style="display:inline">
+                <input type="hidden" name="idVersion" value="@Model.IdVersion" />
+                <button type="submit" class="principal" data-con-pdf disabled="@(Model.Visor != null)">Imprimir</button>
+            </form>
+            if (Model.TieneGuia)
+            {
+                if (Model.Guia)
+                {
+                    <a asp-page="/Reportes/Imprimir" asp-route-reporte="@Model.Reporte" asp-route-id="@Model.Id">Quitar la guía</a>
+                    if (Model.Visor != null)
+                    {
+                        <button type="button" data-con-pdf data-imprimir-pdf disabled>Imprimir hoja de prueba</button>
+                    }
+                    else
+                    {
+                        <button type="button" onclick="window.print()">Imprimir hoja de prueba</button>
+                    }
+                }
+                else
+                {
+                    <a asp-page="/Reportes/Imprimir" asp-route-reporte="@Model.Reporte" asp-route-id="@Model.Id" asp-route-guia="true">Hoja de prueba (con guía)</a>
+                }
+            }
+        }
+        <partial name="_OtrosFormatos" model="Model.Otros" />
+        <span class="dato">Formato: versión @Model.NumeroDeVersion@(Model.EsPersonalizado ? " (de tu empresa)" : "")</span>
+        @if (TempData["ImprimirError"] is string error) { <span class="error">@error</span> }
+        @if (Model.Impedimento != null)
+        {
+            <span class="error">@Model.Impedimento</span>
+        }
+        else
+        {
+            <span class="aviso">En el cuadro de impresión: tamaño real (100 %), márgenes «Ninguno» y sin encabezados ni pies.
+                @if (Model.Guia) { <text> La hoja de prueba no queda registrada.</text> }</span>
+        }
+    </div>
+
+    @if (Model.Visor != null)
+    {
+        <partial name="_VisorDePdfme" model="Model.Visor" />
+    }
+    else if (Model.Hoja != null)
+    {
+        @Html.Raw(Model.Hoja)
+        <partial name="_AjusteJunto" />
+        if (Model.Imprimir)
+        {
+            <script>window.addEventListener('load', () => window.print());</script>
+        }
+    }
+</body>
+</html>

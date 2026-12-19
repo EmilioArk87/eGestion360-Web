@@ -1,0 +1,10 @@
+@model PaginaDeReportes
+@using eGestion360Web.Pages.Admin.ReportesComun
+@* El aviso que sigue a una acción hecha en otra pantalla de reportes. *@
+@if (TempData[PaginaDeReportes.ClaveDelMensaje] is string mensaje)
+{
+    <div class="alert alert-info alert-dismissible fade show" role="status">
+        <i class="fas fa-circle-info me-2"></i>@mensaje
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Cerrar"></button>
+    </div>
+}
