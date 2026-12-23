@@ -12,7 +12,13 @@ namespace eGestion360Web.Pages.Admin.EmpresaRoles
     public class IndexModel : PageModel
     {
         private readonly ApplicationDbContext _context;
-        public IndexModel(ApplicationDbContext context) => _context = context;
+        private readonly IEvaluadorDePermisos? _evaluador;
+
+        public IndexModel(ApplicationDbContext context, IEvaluadorDePermisos? evaluador = null)
+        {
+            _context = context;
+            _evaluador = evaluador;
+        }
 
         [BindProperty(SupportsGet = true)]
         public int EmpresaId { get; set; }
@@ -63,6 +69,7 @@ namespace eGestion360Web.Pages.Admin.EmpresaRoles
             {
                 rol.Activo = activo;
                 await _context.SaveChangesAsync();
+                _evaluador?.Invalidar(rol.IdTenant);   // quien tiene el rol pierde o recupera sus permisos ya, no en 30 segundos
                 TempData["SuccessMessage"] = $"Rol '{rol.Nombre}' actualizado.";
             }
             return RedirectToPage(new { empresaId });

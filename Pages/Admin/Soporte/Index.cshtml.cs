@@ -250,7 +250,8 @@ namespace eGestion360Web.Pages.Admin.Soporte
         private IActionResult? Bloqueo()
         {
             if (!AuthHelper.IsAuthenticated(HttpContext)) return RedirectToPage("/Login");
-            if (AuthHelper.GetEmpresaId(HttpContext) is > 0) return RedirectToPage("/MainMenu");
+            // El operador que entró a una empresa da soporte desde «Plataforma»: se le lleva a donde se cambia de sitio.
+            if (AuthHelper.GetEmpresaId(HttpContext) is > 0) return RedirectToPage("/SeleccionarContexto");
             return null;
         }
 

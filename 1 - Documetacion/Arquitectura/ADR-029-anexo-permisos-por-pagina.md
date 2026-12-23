@@ -5,11 +5,16 @@ Complementa el [ADR-029](ADR-029-permisos-por-accion.md). Lista, pantalla por pa
 vigila el código: si una pantalla nueva no declara su permiso, o declara uno que no está en el catálogo, falla. Esa prueba no revisa esta tabla,
 así que se rehace desde el código cuando se agregan o cambian pantallas. Para cambiar un permiso se cambia el atributo de la clase o del handler.
 
-**Actualizado el 2026-12-18** con la impresión de reportes (ADR-031, etapa R2e) y el 2026-12-13 con sus pantallas (R2d); lo anterior, el 2026-11-29 desde el código de la etapa F1.9d. El 2026-11-28 se retiró `/DebugUsers` (mostraba los hashes de las
+**Actualizado el 2026-12-23** con el recorrido por rol (F1.10b): la lista de usuarios de la empresa, el aviso general de «hace falta una empresa» y las
+pantallas de Catálogos y Facturación que faltaban. Antes, el 2026-12-18 con la impresión de reportes (ADR-031, etapa R2e) y el 2026-12-13 con sus pantallas (R2d); lo anterior, el 2026-11-29 desde el código de la etapa F1.9d. El 2026-11-28 se retiró `/DebugUsers` (mostraba los hashes de las
 contraseñas) y el 2026-11-29 `/ResetCodesHistory` (mostraba completos los códigos para restablecer la clave).
 
-**119 pantallas piden un permiso y 28 no declaran uno fijo** (públicas, de la propia cuenta, centros de navegación, el aviso de Flota sin empresa
-y la impresión de reportes, cuyo permiso depende del reporte pedido). En total, 147 pantallas.
+**138 pantallas piden un permiso y 28 no declaran uno fijo** (públicas, de la propia cuenta, centros de navegación, el aviso de que hace falta una empresa
+y la impresión de reportes, cuyo permiso depende del reporte pedido). En total, 166 pantallas.
+
+La lista que sí se comprueba es `eGestion360Web.Tests/Arquitectura/MatrizDePantallas.cs`: cada pantalla con su permiso, sus envíos y el contexto que
+necesita. `MatrizPorRolTests` la compara con el código y la recorre con cada clase de persona por los filtros de verdad; una pantalla nueva, o una que
+cambia de permiso, falla hasta que se revisa allí.
 
 `administracion.auditoria.ver` no se puede dar a un rol: la tiene el administrador de la empresa ([ADR-030](ADR-030-auditoria-de-seguridad.md)).
 Lo mismo `administracion.reportes.editar` y `administracion.reportes.publicar` ([ADR-031](ADR-031-reportes-versionados-en-bd.md), RP14).
@@ -63,6 +68,7 @@ Lo mismo `administracion.reportes.editar` y `administracion.reportes.publicar` (
 | `/Admin/Suscriptores/Nuevo` | `plataforma.suscriptores.crear` | `OnPostRevisarAsync` → `plataforma.suscriptores.crear`<br>`OnPostCrearAsync` → `plataforma.suscriptores.crear` |
 | `/Admin/Usuarios/Create` | `administracion.usuarios.crear` |  |
 | `/Admin/Usuarios/Edit` | `administracion.usuarios.editar` |  |
+| `/Admin/Usuarios/Index` | `administracion.usuarios.ver` |  |
 
 ## Catálogos
 
@@ -72,6 +78,16 @@ Lo mismo `administracion.reportes.editar` y `administracion.reportes.publicar` (
 | `/Catalogos/Clientes/Delete` | `catalogos.clientes.eliminar` |  |
 | `/Catalogos/Clientes/Edit` | `catalogos.clientes.editar` |  |
 | `/Catalogos/Clientes/Index` | `catalogos.clientes.ver` |  |
+| `/Catalogos/CondicionesPago/Condicion` | `catalogos.condiciones_pago.editar` |  |
+| `/Catalogos/CondicionesPago/Index` | `catalogos.condiciones_pago.ver` | `OnPostSugeridosAsync` → `catalogos.condiciones_pago.editar` |
+| `/Catalogos/FormasPago/FormaPago` | `catalogos.formas_pago.editar` |  |
+| `/Catalogos/FormasPago/Index` | `catalogos.formas_pago.ver` | `OnPostSugeridosAsync` → `catalogos.formas_pago.editar` |
+| `/Catalogos/Impuestos/Impuesto` | `catalogos.impuestos.editar` |  |
+| `/Catalogos/Impuestos/Index` | `catalogos.impuestos.ver` | `OnPostSugeridosAsync` → `catalogos.impuestos.editar` |
+| `/Catalogos/Productos/Create` | `catalogos.productos.crear` |  |
+| `/Catalogos/Productos/Delete` | `catalogos.productos.eliminar` |  |
+| `/Catalogos/Productos/Edit` | `catalogos.productos.editar` |  |
+| `/Catalogos/Productos/Index` | `catalogos.productos.ver` |  |
 | `/Catalogos/TiposCambio/Bitacora` | `catalogos.tasas_cambio.ver` |  |
 | `/Catalogos/TiposCambio/Configuracion` | `catalogos.tasas_cambio.configurar` |  |
 | `/Catalogos/TiposCambio/Historico` | `catalogos.tasas_cambio.ver` |  |
@@ -96,8 +112,16 @@ Lo mismo `administracion.reportes.editar` y `administracion.reportes.publicar` (
 | `/Facturacion/Create` | `facturacion.factura.crear` |  |
 | `/Facturacion/CxC/Index` | `facturacion.cxc.ver` |  |
 | `/Facturacion/Details` | `facturacion.factura.ver` |  |
+| `/Facturacion/Fiscal/AnularFormulario` | `facturacion.factura.anular` |  |
+| `/Facturacion/Fiscal/Cai` | `facturacion.fiscal.editar` |  |
+| `/Facturacion/Fiscal/Emisor` | `facturacion.fiscal.editar` |  |
+| `/Facturacion/Fiscal/Establecimiento` | `facturacion.fiscal.editar` |  |
+| `/Facturacion/Fiscal/Index` | `facturacion.fiscal.ver` | `OnPostCancelarAsync` → `facturacion.fiscal.editar` |
+| `/Facturacion/Fiscal/Punto` | `facturacion.fiscal.editar` |  |
 | `/Facturacion/Index` | `facturacion.factura.ver` |  |
+| `/Facturacion/Notas/Aplicar` | `facturacion.pago.aplicar` |  |
 | `/Facturacion/Notas/Create` | `facturacion.nota.crear` |  |
+| `/Facturacion/Notas/Details` | `facturacion.nota.ver` |  |
 | `/Facturacion/Notas/Index` | `facturacion.nota.ver` |  |
 | `/Facturacion/Pagos/Aplicar` | `facturacion.pago.aplicar` |  |
 | `/Facturacion/Pagos/Create` | `facturacion.pago.crear` |  |
@@ -189,13 +213,13 @@ Lo mismo `administracion.reportes.editar` y `administracion.reportes.publicar` (
 | `/ResetPassword` | Restablecer la clave con un código, antes de tener sesión |
 | `/SeleccionarContexto` | Elegir con qué empresa se trabaja |
 | `/SinAcceso` | Explica por qué no se puede entrar |
+| `/SinEmpresa` | Explica por qué los módulos no abren sin empresa |
 | `/Catalogos/Index` | Centro de navegación del módulo: cada opción pide su propio permiso |
 | `/Flota/Catalogos/Index` | Centro de navegación del módulo: cada opción pide su propio permiso |
 | `/Flota/Gastos/Index` | Centro de navegación del módulo: cada opción pide su propio permiso |
 | `/Flota/Index` | Centro de navegación del módulo: cada opción pide su propio permiso |
 | `/Flota/MantenimientoDatos/Index` | Centro de navegación del módulo: cada opción pide su propio permiso |
 | `/Flota/Operacion/Index` | Centro de navegación del módulo: cada opción pide su propio permiso |
-| `/Flota/SinEmpresa` | Explica por qué Flota no abre sin empresa |
 | `/Preferencias/EstiloMenu` | Preferencias de la propia cuenta |
 | `/Psicologia/Catalogos/Index` | Centro de navegación del módulo: cada opción pide su propio permiso |
 | `/Psicologia/Index` | Centro de navegación del módulo: cada opción pide su propio permiso |
@@ -210,6 +234,6 @@ Un centro de navegación no pide permiso porque solo ofrece enlaces: cada pantal
 ## Huecos del catálogo que esta lista deja a la vista
 
 - **Eliminar un peaje** (`OnPostDeleteAsync` de `/Flota/Operacion/Peajes/Edit`) no tiene permiso propio en el catálogo: cuelga de `flota.peajes.editar`. Si se quiere separar, hace falta un permiso nuevo y un script.
-- **Ver los usuarios de la empresa** (`administracion.usuarios.ver`) no lo pide ninguna pantalla. El directorio con todas las cuentas es `/UserManagement`, que es de la plataforma.
-- **Consola del operador:** desde F1.9d todos sus permisos los pide alguna pantalla. Por eso el anterior es el único de los 99 permisos del catálogo que ninguna pantalla pide (comprobado el 2026-11-30).
+- **Configurar las tasas de cambio** (`catalogos.tasas_cambio.configurar`) se puede marcar en un rol de empresa, pero la pantalla solo deja guardar al personal de la plataforma: para una empresa ese permiso solo abre la consulta. Cambiar su ámbito pide un script.
+- Desde F1.10b no queda ningún permiso del catálogo sin pantalla: `administracion.usuarios.ver` lo pide `/Admin/Usuarios/Index`. El directorio con todas las cuentas sigue siendo `/UserManagement`, de la plataforma.
 - **Reportes y formatos (script 060, ADR-031 Fase 2):** desde la etapa R2d sus 6 permisos los pide alguna pantalla. El 060 está aplicado en producción desde el 2026-12-15; en otra base hay que aplicarlo antes del código, porque sin él ninguna de esas pantallas abre.

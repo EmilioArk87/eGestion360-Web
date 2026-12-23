@@ -8,8 +8,8 @@ namespace eGestion360Web.Services.Derechos
     /// de <see cref="TenantMiddleware"/>, que ya fijó el tenant. Un tenant <b>activo</b> pasa. Uno <b>suspendido en solo lectura</b>
     /// puede consultar pero no guardar: toda petición que no sea de lectura vuelve a <see cref="PaginaSinAcceso"/>. Uno
     /// <b>cancelado</b> o suspendido en <b>bloqueo</b> no entra a nada. El administrador general (el operador de la plataforma)
-    /// no se bloquea nunca: entra a un tenant suspendido para atenderlo. Entrar, salir y la página que explica el motivo quedan
-    /// siempre disponibles; si no, nadie podría ver por qué no entra.
+    /// no se bloquea nunca: entra a un tenant suspendido para atenderlo. Entrar, salir, cambiar de sitio y la página que explica el
+    /// motivo quedan siempre disponibles; si no, nadie podría ver por qué no entra ni pasar a otra empresa suya.
     ///
     /// Las peticiones sin tenant (anónimas, el administrador general sin tenant de soporte) pasan tal cual.
     /// </summary>
@@ -21,8 +21,11 @@ namespace eGestion360Web.Services.Derechos
         /// <summary>Página que explica por qué el tenant no puede entrar o guardar. Responde 403.</summary>
         public const string PaginaSinAcceso = "/SinAcceso";
 
-        /// <summary>Rutas que nunca se bloquean: iniciar y cerrar sesión, el error y la página del motivo.</summary>
-        public static readonly string[] RutasExentas = { "/Login", "/Logout", PaginaSinAcceso, "/Error" };
+        /// <summary>
+        /// Rutas que nunca se bloquean: iniciar y cerrar sesión, el error, la página del motivo y cambiar de sitio, que no guarda nada del
+        /// tenant suspendido (quien tiene otra empresa pasa a ella sin cerrar la sesión).
+        /// </summary>
+        public static readonly string[] RutasExentas = { "/Login", "/Logout", PaginaSinAcceso, "/Error", "/SeleccionarContexto" };
 
         private static readonly string[] MetodosDeLectura = { "GET", "HEAD", "OPTIONS" };
 

@@ -1,0 +1,36 @@
+@page
+@model eGestion360Web.Pages.SinEmpresaModel
+@{
+    ViewData["Title"] = "Hace falta una empresa";
+}
+
+<div class="container">
+    <nav aria-label="breadcrumb">
+        <ol class="breadcrumb">
+            <li class="breadcrumb-item"><a asp-page="/MainMenu">Menú Principal</a></li>
+            <li class="breadcrumb-item active" aria-current="page">Hace falta una empresa</li>
+        </ol>
+    </nav>
+
+    <div class="alert alert-warning">
+        <h5 class="alert-heading mb-2"><i class="fas fa-lock me-2"></i>Esta pantalla trabaja con la empresa de tu sesión</h5>
+        <p class="mb-2">
+            Entraste sin una empresa, así que aquí no hay datos que mostrar ni registrar.
+            Ninguna empresa se elige por ti: así se evita que un cambio se guarde en una empresa equivocada.
+        </p>
+        <p class="mb-0">
+            Para trabajar con los datos de una empresa entra a ella desde <strong>Cambiar de sitio</strong>. Si no aparece ahí, tu cuenta todavía no tiene acceso.
+            @if (Model.PuedeDarAcceso)
+            {
+                <text>El acceso se da desde <strong>Suscriptores</strong>.</text>
+            }
+        </p>
+    </div>
+
+    <a asp-page="/SeleccionarContexto" class="btn btn-primary">
+        <i class="fas fa-exchange-alt me-2"></i>Cambiar de sitio
+    </a>
+    <a asp-page="/MainMenu" class="btn btn-outline-secondary">
+        <i class="fas fa-arrow-left me-2"></i>Volver al menú
+    </a>
+</div>

@@ -25,8 +25,8 @@ namespace eGestion360Web.Tests.Arquitectura
             // Centros de navegación: cada opción que ofrecen pide su propio permiso.
             "/MainMenu", "/Catalogos/Index", "/Flota/Index", "/Flota/Catalogos/Index", "/Flota/Gastos/Index", "/Flota/Operacion/Index", "/Flota/MantenimientoDatos/Index",
             "/Psicologia/Index", "/Psicologia/Catalogos/Index",
-            // Explica por qué Flota no abre sin empresa.
-            "/Flota/SinEmpresa",
+            // Explica por qué los módulos no abren sin empresa.
+            "/SinEmpresa",
             // El permiso depende del reporte pedido (cada fuente de datos tiene el suyo): el filtro se lo pregunta a la página.
             "/Reportes/Imprimir",
         };
@@ -238,7 +238,7 @@ namespace eGestion360Web.Tests.Arquitectura
         }
 
         [Fact]
-        public void Todo_permiso_de_pantalla_del_catalogo_lo_pide_alguna_pagina_o_esta_en_la_lista_de_los_que_aun_no_tienen_pantalla()
+        public void Todo_permiso_del_catalogo_lo_pide_alguna_pagina()
         {
             var pedidos = new HashSet<string>(StringComparer.Ordinal);
             foreach (var (_, tipo) in Paginas())
@@ -247,15 +247,8 @@ namespace eGestion360Web.Tests.Arquitectura
                 foreach (var m in Handlers(tipo)) pedidos.Add(m.GetCustomAttribute<RequierePermisoAttribute>(inherit: false)!.Codigo);
             }
 
-            // Permisos del catálogo que ninguna pantalla pide todavía: hoy no hay pantalla que los use (la tabla de roles los reparte igual).
-            var sinPantalla = new[]
-            {
-                "administracion.usuarios.ver",
-                // Consola del operador (script 049): cada uno se quita de aquí cuando su pantalla existe (F1.9d).
-                "plataforma.accesos.ver", "plataforma.accesos.editar",
-            };
-
-            var huerfanos = CatalogoDePermisos.Todos.Select(p => p.Codigo).Where(c => !pedidos.Contains(c) && !sinPantalla.Contains(c)).ToList();
+            // Un permiso que un rol reparte y ninguna pantalla pide promete algo que no existe.
+            var huerfanos = CatalogoDePermisos.Todos.Select(p => p.Codigo).Where(c => !pedidos.Contains(c)).ToList();
 
             Assert.True(huerfanos.Count == 0, "Permisos del catálogo que ninguna página pide: " + string.Join(", ", huerfanos));
         }

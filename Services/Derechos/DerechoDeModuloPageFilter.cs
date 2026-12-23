@@ -24,15 +24,10 @@ namespace eGestion360Web.Services.Derechos
             ("/Psicologia/", "psicologia"),
         };
 
-        /// <summary>Páginas dentro de esas carpetas que no exigen el módulo: la que explica por qué Flota no abre sin empresa.</summary>
-        public static readonly string[] Excepciones = { "/Flota/SinEmpresa" };
-
         /// <summary>El módulo que exige una pantalla (su <c>ViewEnginePath</c>); <c>null</c> si no es de ningún módulo.</summary>
         public static string? ModuloDe(string? ruta)
         {
             if (string.IsNullOrEmpty(ruta)) return null;
-            if (Excepciones.Any(e => ruta.Equals(e, StringComparison.OrdinalIgnoreCase))) return null;
-
             foreach (var (prefijo, modulo) in ModulosPorRuta)
                 if (ruta.StartsWith(prefijo, StringComparison.OrdinalIgnoreCase)) return modulo;
             return null;

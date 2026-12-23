@@ -123,6 +123,32 @@ namespace eGestion360Web.Tests.Services.Permisos
         }
 
         [Fact]
+        public async Task Un_rol_desactivado_no_concede_nada_y_al_reactivarlo_vuelve_a_conceder_lo_mismo()
+        {
+            SembrarCatalogo();
+            var rol = NuevoRol(DatosBase.EmpresaA, "Consulta", ("flota", true, false, false, false));
+            void Activar(bool activo)
+            {
+                using var guarda = _base.Crear();
+                guarda.EmpresaRoles.Single(r => r.IdRol == rol).Activo = activo;
+                guarda.SaveChanges();
+            }
+
+            await using var db = _base.CrearComo(DatosBase.TenantA);
+            var evaluador = Evaluador(db);
+            var quien = ComoUsuario(DatosBase.TenantA, rol, "flota");
+            Assert.True((await evaluador.EvaluarAsync(quien)).Puede("flota.vehiculos.ver"));
+
+            Activar(false);
+            evaluador.Invalidar(DatosBase.TenantA);   // lo que hace la pantalla de roles al guardar
+            Assert.Empty((await evaluador.EvaluarAsync(quien)).Codigos);
+
+            Activar(true);
+            evaluador.Invalidar(DatosBase.TenantA);
+            Assert.True((await evaluador.EvaluarAsync(quien)).Puede("flota.vehiculos.ver"));
+        }
+
+        [Fact]
         public async Task La_auditoria_de_la_empresa_la_tiene_su_administrador_y_ningun_rol_aunque_este_en_la_base()
         {
             // F1.8c: el administrador de la empresa ve la auditoría de su tenant; un rol no, aunque alguien la haya puesto por SQL en rol_permisos.

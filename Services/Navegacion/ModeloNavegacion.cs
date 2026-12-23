@@ -174,6 +174,7 @@ namespace eGestion360Web.Services.Navegacion
             new ModuloDeNavegacion("empresa", "Administración de la empresa", "Accesos de las personas de tu empresa", "fa-building", "#0ea5e9", GrupoDeNavegacion.Empresa,
                 new[]
                 {
+                    new PantallaDeNavegacion("/Admin/Usuarios/Index", "Usuarios", "Los usuarios de tu empresa y su rol", "fa-users", Palabras: "cuentas personas acceso"),
                     new PantallaDeNavegacion("/Admin/Invitaciones/Index", "Invitaciones", "Invita por correo a las personas de tu empresa", "fa-envelope"),
                     new PantallaDeNavegacion("/Admin/RolesPermisos/Index", "Roles y permisos", "Crea, edita y gestiona roles por empresa", "fa-user-tag", Palabras: "seguridad accesos"),
                     new PantallaDeNavegacion("/Admin/Auditoria/Index", "Auditoría", "Quién cambió usuarios, roles y permisos, y los accesos denegados de tu empresa", "fa-clipboard-list", Palabras: "bitacora historial seguridad"),

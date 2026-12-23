@@ -5,10 +5,13 @@ Crear y editar los usuarios del sistema y vincular cada uno con la persona que l
 hasta F1, donde el vínculo pasa a la membresía de la cuenta en cada tenant (anexo de ADR-003).
 
 ## Ruta
-/Pages/UserManagement (lista), /Pages/Admin/Usuarios/Create, /Pages/Admin/Usuarios/Edit
+/Pages/UserManagement (lista de todo el sistema, de la plataforma), /Pages/Admin/Usuarios/Index (lista de la empresa), /Pages/Admin/Usuarios/Create, /Pages/Admin/Usuarios/Edit
 
 ## Funcionalidad
-- Lista (solo el administrador general): columna «Persona» con el nombre, o el aviso «Sin persona» en los usuarios activos que todavía no la tienen.
+- Lista de la empresa (`administracion.usuarios.ver`, desde F1.10b; en el menú, Administración de la empresa → Usuarios): usuario, correo, persona, rol y estado de los usuarios de la empresa de la sesión, con búsqueda por usuario, correo o persona. El personal de la plataforma la ve dentro de un tenant de soporte, con los usuarios de todas las empresas de ese tenant. Quien entra a la empresa con una cuenta de otra empresa (acceso dado desde Suscriptores) no aparece aquí.
+- Después de crear o guardar un usuario, al cancelar y en las migas, cada quien vuelve a la lista que puede abrir (`ListaDeUsuarios.Para`): la de la plataforma, la de su empresa o, si no tiene ninguna, el menú.
+- Un rol desactivado no concede permisos: la lista lo marca como «rol inactivo» y Editar lo conserva seleccionado hasta que se elija otro.
+- Lista de la plataforma (solo el administrador general): columna «Persona» con el nombre, o el aviso «Sin persona» en los usuarios activos que todavía no la tienen.
 - Crear: la persona es obligatoria. Se elige una que ya está registrada (búsqueda por nombre o documento) o se crea con los datos mínimos: documento, primer y segundo nombre, primer y segundo apellido y fecha de nacimiento.
 - Editar: sección «Persona» con la actual (nombre, documento enmascarado y, si tiene más de uno, sus otros usuarios), búsqueda para vincular otra, «Crear la persona» y «Quitar».
 - Los datos personales no se editan aquí: se corrigen en Personal o en Personas del sistema.

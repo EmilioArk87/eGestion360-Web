@@ -9,7 +9,7 @@
     <nav aria-label="breadcrumb">
         <ol class="breadcrumb">
             <li class="breadcrumb-item"><a asp-page="/MainMenu">Menú Principal</a></li>
-            <li class="breadcrumb-item"><a asp-page="/UserManagement">Gestión de Usuarios</a></li>
+            <partial name="~/Pages/Admin/Usuarios/_MigaDeUsuarios.cshtml" model="@eGestion360Web.Pages.Admin.Usuarios.ListaDeUsuarios.Para(Model)" />
             <li class="breadcrumb-item active" aria-current="page">Invitaciones</li>
         </ol>
     </nav>

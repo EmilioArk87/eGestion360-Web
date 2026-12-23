@@ -8,7 +8,7 @@
     <nav aria-label="breadcrumb">
         <ol class="breadcrumb">
             <li class="breadcrumb-item"><a asp-page="/MainMenu">Menú Principal</a></li>
-            <li class="breadcrumb-item"><a asp-page="/UserManagement">Gestión de Usuarios</a></li>
+            <partial name="~/Pages/Admin/Usuarios/_MigaDeUsuarios.cshtml" model="@eGestion360Web.Pages.Admin.Usuarios.ListaDeUsuarios.Para(Model)" />
             <li class="breadcrumb-item active" aria-current="page">Nuevo Usuario</li>
         </ol>
     </nav>
@@ -218,7 +218,7 @@
                             <button type="submit" class="btn btn-success">
                                 <i class="fas fa-user-plus me-2"></i>Crear Usuario
                             </button>
-                            <a asp-page="/UserManagement" class="btn btn-outline-secondary">
+                            <a asp-page="@eGestion360Web.Pages.Admin.Usuarios.ListaDeUsuarios.Para(Model)" class="btn btn-outline-secondary">
                                 <i class="fas fa-times me-2"></i>Cancelar
                             </a>
                         </div>

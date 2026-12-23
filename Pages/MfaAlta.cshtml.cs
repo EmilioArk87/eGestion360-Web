@@ -46,7 +46,12 @@ namespace eGestion360Web.Pages
             if (desvio != null) return desvio;
 
             if (await _mfa.EstaActivaAsync(idCuenta, HttpContext.RequestAborted))
-                return RedirectToPage(EsVoluntaria ? "/MainMenu" : EntradaEnCurso.Leer(HttpContext.Session, Ahora)?.SiguientePagina ?? "/Login");
+            {
+                if (!EsVoluntaria) return RedirectToPage(EntradaEnCurso.Leer(HttpContext.Session, Ahora)?.SiguientePagina ?? "/Login");
+                // El menú de usuario ofrece esta opción siempre: sin el aviso parecería que no hace nada.
+                TempData["SuccessMessage"] = "La verificación en dos pasos ya está activa en tu cuenta.";
+                return RedirectToPage("/MainMenu");
+            }
 
             await CargarEnrolamientoAsync(idCuenta);
             return Page();

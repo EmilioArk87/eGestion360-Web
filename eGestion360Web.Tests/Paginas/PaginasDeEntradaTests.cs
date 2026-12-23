@@ -467,6 +467,19 @@ namespace eGestion360Web.Tests.Paginas
         }
 
         [Fact]
+        public async Task Quien_tiene_sesion_y_ya_la_tiene_activa_vuelve_al_menu_con_el_aviso()
+        {
+            var cuenta = IdentidadDePrueba.NuevaCuenta(_db, "ana@prueba.local", "Clave-Segura-1", usuario: "ana");
+            await ActivarMfaAsync(cuenta.IdCuenta);
+            var http = SesionFalsa.ConIdentidad(DatosDeIdentidadDePrueba.Empresa() with { IdCuenta = cuenta.IdCuenta });
+            http.RequestServices = _proveedor;
+            var pagina = PaginaAlta(http);
+
+            Assert.Equal("/MainMenu", Pagina(await pagina.OnGetAsync()));
+            Assert.Equal("La verificación en dos pasos ya está activa en tu cuenta.", pagina.TempData["SuccessMessage"]);
+        }
+
+        [Fact]
         public async Task Quien_tiene_sesion_puede_activarla_cuando_quiera_y_al_terminar_vuelve_al_menu()
         {
             var cuenta = IdentidadDePrueba.NuevaCuenta(_db, "ana@prueba.local", "Clave-Segura-1", usuario: "ana");

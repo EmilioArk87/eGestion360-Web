@@ -25,7 +25,7 @@ tenant y el modo de suspensión (`saas.tenants.modo_suspension`).
 | — | Tener un módulo = **el plan lo concede Y la empresa lo tiene activo y vigente** | `DerechosDeLaPeticion.TieneModulo`. La activación por empresa (`empresa_modulos`) queda dentro de lo que el plan permite; el día del vencimiento todavía vale. `AuthHelper.HasModulo` lee esto de `HttpContext.Items` y usa la copia de la sesión solo si la petición no pasó por el middleware (pruebas, procesos sin petición web). |
 | — | `EstadoDelTenantMiddleware` va justo después de `TenantMiddleware` | Carga el estado y los derechos del tenant una vez por petición, rechaza lo que corresponda (redirección a `/SinAcceso`, o `403` directo si la llamada pide JSON o es `XMLHttpRequest`) y registra cada rechazo en el log con tenant, estado y ruta. Sin tenant en la petición no hace nada. Un tenant sin plan vigente no se bloquea, pero no concede ningún derecho y queda en el log. |
 | — | El **administrador general nunca se bloquea** | Entra a un tenant suspendido o cancelado (por el tenant de soporte, ADR-025) para atenderlo. |
-| — | `DerechoDeModuloPageFilter` exige el derecho por carpeta | `/Flota/`, `/Facturacion/`, `/Catalogos/` y `/Contabilidad/` responden `403` si el tenant no tiene el módulo (excepción: `/Flota/SinEmpresa`). Una prueba falla si una pantalla exige un módulo cuya carpeta no está en la lista. |
+| — | `DerechoDeModuloPageFilter` exige el derecho por carpeta | `/Flota/`, `/Facturacion/`, `/Catalogos/` y `/Contabilidad/` responden `403` si el tenant no tiene el módulo. Una prueba falla si una pantalla exige un módulo cuya carpeta no está en la lista. |
 
 ## Alternativas consideradas
 

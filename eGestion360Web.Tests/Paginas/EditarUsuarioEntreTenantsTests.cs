@@ -7,6 +7,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using eGestion360Web.Data;
 using eGestion360Web.Models;
 using eGestion360Web.Services.Identidad;
+using eGestion360Web.Services.Permisos;
 using eGestion360Web.Tests.Infra;
 using EditModel = eGestion360Web.Pages.Admin.Usuarios.EditModel;
 
@@ -55,6 +56,7 @@ namespace eGestion360Web.Tests.Paginas
             var pagina = new EditModel(db, InvitacionesDePrueba.Personas(db, _reloj), cuentas ?? InvitacionesDePrueba.Sincronizador(db, _reloj),
                 NullLogger<EditModel>.Instance);
             var http = OperadorEnPlataforma();
+            http.Items[PermisosPageFilter.ClavePermisosEfectivos] = new PermisosEfectivos(CatalogoDePermisos.Todos.Select(p => p.Codigo).ToHashSet());
             pagina.PageContext = new PageContext { HttpContext = http };
             pagina.TempData = new TempDataDictionary(http, new TempDataEnMemoria());
             return pagina;

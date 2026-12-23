@@ -240,7 +240,7 @@ namespace eGestion360Web.Pages.Admin.Usuarios
             await transaccion.CommitAsync();
 
             TempData["SuccessMessage"] = $"Usuario '{user.Username}' creado correctamente y vinculado a su persona.";
-            return RedirectToPage("/UserManagement");
+            return RedirectToPage(ListaDeUsuarios.Para(this));
         }
 
         private async Task CargarListasAsync()

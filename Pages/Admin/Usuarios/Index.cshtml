@@ -1,0 +1,117 @@
+@page
+@model eGestion360Web.Pages.Admin.Usuarios.IndexModel
+@{
+    ViewData["Title"] = "Usuarios";
+}
+
+<div class="container">
+    <nav aria-label="breadcrumb">
+        <ol class="breadcrumb">
+            <li class="breadcrumb-item"><a asp-page="/MainMenu">Menú Principal</a></li>
+            <li class="breadcrumb-item active" aria-current="page">Usuarios</li>
+        </ol>
+    </nav>
+
+    <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-4">
+        <div class="d-flex align-items-center">
+            <div class="me-3 bg-primary text-white rounded-circle d-inline-flex align-items-center justify-content-center"
+                 style="width: 3rem; height: 3rem; min-width: 3rem;">
+                <i class="fas fa-users"></i>
+            </div>
+            <div>
+                <h2 class="mb-0">Usuarios</h2>
+                <p class="text-muted mb-0">@(Model.MuestraEmpresa ? "Los usuarios de las empresas de este tenant y su rol" : "Los usuarios de tu empresa y su rol")</p>
+            </div>
+        </div>
+        <div class="d-flex gap-2">
+            <a asp-page="/Admin/Invitaciones/Index" class="btn btn-outline-primary"><i class="fas fa-envelope-open-text me-2"></i>Invitaciones</a>
+            <a asp-page="/Admin/Usuarios/Create" class="btn btn-success"><i class="fas fa-user-plus me-2"></i>Nuevo usuario</a>
+        </div>
+    </div>
+
+    @if (TempData["SuccessMessage"] != null)
+    {
+        <div class="alert alert-success" role="status"><i class="fas fa-check-circle me-2"></i>@TempData["SuccessMessage"]</div>
+    }
+    @if (TempData["ErrorMessage"] != null)
+    {
+        <div class="alert alert-danger" role="alert"><i class="fas fa-exclamation-circle me-2"></i>@TempData["ErrorMessage"]</div>
+    }
+
+    <div class="card border-0 shadow-sm">
+        <div class="card-body">
+            <form method="get" class="row g-2" role="search">
+                <div class="col">
+                    <label class="visually-hidden" for="Buscar">Buscar</label>
+                    <input type="search" id="Buscar" name="Buscar" value="@Model.Buscar" class="form-control" maxlength="100" placeholder="Buscar por usuario, correo o persona" />
+                </div>
+                <div class="col-auto">
+                    <button type="submit" class="btn btn-primary"><i class="fas fa-search me-1"></i>Buscar</button>
+                    @if (!string.IsNullOrWhiteSpace(Model.Buscar))
+                    {
+                        <a asp-page="/Admin/Usuarios/Index" asp-route-Buscar="" class="btn btn-outline-secondary">Limpiar</a>
+                    }
+                </div>
+            </form>
+        </div>
+        <div class="card-body p-0">
+            @if (Model.Usuarios.Count == 0)
+            {
+                <p class="text-muted text-center my-5">@(string.IsNullOrWhiteSpace(Model.Buscar) ? "Todavía no hay usuarios." : "Ningún usuario coincide con la búsqueda.")</p>
+            }
+            else
+            {
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0 paginated-table" data-page-size="15">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Usuario</th>
+                                <th>Persona</th>
+                                @if (Model.MuestraEmpresa)
+                                {
+                                    <th>Empresa</th>
+                                }
+                                <th>Rol</th>
+                                <th class="text-center">Estado</th>
+                                <th class="text-end">Acciones</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var u in Model.Usuarios)
+                            {
+                                <tr>
+                                    <td><strong>@u.Usuario</strong><div class="small text-muted">@u.Correo</div></td>
+                                    <td>
+                                        @if (u.Persona != null)
+                                        {
+                                            @u.Persona
+                                        }
+                                        else
+                                        {
+                                            <span class="badge bg-danger" title="No está vinculado a la persona que lo usa: vincúlalo desde Editar.">Sin persona: no puede entrar</span>
+                                        }
+                                    </td>
+                                    @if (Model.MuestraEmpresa)
+                                    {
+                                        <td>@u.Empresa</td>
+                                    }
+                                    <td>
+                                        @u.Rol
+                                        @if (u.RolInactivo)
+                                        {
+                                            <span class="badge bg-warning text-dark" title="El rol está desactivado: esta persona entra, pero sin sus permisos.">rol inactivo</span>
+                                        }
+                                    </td>
+                                    <td class="text-center"><span class="badge @(u.Activo ? "bg-success" : "bg-secondary")">@(u.Activo ? "Activo" : "Inactivo")</span></td>
+                                    <td class="text-end">
+                                        <a asp-page="/Admin/Usuarios/Edit" asp-route-id="@u.Id" class="btn btn-sm btn-outline-primary" aria-label="Editar @u.Usuario"><i class="fas fa-edit me-1"></i>Editar</a>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </div>
+    </div>
+</div>

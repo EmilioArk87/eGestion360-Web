@@ -2,6 +2,7 @@
 @model eGestion360Web.Pages.Admin.RolesPermisos.IndexModel
 @{
     ViewData["Title"] = "Roles y Permisos";
+    var avisoDeDesactivar = "return confirm('¿Desactivar este rol? Quienes lo tienen se quedan sin sus permisos hasta que se reactive.');";
 }
 
 <div class="container">
@@ -137,9 +138,9 @@
                                             data-descripcion="@rol.Descripcion">
                                         <i class="fas fa-edit me-1"></i>Editar
                                     </button>
-                                    <form method="post" asp-page-handler="Toggle" class="d-inline">
+                                    <form method="post" asp-page-handler="Toggle" class="d-inline" onsubmit="@(rol.Activo ? avisoDeDesactivar : null)">
                                         <input type="hidden" name="rolId" value="@rol.IdRol" />
-                                        <input type="hidden" name="activo" value="@(!rol.Activo)" />
+                                        <input type="hidden" name="activo" value="@(rol.Activo ? "false" : "true")" />
                                         <input type="hidden" name="empresaId" value="@Model.EmpresaId" />
                                         <button type="submit"
                                                 class="btn btn-sm @(rol.Activo ? "btn-outline-danger" : "btn-outline-success")">

@@ -205,7 +205,7 @@ namespace eGestion360Web.Pages.Admin.Usuarios
             TempData["SuccessMessage"] = protegida && !user.IsActive
                 ? $"Se quitó el acceso de '{user.Username}' en esta empresa. Su cuenta sigue igual en los demás sitios."
                 : $"Usuario '{user.Username}' actualizado correctamente.";
-            return RedirectToPage("/UserManagement");
+            return RedirectToPage(ListaDeUsuarios.Para(this));
         }
 
         /// <summary>Vincula al usuario con una persona que ya existe (elegida en la búsqueda).</summary>
@@ -458,9 +458,10 @@ namespace eGestion360Web.Pages.Admin.Usuarios
             if (empId.HasValue)
             {
                 EmpresaRoles = await _context.EmpresaRoles
-                    .Where(r => r.IdEmpresa == empId && r.Activo)
+                    // El rol que ya tiene se conserva en la lista aunque esté desactivado: si no, guardar otra cosa se lo quitaría.
+                    .Where(r => r.IdEmpresa == empId && (r.Activo || r.IdRol == EmpresaRolId))
                     .OrderBy(r => r.Nombre)
-                    .Select(r => new SelectListItem(r.Nombre, r.IdRol.ToString()))
+                    .Select(r => new SelectListItem(r.Activo ? r.Nombre : r.Nombre + " (inactivo)", r.IdRol.ToString()))
                     .ToListAsync();
                 EmpresaRoles.Insert(0, new SelectListItem("— Sin rol específico —", ""));
             }

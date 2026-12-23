@@ -65,7 +65,7 @@ namespace eGestion360Web.Services.Permisos
     /// texto del rol y NO por la casilla <c>es_admin</c> del rol de empresa: en producción los usuarios de un rol <c>es_admin</c> entran como
     /// <c>empresa_user</c>, y tratarlos como administradores les daría poderes que hoy no tienen.</description></item>
     /// <item><description>Un <b>usuario con rol</b> tiene los permisos que su rol concede (<c>rol_permisos</c>); los de módulo solo valen si el
-    /// módulo está habilitado para su empresa.</description></item>
+    /// módulo está habilitado para su empresa. Un rol desactivado no concede ninguno hasta que se reactive.</description></item>
     /// <item><description>Cualquier otro caso (sin rol, sin tenant) no tiene permisos.</description></item>
     /// </list>
     /// Los permisos de ámbito <c>plataforma</c> son solo del operador, aunque la base tuviera una fila que los diera a un rol (no puede: lo impide una restricción).
@@ -136,7 +136,7 @@ namespace eGestion360Web.Services.Permisos
         }
 
         /// <summary>
-        /// Códigos de los permisos que el rol tiene en <c>rol_permisos</c>. Se piden con el tenant de la identidad además del filtro de EF y
+        /// Códigos de los permisos que el rol tiene en <c>rol_permisos</c>, ninguno si está desactivado. Se piden con el tenant de la identidad además del filtro de EF y
         /// de la política RLS: tres barreras, y la clave de la memoria lleva el tenant, así que un rol de otro tenant nunca se mezcla.
         /// </summary>
         private async Task<IReadOnlySet<string>> ConcedidosAlRolAsync(int idTenant, int idRol, CancellationToken ct)
@@ -150,6 +150,7 @@ namespace eGestion360Web.Services.Permisos
 
             var codigos = await (from rp in _db.RolPermisos.AsNoTracking()
                                  where rp.IdTenant == idTenant && rp.IdRol == idRol
+                                       && _db.EmpresaRoles.Any(r => r.IdRol == idRol && r.IdTenant == idTenant && r.Activo)
                                  join p in _db.Permisos.AsNoTracking() on rp.IdPermiso equals p.IdPermiso
                                  where p.Activo
                                  select p.Codigo).ToListAsync(ct);

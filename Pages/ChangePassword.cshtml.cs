@@ -138,8 +138,8 @@ namespace eGestion360Web.Pages
                 return RedirectToPage("/Login");
             }
 
-            TempData["UserManagementMessage"] = "Contraseña actualizada correctamente.";
-            return RedirectToPage("/UserManagement");
+            TempData["SuccessMessage"] = "Contraseña actualizada correctamente.";
+            return RedirectToPage("/MainMenu");
         }
     }
 }

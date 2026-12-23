@@ -109,6 +109,20 @@ namespace eGestion360Web.Tests.Paginas
         }
 
         [Fact]
+        public async Task Quien_cambia_su_clave_porque_quiere_vuelve_al_menu_con_el_aviso()
+        {
+            // Al menú, que abre cualquiera: antes iba a la gestión de usuarios de la plataforma y el resto de las personas veía «sin permiso».
+            var usuario = NuevoUsuario();
+            using var db = _bd.Crear();
+            var pagina = CambiarClave(db, usuario, ClaveActual, ClaveNueva);
+
+            var r = await pagina.OnPostAsync();
+
+            Assert.Equal("/MainMenu", Assert.IsType<RedirectToPageResult>(r).PageName);
+            Assert.Equal("Contraseña actualizada correctamente.", pagina.TempData["SuccessMessage"]);
+        }
+
+        [Fact]
         public async Task Con_la_clave_actual_equivocada_deja_el_evento_de_fallo_y_la_clave_no_cambia()
         {
             var usuario = NuevoUsuario();

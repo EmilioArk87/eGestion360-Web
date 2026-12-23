@@ -45,21 +45,31 @@ namespace eGestion360Web.Tests.Services
         [InlineData("/Flota/KPI/Dashboard")]
         [InlineData("/flota/gastos/seguros/create")]
         [InlineData("/Flota/UnaPantallaNuevaQueAunNoExiste")]
-        public void Toda_pantalla_de_flota_exige_empresa(string ruta) =>
+        [InlineData("/Facturacion/Index")]
+        [InlineData("/Facturacion/Fiscal/Cai")]
+        [InlineData("/Catalogos/Clientes/Create")]
+        [InlineData("/Catalogos/Productos/Index")]
+        [InlineData("/Psicologia/Pacientes/Create")]
+        [InlineData("/Reportes/Imprimir")]
+        [InlineData("/catalogos/clientes/index")]
+        public void Toda_pantalla_de_un_modulo_exige_empresa(string ruta) =>
             Assert.True(EmpresaRequeridaPageFilter.Aplica(ruta));
 
         [Theory]
-        [InlineData("/Flota/SinEmpresa")]
+        [InlineData("/SinEmpresa")]
         [InlineData("/Flota/Catalogos/Personas/Index")]
         [InlineData("/Flota/Catalogos/Personas/Edit")]
         [InlineData("/MainMenu")]
         [InlineData("/Login")]
         [InlineData("/Admin/Personas/Index")]
-        [InlineData("/Catalogos/Clientes/Index")]
+        [InlineData("/Catalogos/Index")]               // el centro: desde ahí el personal de la plataforma llega a las tasas
+        [InlineData("/Catalogos/TiposCambio/Index")]   // las tasas oficiales son de la plataforma
+        [InlineData("/Catalogos/TiposCambio/Configuracion")]
+        [InlineData("/Admin/Reportes/Index")]
         [InlineData("/FlotaOtraCosa")]
         [InlineData("")]
         [InlineData(null)]
-        public void El_aviso_las_personas_y_el_resto_del_sistema_quedan_fuera(string? ruta) =>
+        public void El_aviso_las_personas_las_tasas_y_el_resto_del_sistema_quedan_fuera(string? ruta) =>
             Assert.False(EmpresaRequeridaPageFilter.Aplica(ruta));
 
         // ── Qué hace el filtro con cada sesión ────────────────────────────────
@@ -73,7 +83,16 @@ namespace eGestion360Web.Tests.Services
             var contexto = Ejecutar("/Flota/Catalogos/Vehiculos/Index", SesionFalsa.Contexto(rol));
 
             var redireccion = Assert.IsType<RedirectToPageResult>(contexto.Result);
-            Assert.Equal("/Flota/SinEmpresa", redireccion.PageName);
+            Assert.Equal("/SinEmpresa", redireccion.PageName);
+        }
+
+        [Fact]
+        public void El_operador_en_soporte_sin_empresa_no_llega_a_guardar_un_cliente_con_la_empresa_cero()
+        {
+            // Terminaba en un error 500: la pantalla guardaba con «GetEmpresaId(...) ?? 0».
+            var contexto = Ejecutar("/Catalogos/Clientes/Create", SesionFalsa.Contexto("admin"));
+
+            Assert.Equal("/SinEmpresa", Assert.IsType<RedirectToPageResult>(contexto.Result).PageName);
         }
 
         [Fact]
@@ -106,7 +125,7 @@ namespace eGestion360Web.Tests.Services
         }
 
         [Fact]
-        public void Una_pagina_fuera_de_flota_no_se_toca_aunque_la_sesion_no_traiga_empresa()
+        public void Una_pagina_que_no_es_de_un_modulo_no_se_toca_aunque_la_sesion_no_traiga_empresa()
         {
             var contexto = Ejecutar("/MainMenu", SesionFalsa.Contexto("admin"));
 
@@ -137,6 +156,24 @@ namespace eGestion360Web.Tests.Services
 
             Assert.True(culpables.Count == 0,
                 "Estas páginas todavía caen en la empresa 1 si la sesión no trae empresa: " + string.Join(", ", culpables));
+        }
+
+        [Fact]
+        public void Toda_pagina_que_usa_la_empresa_cero_como_respaldo_esta_cubierta_por_el_filtro()
+        {
+            // «GetEmpresaId(...) ?? 0» solo es seguro si la sesión sin empresa no llega al handler. Una pantalla nueva que lo escriba fuera de las
+            // carpetas del filtro rompe esta prueba: usa GetEmpresaIdRequerida o agrega su carpeta a EmpresaRequeridaPageFilter.
+            var pages = Path.Combine(RaizDelRepositorio(), "Pages");
+            var respaldo = new Regex(@"GetEmpresaId\([^)]*\)\s*\?\?\s*0", RegexOptions.Compiled);
+
+            var conRespaldo = Directory.EnumerateFiles(pages, "*.cshtml.cs", SearchOption.AllDirectories)
+                .Where(f => respaldo.IsMatch(File.ReadAllText(f)))
+                .Select(f => "/" + Path.GetRelativePath(pages, f).Replace('\\', '/')[..^".cshtml.cs".Length])
+                .ToList();
+            var descubiertas = conRespaldo.Where(r => !EmpresaRequeridaPageFilter.Aplica(r)).ToList();
+
+            Assert.True(conRespaldo.Count >= 40, $"Se esperaban al menos 40 páginas con ese respaldo y se encontraron {conRespaldo.Count}: ¿cambió la forma de escribirlo?");
+            Assert.True(descubiertas.Count == 0, "Estas páginas trabajarían con la empresa 0 si la sesión no trae empresa: " + string.Join(", ", descubiertas));
         }
 
         // ── Ayudas ────────────────────────────────────────────────────────────

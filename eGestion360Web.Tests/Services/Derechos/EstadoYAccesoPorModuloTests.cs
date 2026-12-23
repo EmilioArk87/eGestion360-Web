@@ -50,7 +50,12 @@ namespace eGestion360Web.Tests.Services.Derechos
         [InlineData(EstadoTenant.Suspendido, ModoDeSuspension.Bloqueo, "GET", "/SinAcceso", false)]
         [InlineData(EstadoTenant.Cancelado, ModoDeSuspension.Lectura, "GET", "/Error", false)]
         [InlineData(EstadoTenant.Suspendido, ModoDeSuspension.Lectura, "POST", "/login", false)]
+        // Y cambiar de sitio: quien tiene otra empresa pasa a ella sin cerrar la sesión.
+        [InlineData(EstadoTenant.Suspendido, ModoDeSuspension.Lectura, "POST", "/SeleccionarContexto", false)]
+        [InlineData(EstadoTenant.Suspendido, ModoDeSuspension.Bloqueo, "GET", "/SeleccionarContexto", false)]
+        [InlineData(EstadoTenant.Cancelado, ModoDeSuspension.Lectura, "POST", "/SeleccionarContexto", false)]
         // Una ruta que solo empieza igual no es la exenta.
+        [InlineData(EstadoTenant.Suspendido, ModoDeSuspension.Bloqueo, "GET", "/SeleccionarContextoOtraCosa", true)]
         [InlineData(EstadoTenant.Suspendido, ModoDeSuspension.Bloqueo, "GET", "/LoginOtraCosa", true)]
         [InlineData(EstadoTenant.Suspendido, ModoDeSuspension.Bloqueo, "GET", "/Flota/Login", true)]
         public void La_tabla_de_quien_se_bloquea(string estado, string modo, string metodo, string ruta, bool bloquea)
@@ -213,7 +218,7 @@ namespace eGestion360Web.Tests.Services.Derechos
             => Assert.Equal(modulo, DerechoDeModuloPageFilter.ModuloDe(ruta));
 
         [Theory]
-        [InlineData("/Flota/SinEmpresa")]
+        [InlineData("/SinEmpresa")]
         [InlineData("/MainMenu")]
         [InlineData("/Login")]
         [InlineData("/SinAcceso")]
@@ -299,7 +304,7 @@ namespace eGestion360Web.Tests.Services.Derechos
             http.Items[EstadoDelTenantMiddleware.ClaveDerechos] = Peticion(Array.Empty<string>(), Array.Empty<string>());
 
             Assert.Null(Ejecutar("/MainMenu", http).Result);
-            Assert.Null(Ejecutar("/Flota/SinEmpresa", http).Result);
+            Assert.Null(Ejecutar("/SinEmpresa", http).Result);
             Assert.Null(Ejecutar("/Admin/Usuarios/Index", http).Result);
         }
 

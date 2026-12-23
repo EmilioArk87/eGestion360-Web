@@ -459,14 +459,14 @@ namespace eGestion360Web.Tests.Paginas
         // La pantalla conserva su propia regla: el soporte se usa sin empresa en la sesión.
         [Theory]
         [InlineData("admin", "1")]
-        public async Task Con_una_empresa_en_la_sesion_el_soporte_lleva_al_menu(string rol, string? empresa)
+        public async Task Con_una_empresa_en_la_sesion_el_soporte_lleva_a_cambiar_de_sitio(string rol, string? empresa)
         {
             using var db = _bd.Crear();
             var pagina = Pagina(db, rol, empresa);
 
-            Assert.Equal("/MainMenu", Assert.IsType<RedirectToPageResult>(await pagina.OnGetAsync(CancellationToken.None)).PageName);
-            Assert.Equal("/MainMenu", Assert.IsType<RedirectToPageResult>(await Entrar(pagina, DatosBase.TenantA)).PageName);
-            Assert.Equal("/MainMenu", Assert.IsType<RedirectToPageResult>(await pagina.OnPostSalirAsync(CancellationToken.None)).PageName);
+            Assert.Equal("/SeleccionarContexto", Assert.IsType<RedirectToPageResult>(await pagina.OnGetAsync(CancellationToken.None)).PageName);
+            Assert.Equal("/SeleccionarContexto", Assert.IsType<RedirectToPageResult>(await Entrar(pagina, DatosBase.TenantA)).PageName);
+            Assert.Equal("/SeleccionarContexto", Assert.IsType<RedirectToPageResult>(await pagina.OnPostSalirAsync(CancellationToken.None)).PageName);
             Assert.Null(AuthHelper.GetTenantDeSoporte(Http(pagina)));
         }
 

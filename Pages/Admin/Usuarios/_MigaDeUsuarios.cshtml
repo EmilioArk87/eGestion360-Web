@@ -1,0 +1,11 @@
+@* El paso anterior de la miga en las pantallas de usuarios e invitaciones: la lista que esta persona puede abrir (ListaDeUsuarios.Para). *@
+@using eGestion360Web.Pages.Admin.Usuarios
+@model string
+@if (Model == ListaDeUsuarios.DeLaPlataforma)
+{
+    <li class="breadcrumb-item"><a asp-page="/UserManagement">Gestión de Usuarios</a></li>
+}
+else if (Model == ListaDeUsuarios.DeLaEmpresa)
+{
+    <li class="breadcrumb-item"><a asp-page="/Admin/Usuarios/Index">Usuarios</a></li>
+}

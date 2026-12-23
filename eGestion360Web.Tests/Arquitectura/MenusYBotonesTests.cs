@@ -42,6 +42,18 @@ namespace eGestion360Web.Tests.Arquitectura
         }
 
         [Fact]
+        public void Ningun_campo_oculto_manda_un_booleano_de_razor_como_valor()
+        {
+            // Razor escribe value="@(true)" como value="value", que no se lee como verdadero: «Activar» un rol o un módulo decía «actualizado» y
+            // lo dejaba inactivo. Se escribe value="@(x ? "true" : "false")", o se pasa con asp-route-*.
+            var culpables = Directory.EnumerateFiles(Path.Combine(Raiz, "Pages"), "*.cshtml", SearchOption.AllDirectories)
+                .SelectMany(f => Regex.Matches(File.ReadAllText(f), @"value=""@\(?![\w.]+\)?""").Select(m => $"{Path.GetRelativePath(Raiz, f)}: {m.Value}"))
+                .ToList();
+
+            Assert.True(culpables.Count == 0, "Estos campos mandan un booleano que se pierde:\n  " + string.Join("\n  ", culpables));
+        }
+
+        [Fact]
         public void Las_pantallas_que_nombra_eg_si_puede_abrir_existen()
         {
             var rutas = PantallasExistentes();

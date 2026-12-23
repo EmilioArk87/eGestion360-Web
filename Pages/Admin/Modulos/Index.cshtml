@@ -76,7 +76,7 @@
                                 <td class="text-end">
                                     <form method="post" class="d-inline">
                                         <input type="hidden" name="id" value="@m.IdModulo" />
-                                        <input type="hidden" name="activo" value="@(!m.Activo)" />
+                                        <input type="hidden" name="activo" value="@(m.Activo ? "false" : "true")" />
                                         <button type="submit" class="btn btn-sm @(m.Activo ? "btn-outline-secondary" : "btn-outline-success")">
                                             @(m.Activo ? "Desactivar" : "Activar")
                                         </button>

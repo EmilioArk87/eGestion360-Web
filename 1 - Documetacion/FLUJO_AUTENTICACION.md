@@ -195,24 +195,37 @@ if (!AuthHelper.IsAuthenticated(HttpContext))
 
 `AuthHelper.IsAuthenticated()` comprueba que `Session["UserId"]` no sea nulo ni vacío.
 
-### Flota exige empresa en la sesión
+### Los módulos exigen empresa en la sesión
 
-Las pantallas de `/Flota/**` operan sobre los datos de **una** empresa: la de `Session["EmpresaId"]`. Esa sesión la
+Las pantallas de los módulos operan sobre los datos de **una** empresa: la de `Session["EmpresaId"]`. Esa sesión la
 llena el login solo si el usuario pertenece a una empresa; el administrador general (rol `admin`) no pertenece a
-ninguna y entra sin `EmpresaId`.
+ninguna y entra sin `EmpresaId`, también cuando da soporte a un tenant.
 
 Antes, cada pantalla de Flota caía en la empresa 1 (SIP) cuando la sesión no traía empresa, y el administrador general
 terminaba viendo y registrando datos de SIP sin darse cuenta. Ya no hay empresa por defecto:
 
 - `Services/EmpresaRequeridaPageFilter.cs` es un filtro global (registrado en `Program.cs` con los demás filtros globales).
-  Antes de que corra cualquier handler de `/Flota/**`, una sesión sin empresa va a `/Flota/SinEmpresa`, que explica el
-  motivo, y una sin sesión va a `/Login`. Cubre también las pantallas de Flota que se agreguen después.
-- Quedan fuera del filtro `/Flota/SinEmpresa` (el aviso) y `/Flota/Catalogos/Personas/**`, que ya se bloquean solas con
-  su propio mensaje (`PersonaPaginaBase.Entrar`).
+  Antes de que corra cualquier handler de `/Flota/**`, `/Facturacion/**`, `/Catalogos/**`, `/Psicologia/**` o
+  `/Reportes/**` (estas cuatro, desde F1.10b), una sesión sin empresa va a `/SinEmpresa`, que explica el motivo, y una
+  sin sesión va a `/Login`. Cubre también las pantallas que se agreguen después en esas carpetas.
+- Quedan fuera del filtro `/Flota/Catalogos/Personas/**`, que ya se bloquean solas con su propio mensaje
+  (`PersonaPaginaBase.Entrar`), y `/Catalogos/Index` y `/Catalogos/TiposCambio/**`: las tasas oficiales son de la
+  plataforma y su personal las administra sin empresa.
+- `AuthHelper.GetEmpresaId(HttpContext) ?? 0` solo es seguro dentro de esas carpetas: `EmpresaRequeridaTests` falla si
+  una pantalla lo usa fuera de ellas.
 - Segunda barrera: el helper `GetIdEmpresa()` de cada página llama a `AuthHelper.GetEmpresaIdRequerida`, que lanza
   `InvalidOperationException` si la sesión no trae una empresa válida (mayor que 0) en lugar de devolver 1.
-- Para trabajar con la flota hay que entrar con un usuario de una empresa. Las pantallas de otros módulos (Catálogos,
-  Facturación, Personas del sistema) no pasan por este filtro.
+- Para trabajar con un módulo hay que entrar a una empresa (**Cambiar de sitio**). Personas del sistema y las demás
+  pantallas de administración no pasan por este filtro.
+
+### Cambiar la contraseña y cambiar de sitio
+
+- «Cambiar contraseña» está en el menú de usuario. Al guardar por voluntad propia se vuelve al menú principal con el
+  aviso; si el cambio era obligatorio, se pide entrar de nuevo con la clave nueva.
+- `/SeleccionarContexto` está disponible aunque la empresa de la sesión esté suspendida o cancelada
+  (`EstadoDelTenantMiddleware.RutasExentas`): quien tiene otra empresa pasa a ella sin cerrar la sesión.
+- El personal de la plataforma que está dentro de una empresa y abre Soporte llega a `/SeleccionarContexto`: el soporte
+  se da desde «Plataforma».
 
 ---
 
