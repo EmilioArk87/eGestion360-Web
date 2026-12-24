@@ -8,6 +8,8 @@
 --                 modulo.<codigo> por cada fila de dbo.modulos, limite.usuarios y limite.empresas, y le quita el tope a sus limites.
 --              3. Deja a todos los tenants con el plan 'interno' vigente: CIERRA la asignacion vigente de cada uno (vigente_hasta) y abre
 --                 una nueva; el historial queda en saas.tenant_planes. Los tenants que ya estaban en 'interno' no cambian.
+--            Escribe suscriptor por suscriptor, fijando el id_tenant de la sesion: desde el script 052 la base solo acepta escribir en
+--            saas.tenants y saas.tenant_planes con el suscriptor de la fila fijado. Al terminar (o si falla) lo deja como estaba.
 --            No toca modo_suspension ni datos de dbo. Para volver al reparto normal, reasignar los planes a mano (hay una fila cerrada por
 --            cada asignacion anterior) y suspender de nuevo los tenants que correspondan.
 -- Autor    : eGestion360-Web
@@ -28,6 +30,9 @@ SET ANSI_WARNINGS ON;
 DECLARE @ahora DATETIME2 = SYSUTCDATETIME();
 DECLARE @abiertos INT = 0, @derechosNuevos INT = 0, @enlacesNuevos INT = 0, @topesQuitados INT = 0, @cerradas INT = 0, @abiertas INT = 0;
 DECLARE @idPlan INT, @idVersion INT;
+DECLARE @contexto_previo SQL_VARIANT = SESSION_CONTEXT(N'id_tenant'), @t INT;
+DECLARE @tenants TABLE (id_tenant INT NOT NULL PRIMARY KEY);
+INSERT INTO @tenants (id_tenant) SELECT id_tenant FROM saas.tenants;
 DECLARE @hay040 BIT = CASE WHEN OBJECT_ID(N'saas.planes', N'U') IS NOT NULL AND OBJECT_ID(N'saas.plan_versiones', N'U') IS NOT NULL
                             AND OBJECT_ID(N'saas.derechos', N'U') IS NOT NULL AND OBJECT_ID(N'saas.plan_version_derechos', N'U') IS NOT NULL
                             AND OBJECT_ID(N'saas.tenant_planes', N'U') IS NOT NULL THEN 1 ELSE 0 END;
@@ -36,19 +41,27 @@ DECLARE @hay040 BIT = CASE WHEN OBJECT_ID(N'saas.planes', N'U') IS NOT NULL AND 
 BEGIN TRY
     BEGIN TRANSACTION;
 
-    UPDATE saas.tenants
-    SET estado = 'activo',
-        fecha_estado = @ahora,
-        motivo_estado = LEFT(CONCAT(N'emergencia_derechos_abrir.sql (estaba ', estado, N'). Motivo anterior: ', COALESCE(motivo_estado, N'-')), 300),
-        modificado_por = N'emergencia_derechos_abrir',
-        fecha_modificacion = @ahora
-    WHERE estado <> 'activo';
-    SET @abiertos = @@ROWCOUNT;
+    SET @t = (SELECT MIN(id_tenant) FROM @tenants);
+    WHILE @t IS NOT NULL
+    BEGIN
+        EXEC sys.sp_set_session_context @key = N'id_tenant', @value = @t;
+        UPDATE saas.tenants
+        SET estado = 'activo',
+            fecha_estado = @ahora,
+            motivo_estado = LEFT(CONCAT(N'emergencia_derechos_abrir.sql (estaba ', estado, N'). Motivo anterior: ', COALESCE(motivo_estado, N'-')), 300),
+            modificado_por = N'emergencia_derechos_abrir',
+            fecha_modificacion = @ahora
+        WHERE estado <> 'activo' AND id_tenant = @t;
+        SET @abiertos += @@ROWCOUNT;
+        SET @t = (SELECT MIN(id_tenant) FROM @tenants WHERE id_tenant > @t);
+    END
 
     COMMIT TRANSACTION;
+    EXEC sys.sp_set_session_context @key = N'id_tenant', @value = @contexto_previo;
 END TRY
 BEGIN CATCH
     IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
+    EXEC sys.sp_set_session_context @key = N'id_tenant', @value = @contexto_previo;
     THROW;
 END CATCH;
 
@@ -94,21 +107,30 @@ BEGIN
         SET @topesQuitados = @@ROWCOUNT;
 
         -- Cierra (no borra) la asignacion vigente de los tenants que no estan en el plan interno, y abre la nueva.
-        UPDATE saas.tenant_planes
-        SET vigente_hasta = @ahora, modificado_por = N'emergencia_derechos_abrir', fecha_modificacion = @ahora
-        WHERE vigente_hasta IS NULL AND id_plan_version <> @idVersion;
-        SET @cerradas = @@ROWCOUNT;
+        SET @t = (SELECT MIN(id_tenant) FROM @tenants);
+        WHILE @t IS NOT NULL
+        BEGIN
+            EXEC sys.sp_set_session_context @key = N'id_tenant', @value = @t;
 
-        INSERT INTO saas.tenant_planes (id_tenant, id_plan_version, vigente_desde, motivo, creado_por)
-        SELECT t.id_tenant, @idVersion, @ahora, N'emergencia_derechos_abrir.sql', N'emergencia_derechos_abrir'
-        FROM saas.tenants t
-        WHERE NOT EXISTS (SELECT 1 FROM saas.tenant_planes tp WHERE tp.id_tenant = t.id_tenant AND tp.vigente_hasta IS NULL);
-        SET @abiertas = @@ROWCOUNT;
+            UPDATE saas.tenant_planes
+            SET vigente_hasta = @ahora, modificado_por = N'emergencia_derechos_abrir', fecha_modificacion = @ahora
+            WHERE vigente_hasta IS NULL AND id_plan_version <> @idVersion AND id_tenant = @t;
+            SET @cerradas += @@ROWCOUNT;
+
+            INSERT INTO saas.tenant_planes (id_tenant, id_plan_version, vigente_desde, motivo, creado_por)
+            SELECT @t, @idVersion, @ahora, N'emergencia_derechos_abrir.sql', N'emergencia_derechos_abrir'
+            WHERE NOT EXISTS (SELECT 1 FROM saas.tenant_planes tp WHERE tp.id_tenant = @t AND tp.vigente_hasta IS NULL);
+            SET @abiertas += @@ROWCOUNT;
+
+            SET @t = (SELECT MIN(id_tenant) FROM @tenants WHERE id_tenant > @t);
+        END
 
         COMMIT TRANSACTION;
+        EXEC sys.sp_set_session_context @key = N'id_tenant', @value = @contexto_previo;
       END TRY
       BEGIN CATCH
         IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
+        EXEC sys.sp_set_session_context @key = N'id_tenant', @value = @contexto_previo;
         THROW;
       END CATCH;
     END

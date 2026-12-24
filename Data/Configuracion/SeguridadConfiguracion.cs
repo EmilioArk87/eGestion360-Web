@@ -111,25 +111,6 @@ namespace eGestion360Web.Data.Configuracion
         }
     }
 
-    // Clave primaria compuesta (rol, módulo).
-    public sealed class EmpresaRolPermisoConfiguracion : IEntityTypeConfiguration<EmpresaRolPermiso>
-    {
-        public void Configure(EntityTypeBuilder<EmpresaRolPermiso> entity)
-        {
-            entity.HasKey(e => new { e.IdRol, e.IdModulo });
-
-            entity.HasOne(e => e.Rol)
-                  .WithMany(r => r.Permisos)
-                  .HasForeignKey(e => e.IdRol)
-                  .OnDelete(DeleteBehavior.Cascade);
-
-            entity.HasOne(e => e.Modulo)
-                  .WithMany(m => m.RolPermisos)
-                  .HasForeignKey(e => e.IdModulo)
-                  .OnDelete(DeleteBehavior.Cascade);
-        }
-    }
-
     public sealed class PasswordResetCodeConfiguracion : IEntityTypeConfiguration<PasswordResetCode>
     {
         public void Configure(EntityTypeBuilder<PasswordResetCode> entity)

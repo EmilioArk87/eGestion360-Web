@@ -145,7 +145,7 @@ namespace eGestion360Web.Tests.Arquitectura
             {
                 var sql = File.ReadAllText(Path.Combine(Raiz(), "1 - Documetacion", "Operacion", "F1", archivo), Encoding.UTF8);
                 Assert.Contains("OBJECT_ID(N'dbo.nota_detalles', N'U') IS NOT NULL THEN 1 ELSE 0 END) AS con057", sql);
-                var encontradas = Regex.Matches(sql, @"^\s+\((\d+), (?:(?!^\s+\(\d+, )[\s\S])*?(\d+) \* c\.con057 AS NVARCHAR", RegexOptions.Multiline)
+                var encontradas = Regex.Matches(sql, @"^\s+\((\d+), (?:(?!^\s+\(\d+, )[\s\S])*?(\d+) \* c\.con057(?: [+-] (?:\d+ \* )?c\.con05[23])* AS NVARCHAR", RegexOptions.Multiline)
                     .ToDictionary(m => int.Parse(m.Groups[1].Value), m => int.Parse(m.Groups[2].Value));
                 Assert.Equal(filas.OrderBy(f => f.Key), encontradas.OrderBy(f => f.Key));
             }

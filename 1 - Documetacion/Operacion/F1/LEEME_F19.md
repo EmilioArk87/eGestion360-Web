@@ -20,7 +20,7 @@ aislamiento encendida. En producción solo se consultó la auditoría; lo probad
 
 - **Alcance del criterio 6:** `dbo.empresas` se lee desde cualquier contexto y rechaza escrituras ajenas; `dbo.domain_events` y las tablas
   de `saas` con `id_tenant` (suscriptores, planes asignados, membresías, invitaciones y auditoría de plataforma) no tienen política, y las
-  protege la aplicación (la auditoría, además, no se cambia ni se borra). Se dio por cumplido; **esas tablas se revisan en F1.10**.
+  protege la aplicación (la auditoría, además, no se cambia ni se borra). Se dio por cumplido; **esas tablas se revisan en F1.10** (hecho en F1.10c: [`LEEME_F110.md`](LEEME_F110.md)).
 - **Detalles de implementación** de las cuatro entregas ([ADR-032](../../Arquitectura/ADR-032-consola-del-operador.md)): confirmados por
   Emilio ese día, sin cambios.
 - **Pendiente fuera de F1.9:** entrar con la clave correcta y sin ningún acceso no queda en la auditoría de seguridad.

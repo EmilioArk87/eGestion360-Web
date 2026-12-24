@@ -1,5 +1,9 @@
 # Carga de datos — Transportes Garay (Transgar)
 
+> **Histórico.** `00` y `06` usan `dbo.empresa_rol_permisos` y `empresa_roles.es_admin`, que retira el script 053: después de él ya no
+> funcionan, y tampoco la línea que borra `empresa_rol_permisos` en la reversa de abajo. Los permisos de un rol se asignan en la pantalla
+> «Roles y permisos».
+
 Scripts para dar de alta la empresa **Transportes Garay** (nombre comercial **Transgar**,
 código `TRANSGAR`) en el módulo de **Flota**, con los datos del libro
 `T.M. COMB Y MTO (2021-04-14).xlsx` (flota histórica de Transportes Martínez).

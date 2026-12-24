@@ -69,8 +69,7 @@ namespace eGestion360Web.Data
         public DbSet<Modulo> Modulos { get; set; }
         public DbSet<EmpresaModulo> EmpresaModulos { get; set; }
         public DbSet<EmpresaRol> EmpresaRoles { get; set; }
-        public DbSet<EmpresaRolPermiso> EmpresaRolPermisos { get; set; }
-        public DbSet<RolPermiso> RolPermisos { get; set; }   // F1.6a (script 041): reemplaza a EmpresaRolPermisos, que se conserva hasta F1.10
+        public DbSet<RolPermiso> RolPermisos { get; set; }   // F1.6a (script 041)
         public DbSet<Pais> Paises { get; set; }
         public DbSet<Moneda> Monedas { get; set; }
         public DbSet<Vehiculo> Vehiculos { get; set; }

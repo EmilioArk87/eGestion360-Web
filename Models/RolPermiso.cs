@@ -5,9 +5,9 @@ using eGestion360Web.Models.Plataforma;
 namespace eGestion360Web.Models
 {
     /// <summary>
-    /// Un permiso del catálogo que tiene un rol de empresa (paso F1.6a; script 041). Reemplaza a <see cref="EmpresaRolPermiso"/>, que se
-    /// conserva hasta F1.10. Es una tabla de tenant: lleva <c>id_tenant</c> y la política RLS. Un rol nunca recibe permisos de ámbito
-    /// plataforma (la base lo exige).
+    /// Un permiso del catálogo que tiene un rol de empresa (paso F1.6a; script 041). Reemplazó a <c>empresa_rol_permisos</c>, que retira el
+    /// script 053. Es una tabla de tenant: lleva <c>id_tenant</c> y la política RLS. Un rol nunca recibe permisos de ámbito plataforma (la
+    /// base lo exige).
     /// </summary>
     [Table("rol_permisos")]
     public class RolPermiso : ITenantEntity

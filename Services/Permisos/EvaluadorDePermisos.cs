@@ -62,8 +62,8 @@ namespace eGestion360Web.Services.Permisos
     /// <item><description>El <b>operador</b> de la plataforma tiene todos los permisos (como <c>AuthHelper.IsAdmin</c>).</description></item>
     /// <item><description>El <b>administrador de empresa</b> (rol de texto <c>empresa_admin</c>) tiene los permisos de administración de la
     /// empresa y todos los de los módulos que su empresa puede usar (como <c>IsAnyAdmin</c> y <c>PuedeX</c> con <c>HasModulo</c>). Se decide por el
-    /// texto del rol y NO por la casilla <c>es_admin</c> del rol de empresa: en producción los usuarios de un rol <c>es_admin</c> entran como
-    /// <c>empresa_user</c>, y tratarlos como administradores les daría poderes que hoy no tienen.</description></item>
+    /// texto del rol y nunca por el rol de empresa: la casilla <c>es_admin</c> que este tenía no concedía nada y la retira el script
+    /// 053.</description></item>
     /// <item><description>Un <b>usuario con rol</b> tiene los permisos que su rol concede (<c>rol_permisos</c>); los de módulo solo valen si el
     /// módulo está habilitado para su empresa. Un rol desactivado no concede ninguno hasta que se reactive.</description></item>
     /// <item><description>Cualquier otro caso (sin rol, sin tenant) no tiene permisos.</description></item>

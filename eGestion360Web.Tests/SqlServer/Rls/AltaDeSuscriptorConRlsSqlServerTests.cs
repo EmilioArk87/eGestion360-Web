@@ -58,6 +58,50 @@ namespace eGestion360Web.Tests.SqlServer.Rls
         {
             if (Entorno != null) await ServidorSqlDePrueba.BorrarBaseAsync(Entorno.Base);
         }
+
+        /// <summary>Los servicios que intervienen, registrados como en Program.cs y con los interceptores en el mismo orden.</summary>
+        public ServiceProvider Servicios(CorreoEspia? correo = null, bool fallaElUltimoPaso = false)
+        {
+            var servicios = new ServiceCollection();
+            servicios.AddLogging();
+            servicios.AddMemoryCache();
+            servicios.AddSingleton<IHttpContextAccessor>(new HttpContextAccessor());
+            servicios.AddSingleton<IContextoAuditoria>(new ContextoAuditoriaFijo { Usuario = "operador_pruebas", EsOperador = true });
+            servicios.AddScoped<TenantContext>();
+            servicios.AddScoped<ITenantContext>(sp => sp.GetRequiredService<TenantContext>());
+            servicios.AddScoped<IResolvedorDeTenant, ResolvedorDeTenantEf>();
+            servicios.AddScoped<ConstructorDeEventosDeAdministracion>();
+            servicios.AddScoped<AuditoriaCambiosInterceptor>();
+            servicios.AddScoped<TenantAlGuardarInterceptor>();
+            servicios.AddScoped<ContextoDeSesionInterceptor>();
+            servicios.AddScoped(sp => new ApplicationDbContext(
+                new DbContextOptionsBuilder<ApplicationDbContext>().UseSqlServer(Entorno!.Cadena, o => o.CommandTimeout(15))
+                    .AddInterceptors(sp.GetRequiredService<AuditoriaCambiosInterceptor>(), sp.GetRequiredService<TenantAlGuardarInterceptor>(),
+                        sp.GetRequiredService<ContextoDeSesionInterceptor>()).Options,
+                sp.GetRequiredService<ITenantContext>()));
+            servicios.AddScoped<IAuditoriaDeSeguridad, AuditoriaDeSeguridad>();
+            servicios.AddScoped<IValidadorDeIdentidad, ValidadorDeIdentidadInerte>();
+            servicios.AddScoped<ISincronizadorDeCuentas, SincronizadorDeCuentas>();
+            servicios.AddScoped<IDirectorioDeCuentas, DirectorioDeCuentas>();
+            servicios.AddSingleton(Options.Create(new PersonaValidacionOptions()));
+            servicios.AddSingleton(Options.Create(new PlataformaOptions { IdEmpresaPropia = 1 }));
+            servicios.AddSingleton(IdentidadDePrueba.Opciones());
+            servicios.AddSingleton(TimeProvider.System);
+            servicios.AddScoped<IPersonaValidacionService, PersonaValidacionService>();
+            servicios.AddScoped<IUsuarioPersonaService, UsuarioPersonaService>();
+            servicios.AddScoped<IDerechosDeUso, DerechosDeUso>();
+            servicios.AddScoped<IServicioDeInvitaciones>(sp =>
+            {
+                var real = ActivatorUtilities.CreateInstance<ServicioDeInvitaciones>(sp);
+                return fallaElUltimoPaso ? new InvitacionesQueFallan(real) : real;
+            });
+            servicios.AddScoped<IServicioDeSuscriptores, ServicioDeSuscriptores>();
+            servicios.AddScoped<IServicioDeAltaDeSuscriptores, ServicioDeAltaDeSuscriptores>();
+            servicios.AddScoped<IServicioDeAccesos, ServicioDeAccesos>();
+            servicios.AddSingleton<IPasswordService, ClavesRapidas>();
+            servicios.AddSingleton<IEmailService>(correo ?? new CorreoEspia());
+            return servicios.BuildServiceProvider();
+        }
     }
 
     /// <summary>
@@ -74,48 +118,7 @@ namespace eGestion360Web.Tests.SqlServer.Rls
 
         private Entorno Entorno => _bd.Entorno ?? throw new InvalidOperationException("Sin servidor de pruebas.");
 
-        /// <summary>Los servicios que intervienen, registrados como en Program.cs y con los interceptores en el mismo orden.</summary>
-        private ServiceProvider Servicios(CorreoEspia correo, bool fallaElUltimoPaso = false)
-        {
-            var quien = new ContextoAuditoriaFijo { Usuario = "operador_pruebas", EsOperador = true };
-            var servicios = new ServiceCollection();
-            servicios.AddLogging();
-            servicios.AddMemoryCache();
-            servicios.AddSingleton<IHttpContextAccessor>(new HttpContextAccessor());
-            servicios.AddSingleton<IContextoAuditoria>(quien);
-            servicios.AddScoped<TenantContext>();
-            servicios.AddScoped<ITenantContext>(sp => sp.GetRequiredService<TenantContext>());
-            servicios.AddScoped<IResolvedorDeTenant, ResolvedorDeTenantEf>();
-            servicios.AddScoped<ConstructorDeEventosDeAdministracion>();
-            servicios.AddScoped<AuditoriaCambiosInterceptor>();
-            servicios.AddScoped<TenantAlGuardarInterceptor>();
-            servicios.AddScoped<ContextoDeSesionInterceptor>();
-            servicios.AddScoped(sp => new ApplicationDbContext(
-                new DbContextOptionsBuilder<ApplicationDbContext>().UseSqlServer(Entorno.Cadena, o => o.CommandTimeout(15))
-                    .AddInterceptors(sp.GetRequiredService<AuditoriaCambiosInterceptor>(), sp.GetRequiredService<TenantAlGuardarInterceptor>(),
-                        sp.GetRequiredService<ContextoDeSesionInterceptor>()).Options,
-                sp.GetRequiredService<ITenantContext>()));
-            servicios.AddScoped<IAuditoriaDeSeguridad, AuditoriaDeSeguridad>();
-            servicios.AddScoped<IValidadorDeIdentidad, ValidadorDeIdentidadInerte>();
-            servicios.AddScoped<ISincronizadorDeCuentas, SincronizadorDeCuentas>();
-            servicios.AddSingleton(Options.Create(new PersonaValidacionOptions()));
-            servicios.AddSingleton(Options.Create(new PlataformaOptions { IdEmpresaPropia = 1 }));
-            servicios.AddSingleton(IdentidadDePrueba.Opciones());
-            servicios.AddSingleton(TimeProvider.System);
-            servicios.AddScoped<IPersonaValidacionService, PersonaValidacionService>();
-            servicios.AddScoped<IUsuarioPersonaService, UsuarioPersonaService>();
-            servicios.AddScoped<IDerechosDeUso, DerechosDeUso>();
-            servicios.AddScoped<IServicioDeInvitaciones>(sp =>
-            {
-                var real = ActivatorUtilities.CreateInstance<ServicioDeInvitaciones>(sp);
-                return fallaElUltimoPaso ? new InvitacionesQueFallan(real) : real;
-            });
-            servicios.AddScoped<IServicioDeSuscriptores, ServicioDeSuscriptores>();
-            servicios.AddScoped<IServicioDeAltaDeSuscriptores, ServicioDeAltaDeSuscriptores>();
-            servicios.AddSingleton<IPasswordService, ClavesRapidas>();
-            servicios.AddSingleton<IEmailService>(correo);
-            return servicios.BuildServiceProvider();
-        }
+        private ServiceProvider Servicios(CorreoEspia correo, bool fallaElUltimoPaso = false) => _bd.Servicios(correo, fallaElUltimoPaso);
 
         private static readonly QuienOperaUsuarios Operador = new(true, null, "operador_pruebas");
 

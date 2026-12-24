@@ -117,7 +117,7 @@ namespace eGestion360Web.Tests.Services.Plataforma
 
             var roles = db.EmpresaRoles.Where(x => x.IdEmpresa == empresa.IdEmpresa).OrderBy(x => x.Nombre).ToList();
             Assert.Equal(new[] { "Control de Flota - Administrador", "Control de Flota - Consulta" }, roles.Select(x => x.Nombre));
-            Assert.All(roles, x => Assert.Equal((tenant.IdTenant, true, false), (x.IdTenant, x.Activo, x.EsAdmin)));
+            Assert.All(roles, x => Assert.Equal((tenant.IdTenant, true), (x.IdTenant, x.Activo)));
             var permisos = db.RolPermisos.Where(x => x.IdTenant == tenant.IdTenant).ToList();
             Assert.Equal(2, permisos.Count(x => x.IdRol == roles[0].IdRol));
             Assert.Single(permisos, x => x.IdRol == roles[1].IdRol);

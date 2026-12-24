@@ -35,6 +35,5 @@ namespace eGestion360Web.Models
         public bool Activo { get; set; } = true;
 
         public ICollection<EmpresaModulo> EmpresaModulos { get; set; } = new List<EmpresaModulo>();
-        public ICollection<EmpresaRolPermiso> RolPermisos { get; set; } = new List<EmpresaRolPermiso>();
     }
 }

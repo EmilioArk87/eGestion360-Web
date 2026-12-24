@@ -11,7 +11,7 @@
 --              * las 9 plantillas de rol (tres por modulo) y sus permisos (valores sembrados: 102);
 --              * dbo.rol_permisos: sus 5 predicados en seg.pol_tenant (1 filtro y 4 bloqueos, todos con seg.fn_tenant_actual), que ninguna
 --                fila es de ambito plataforma, que una conexion SIN tenant ve 0 filas aunque la tabla tenga filas reales (prueba
---                concluyente de la RLS) y que dbo.empresa_rol_permisos NO se toco;
+--                concluyente de la RLS) y que dbo.empresa_rol_permisos NO se toco (hasta que el 053 la retira);
 --              * que ningun texto de dbo.modulos conserva el dano de tildes (D65).
 --            La migracion fila por fila de los roles (que nadie gane ni pierda permisos) la comprueba el POSTCHECK del script 041, que lee
 --            tenant por tenant; desde una conexion sin tenant esta verificacion solo puede contar filas reales.
@@ -185,7 +185,7 @@ r (orden, comprobacion, esperado, obtenido) AS (
         -- 4xx: permisos de los roles y RLS
         (410, N'Permisos de roles: filas reales de dbo.rol_permisos, al menos las 143 migradas (cada alta suma las suyas; sys.partitions no pasa por la RLS)', N'143 o mas',
               COALESCE(CAST(@rol_filas_reales AS NVARCHAR(400)), N'no existe')),
-        (420, N'dbo.empresa_rol_permisos NO se toco: filas reales (valores sembrados)', N'7', COALESCE(CAST(@legado_reales AS NVARCHAR(400)), N'no existe')),
+        (420, N'dbo.empresa_rol_permisos: sus 7 filas reales (valores sembrados), o ya retirada por el 053', CASE WHEN OBJECT_ID(N'dbo.empresa_rol_permisos', N'U') IS NULL THEN N'no existe' ELSE N'7' END, COALESCE(CAST(@legado_reales AS NVARCHAR(400)), N'no existe')),
         (430, N'Predicados de dbo.rol_permisos en seg.pol_tenant (1 filtro y 4 bloqueos)', N'5', COALESCE(CAST(@pred_rol AS NVARCHAR(400)), N'no existe')),
         (440, N'Predicados de filtro de dbo.rol_permisos', N'1', COALESCE(CAST(@pred_rol_filtro AS NVARCHAR(400)), N'no existe')),
         (450, N'Predicados de dbo.rol_permisos que usan seg.fn_tenant_actual', N'5', COALESCE(CAST(@pred_rol_fn AS NVARCHAR(400)), N'no existe')),

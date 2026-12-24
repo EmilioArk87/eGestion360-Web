@@ -177,6 +177,11 @@ namespace eGestion360Web.Services.Identidad
                 return;
             }
 
+            // La membresía y accesos_empresa son del suscriptor de la empresa: la base solo deja escribirlas con ese tenant fijado (la política
+            // RLS; en saas.membresias, desde el script 052). Se fija aquí, antes de guardar cualquiera de las dos.
+            if (_tenant.IdTenant != idTenant || _tenant.EsPlataforma)
+                _tenant.Fijar(idTenant, user.EmpresaId);
+
             var membresia = await _db.Membresias.FirstOrDefaultAsync(m => m.IdCuenta == cuenta.IdCuenta && m.IdTenant == idTenant, ct);
             if (membresia == null)
             {
@@ -198,10 +203,6 @@ namespace eGestion360Web.Services.Identidad
                 membresia.FechaModificacion = ahora;
             }
             await _db.SaveChangesAsync(ct);
-
-            // accesos_empresa es de tenant: la política RLS solo deja escribirla con el tenant de la fila fijado.
-            if (_tenant.IdTenant != idTenant || _tenant.EsPlataforma)
-                _tenant.Fijar(idTenant, user.EmpresaId);
 
             var rolLegado = user.Role is AuthHelper.AdminRole or AuthHelper.EmpresaAdminRole ? AuthHelper.EmpresaAdminRole : AuthHelper.EmpresaUserRole;
             var accesos = await _db.AccesosEmpresa.Where(a => a.IdMembresia == membresia.IdMembresia).ToListAsync(ct);

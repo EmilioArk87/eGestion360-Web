@@ -68,3 +68,57 @@ Al armar la política sobre las 60 tablas reales aparecieron tres puntos que el 
   puede mover una fila a otro tenant ni cambiar el contexto de la sesión.
 - Ensayo sobre la copia de eBD_SPD (LocalDB): política apagada sin efecto, encendida aísla las 37 tablas, apagado de emergencia,
   reaplicar, ROLLBACK y los cortes de los PRECHECK; los planes de las consultas comunes se comparan con y sin política (D37).
+
+## Anexo: el plano de control también bloquea escrituras (D90, F1.10c)
+
+- **Estado:** Aceptada por Emilio en el plan de cierre de la Fase 1; preparada el 2026-12-24 (script 052)
+
+| # | Decisión | Detalle |
+|---|----------|---------|
+| D90 | `saas.tenants`, `saas.tenant_planes`, `saas.membresias` y `saas.invitaciones` quedan con **lectura abierta** y escritura aislada por suscriptor | El mismo trato que D35 dio a `dbo.empresas`: los 4 bloqueos y ningún filtro. El inicio de sesión, el middleware y la consola leen estas tablas antes de saber de qué suscriptor se trata; escribir solo se acepta en las filas del suscriptor que la conexión tiene fijado. |
+
+**La fila de un suscriptor nuevo** nace antes de que exista su `id_tenant`, así que no puede estar ya en la sesión. El bloqueo
+`AFTER INSERT` de `saas.tenants` usa por eso una función propia, `seg.fn_tenant_nuevo`: acepta la fila si la conexión todavía no trabaja
+para ningún suscriptor (es la del alta) y la rechaza si ya trabaja para uno. Los otros 15 bloqueos usan `seg.fn_tenant_actual`.
+
+| Predicados de `seg.pol_tenant` | Total |
+|---|---|
+| Antes de F1.10c | 329 |
+| Después del 052 (+16) | 345 |
+| Después del 053 (−5, los de `dbo.empresa_rol_permisos`, que se retira) | 340 |
+
+**Regla para el código nuevo.** Quien escriba en una de esas tablas fija antes el suscriptor (`TenantContext.Fijar`), sin una transacción
+abierta (ADR-024). Una tabla nueva de `saas` con `id_tenant` obligatorio nace con estos 4 bloqueos: `RlsDeTablasPosterioresTests` falla si no.
+
+**Cómo escribe hoy cada flujo**
+
+| Flujo | Contexto al escribir |
+|---|---|
+| Alta de un suscriptor | La fila de `tenants`, sin suscriptor fijado; el plan, la membresía y la invitación, ya con el nuevo fijado |
+| Suspender, reactivar, cancelar y cambiar de plan (consola) | El suscriptor elegido |
+| Dar, suspender y recuperar accesos (consola) | El suscriptor elegido |
+| Invitar, reenviar y anular | El de la sesión o el de soporte |
+| Aceptar una invitación, sin haber entrado | El de la invitación, después de validar el enlace |
+| Crear o editar un usuario | El de la empresa del usuario. Ajustado en F1.10c: se fija antes de guardar la membresía |
+
+**Fuera de D90, sin cambios.** `dbo.domain_events` sigue sin política (D20 y D36: la atiende el despachador, que fija el contexto de cada
+evento). `saas.auditoria_plataforma` tampoco la lleva: su `id_tenant` es opcional y el script 045 ya impide modificar o borrar sus filas
+(ADR-030). El resto de las tablas de `saas` no pertenece a un suscriptor.
+
+**Alternativas**
+
+| Alternativa | Por qué no |
+|---|---|
+| Filtrar también la lectura | El inicio de sesión lee las cuatro antes de tener suscriptor; habría que resolverlo con procedimientos propios, como ya se descartó en D35 |
+| Exigir el ámbito `plataforma` para crear un suscriptor | El alta abre su conexión sin suscriptor y sin ámbito de plataforma (F1.9b), para no tener más alcance del necesario mientras nace la fila; pedir la plataforma desharía ese diseño |
+| No poner bloqueo al insertar en `tenants` | Sería la única escritura de las cuatro tablas que la base no comprueba |
+
+**Consecuencias**
+
+- Quien escriba a mano en esas tablas fija antes el suscriptor con `sp_set_session_context`; si no, la base responde con el error 33504 y no
+  cambia nada. `emergencia_derechos_abrir.sql` ya lo hace.
+- El 052 funciona con el código publicado antes y después de F1.10c, y su bloque ROLLBACK quita solo estos 16 bloqueos.
+
+**Cómo se verifica.** `ScriptsPlanoDeControlTests` (los scripts), `PlanoDeControlConRlsSqlServerTests` (cada flujo con la política encendida
+y el rechazo en el suscriptor ajeno), `ScriptsDeF110SqlServerTests` (el 052 real, su reversa y las negativas del 053) y, sobre la base ya
+cambiada, `verificar_despues_f110.sql`.

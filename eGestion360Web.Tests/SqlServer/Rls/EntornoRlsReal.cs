@@ -24,6 +24,7 @@ namespace eGestion360Web.Tests.SqlServer.Rls
 CREATE TABLE dbo.ingresos_operativos (id INT IDENTITY PRIMARY KEY, id_empresa INT NOT NULL, id_tenant INT NOT NULL);
 CREATE TABLE dbo.precios_combustible (id INT IDENTITY PRIMARY KEY, id_empresa INT NOT NULL, id_tenant INT NOT NULL);
 CREATE TABLE dbo.sen_boletines (id INT IDENTITY PRIMARY KEY, id_empresa INT NOT NULL, id_tenant INT NULL);
+CREATE TABLE dbo.empresa_rol_permisos (id INT IDENTITY PRIMARY KEY, id_rol INT NOT NULL, id_tenant INT NOT NULL);
 GO";
 
         internal static string LeerScript(string nombre) => File.ReadAllText(Path.Combine(CarpetaDeScripts(), nombre));
@@ -37,8 +38,8 @@ GO";
         }
 
         /// <summary>
-        /// Las sentencias con las que los scripts numerados desde el 038 agregan sus tablas a <c>seg.pol_tenant</c>, tomadas de su texto
-        /// y en orden. Así la base de pruebas tiene la misma política que producción sin repetirla aquí, y un script nuevo entra solo.
+        /// Las sentencias con las que los scripts numerados desde el 038 agregan sus tablas a <c>seg.pol_tenant</c>, y las funciones de
+        /// <c>seg</c> que crean para eso, tomadas de su texto y en orden. Así la base de pruebas tiene la misma política que producción sin repetirla aquí, y un script nuevo entra solo.
         /// Se ejecutan sobre las tablas que crea EF: los scripts completos exigen el esquema real (restricciones, disparadores, datos).
         /// </summary>
         internal static IReadOnlyList<string> AltasEnLaPoliticaPosterioresAF1()
@@ -46,8 +47,9 @@ GO";
                 .Select(ruta => (Ruta: ruta, Numero: Regex.Match(Path.GetFileName(ruta), @"^(\d{3})_")))
                 .Where(s => s.Numero.Success && int.Parse(s.Numero.Groups[1].Value) >= 38)
                 .OrderBy(s => s.Numero.Groups[1].Value, StringComparer.Ordinal)
-                .SelectMany(s => Regex.Matches(File.ReadAllText(s.Ruta), @"N'(ALTER SECURITY POLICY seg\.pol_tenant\s+ADD [^']+)'"))
-                .Select(m => m.Groups[1].Value)
+                .SelectMany(s => Regex.Matches(File.ReadAllText(s.Ruta),
+                    @"N'((?:ALTER SECURITY POLICY seg\.pol_tenant\s+ADD |CREATE FUNCTION seg\.)(?:[^']|'')+)'"))
+                .Select(m => m.Groups[1].Value.Replace("''", "'"))
                 .ToList();
 
         /// <summary>Corre un lote con el contexto de sesión fijado como lo hará la aplicación (de solo lectura).</summary>
@@ -165,7 +167,8 @@ EXEC (@s);";
         internal const string FilasFueraDeEf = @"
 INSERT INTO dbo.ingresos_operativos (id_empresa, id_tenant) VALUES (1, 1), (4, 2);
 INSERT INTO dbo.precios_combustible (id_empresa, id_tenant) VALUES (1, 1), (4, 2);
-INSERT INTO dbo.sen_boletines (id_empresa, id_tenant) VALUES (1, 1), (4, 2), (1, NULL);";
+INSERT INTO dbo.sen_boletines (id_empresa, id_tenant) VALUES (1, 1), (4, 2), (1, NULL);
+INSERT INTO dbo.empresa_rol_permisos (id_rol, id_tenant) VALUES (1, 1), (2, 2);";
 
         /// <summary>Dos filas, una por tenant; en las tablas mixtas, además una global (sin tenant).</summary>
         internal static async Task InsertarFilasAsync(ApplicationDbContext db, Microsoft.EntityFrameworkCore.Metadata.IEntityType entidad, bool mixta)

@@ -28,16 +28,11 @@ namespace eGestion360Web.Models
         [Column("descripcion")]
         public string? Descripcion { get; set; }
 
-        [Display(Name = "Admin de empresa")]
-        [Column("es_admin")]
-        public bool EsAdmin { get; set; }
-
         [Display(Name = "Activo")]
         [Column("activo")]
         public bool Activo { get; set; } = true;
 
         public Empresa Empresa { get; set; } = null!;
-        public ICollection<EmpresaRolPermiso> Permisos { get; set; } = new List<EmpresaRolPermiso>();
         public ICollection<User> Usuarios { get; set; } = new List<User>();
     }
 }

@@ -18,7 +18,7 @@ namespace eGestion360Web.Services.Permisos
             .OrderBy(a => PermisosDeRol.PosicionDeAccion(a)).ThenBy(a => a, StringComparer.Ordinal).ToList();
     }
 
-    public sealed record PermisosDelRol(int IdRol, int IdEmpresa, int IdTenant, string NombreRol, bool MarcaEsAdmin, IReadOnlyList<GrupoParaMarcar> Grupos);
+    public sealed record PermisosDelRol(int IdRol, int IdEmpresa, int IdTenant, string NombreRol, IReadOnlyList<GrupoParaMarcar> Grupos);
 
     public sealed record ResultadoDeGuardado(int Agregados, int Quitados, int Ignorados)
     {
@@ -135,7 +135,7 @@ namespace eGestion360Web.Services.Permisos
                 if (Armar(m.Codigo, m.Nombre, m.Descripcion, m.Icono, false, permisos.Where(p => p.Ambito == AmbitoDePermiso.Modulo && p.Modulo == m.Codigo)) is { } grupo)
                     grupos.Add(grupo);
 
-            return new PermisosDelRol(rol.IdRol, rol.IdEmpresa, rol.IdTenant, rol.Nombre, rol.EsAdmin, grupos);
+            return new PermisosDelRol(rol.IdRol, rol.IdEmpresa, rol.IdTenant, rol.Nombre, grupos);
         }
 
         public async Task<ResultadoDeGuardado?> GuardarAsync(int idRol, IEnumerable<string> codigosMarcados, string usuario, CancellationToken ct = default)

@@ -34,4 +34,7 @@
 
 ## Cómo se verifica
 
-- Ninguna tabla de `saas` tiene política de RLS de tenant; toda tabla de tenant en `dbo` sí la tiene (F1).
+- Ninguna tabla de `saas` **filtra** por tenant (se leen antes de saber de qué tenant se trata); toda tabla de tenant en `dbo` sí.
+- **Desde F1.10c** (script 052, [ADR-023](ADR-023-politica-rls-por-tenant.md), D90) cuatro tablas de `saas` que se escriben trabajando para
+  un suscriptor (`tenants`, `tenant_planes`, `membresias` e `invitaciones`) llevan bloqueo de escritura, como `dbo.empresas`. El resto de
+  `saas` sigue sin política.

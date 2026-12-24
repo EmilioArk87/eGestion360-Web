@@ -16,7 +16,8 @@ namespace eGestion360Web.Tests.Arquitectura
         /// <summary>Catálogo de referencia igual para todos los tenants: sin <c>id_tenant</c> y sin RLS.</summary>
         Global,
 
-        /// <summary>Plano de control, identidad global o configuración de la plataforma: sin <c>id_tenant</c> y sin RLS.</summary>
+        /// <summary>Plano de control, identidad global o configuración de la plataforma: sin <c>id_tenant</c> de aislamiento y sin filtro
+        /// de lectura. Las de <see cref="ClasificacionDeTablas.ConBloqueosSinFiltro"/> sí llevan bloqueos de escritura.</summary>
         Plataforma,
 
         /// <summary>Tabla que el código no usa (gemela o respaldo): el script 023 la retira, o se conserva hasta F1.</summary>
@@ -58,7 +59,8 @@ namespace eGestion360Web.Tests.Arquitectura
             new("empresas", T, true, true, "Entidad legal dentro del tenant (ADR-002)."),
             new("empresa_modulos", T, true, true, "Módulos activados por empresa, debajo de los derechos del plan."),
             new("empresa_roles", T, true, true, "Roles del tenant (ADR-003)."),
-            new("empresa_rol_permisos", T, true, true, "Detalle de los roles; hoy no lleva ni id_empresa."),
+            new("empresa_rol_permisos", T, false, true,
+                "Las cuatro casillas por módulo de antes de F1.6; las reemplazó rol_permisos (041). El código ya no la usa (F1.10c) y el script 053 la retira."),
             new("personas", T, true, true, "Persona maestra por tenant (ADR-004)."),
             new("persona_documentos", T, true, true, "Documentos de la persona; la unicidad pasa a ser por tenant."),
             new("persona_empresa", T, true, true, "Vínculos de la persona con las empresas del mismo tenant."),
@@ -121,13 +123,13 @@ namespace eGestion360Web.Tests.Arquitectura
             new("modulos", G, true, true, "Catálogo de módulos; en F1 se integra al catálogo de derechos de uso."),
 
             // ── Plataforma ───────────────────────────────────────────────────────────────────────────────────────
-            new("tenants", P, true, false, "La cuenta comercial (esquema saas, script 025, F1.1): define el tenant, así que no lleva id_tenant ni RLS. Existe desde el script 025."),
+            new("tenants", P, true, false, "La cuenta comercial (esquema saas, script 025, F1.1): define el tenant, así que su id_tenant es la clave. Existe desde el script 025; desde el 052 lleva 4 bloqueos de escritura, sin filtro (D90)."),
             new("planes", P, true, false, "Catálogo de planes (esquema saas, script 040, F1.7): plano de control, sin RLS (ADR-013). El código de la aplicación nunca nombra un plan: pregunta por derechos.", "040"),
             new("plan_versiones", P, true, false, "Versiones de cada plan, con vigencia (esquema saas, script 040, F1.7): plano de control, sin RLS.", "040"),
             new("derechos", P, true, false, "Catálogo de derechos de uso: modulo.*, caracteristica.* y limite.* (esquema saas, script 040, F1.7): plano de control, sin RLS.", "040"),
             new("plan_version_derechos", P, true, false, "Derechos de cada versión de plan, con el tope de los límites (esquema saas, script 040, F1.7): plano de control, sin RLS.", "040"),
             new("tenant_planes", P, true, false,
-                "Plan vigente de cada tenant y su historial (esquema saas, script 040, F1.7): su id_tenant apunta a saas.tenants para saber de quién es la fila, no para filtrarla; plano de control, sin RLS.", "040"),
+                "Plan vigente de cada tenant y su historial (esquema saas, script 040, F1.7): su id_tenant apunta a saas.tenants para saber de quién es la fila, no para filtrarla; plano de control. Desde el 052 lleva 4 bloqueos de escritura, sin filtro (D90).", "040"),
             new("Users", P, true, true, "Pasa a ser la cuenta de acceso global (ADR-003); empresa y rol se mueven a membresías y accesos por empresa, que serán tablas de tenant."),
             new("PasswordResetCodes", P, true, true, "Identidad: códigos de la cuenta global."),
             new("EmailConfigurations", P, true, true, "Correo de notificaciones de la plataforma."),
@@ -142,17 +144,17 @@ namespace eGestion360Web.Tests.Arquitectura
                 "(1 filtro y 4 bloqueos).", "038"),
             new("cuentas", P, true, false, "Cuenta de acceso global, una por ser humano (ADR-003, D19); sin id_tenant ni RLS: se lee antes de conocer el tenant.", "038"),
             new("cuenta_alias", P, true, false, "Nombres de usuario de transición y correos secundarios de la cuenta (D44/D45).", "038"),
-            new("membresias", P, true, false, "Cuenta ↔ tenant con estado y persona del tenant; lleva id_tenant como referencia, pero es plano de control: sin RLS.", "038"),
+            new("membresias", P, true, false, "Cuenta ↔ tenant con estado y persona del tenant; lleva id_tenant como referencia, pero es plano de control. Desde el 052 lleva 4 bloqueos de escritura, sin filtro (D90).", "038"),
             new("cuenta_intentos", P, true, false, "Intentos fallidos y bloqueo temporal de la cuenta (ADR-008).", "038"),
             new("cuenta_mfa", P, true, false, "Secreto TOTP protegido por la aplicación (D22).", "038"),
             new("cuenta_mfa_recuperacion", P, true, false, "Hash de los códigos de recuperación de MFA.", "038"),
-            new("invitaciones", P, true, false, "Invitaciones a un tenant; solo el hash del token. Lleva id_tenant como referencia, sin RLS.", "038"),
+            new("invitaciones", P, true, false, "Invitaciones a un tenant; solo el hash del token. Lleva id_tenant como referencia. Desde el 052 lleva 4 bloqueos de escritura, sin filtro (D90).", "038"),
             new("llaves_proteccion_datos", P, true, false, "Almacén de llaves de ASP.NET Core Data Protection (ADR-008, D19).", "038"),
 
             // ── Permisos por acción (F1.6a, script 041): posteriores a la salida de F1 ───────────────────────────────
             new("rol_permisos", T, true, false,
                 "Permisos del catálogo que tiene cada rol de empresa (ADR-029): tabla de TENANT con RLS; entra a seg.pol_tenant en el script 041 con las mismas " +
-                "funciones (1 filtro y 4 bloqueos). Reemplaza a empresa_rol_permisos, que se conserva hasta F1.10.", "041"),
+                "funciones (1 filtro y 4 bloqueos). Reemplaza a empresa_rol_permisos, que retira el script 053 (F1.10c).", "041"),
             new("permisos", P, true, false, "Catálogo de permisos modulo.recurso.accion (esquema saas, script 041, F1.6a): plano de control, sin RLS (ADR-013).", "041"),
             new("roles_plantilla", P, true, false, "Roles de partida para tenants nuevos, tres por módulo (esquema saas, script 041, D64): plano de control, sin RLS.", "041"),
             new("roles_plantilla_permisos", P, true, false, "Permisos de cada rol plantilla, del mismo módulo que la plantilla (esquema saas, script 041): plano de control, sin RLS.", "041"),
@@ -217,13 +219,13 @@ namespace eGestion360Web.Tests.Arquitectura
                 "A qué facturas se aplicó el saldo a favor que dejó una nota de crédito: tabla de TENANT con RLS (script 057).", "057"),
 
             // ── Legado: no las usa el código (paso F0.7, script 023) ──────────────────────────────────────────────
-            new("usuarios", L, false, true, "Gemela vieja de Users; 0 filas. El script 023 la mueve al esquema retirado."),
-            new("usuarios_empresas", L, false, true, "Detalle de la gemela vieja de Users; 0 filas. El script 023 la mueve al esquema retirado."),
-            new("paises", L, false, true, "Gemela vieja de catalogo_paises. El script 023 la mueve al esquema retirado."),
+            new("usuarios", L, false, true, "Gemela vieja de Users; 0 filas. El script 023 la mueve al esquema retirado y el 053 la borra."),
+            new("usuarios_empresas", L, false, true, "Detalle de la gemela vieja de Users; 0 filas. El script 023 la mueve al esquema retirado y el 053 la borra."),
+            new("paises", L, false, true, "Gemela vieja de catalogo_paises. El script 023 la mueve al esquema retirado y el 053 la borra."),
             new("EmailConfiguration", L, false, true,
-                "Gemela de EmailConfigurations que solo escribían 5 procedimientos y la página /ConfigurarHostinger. El script 023 la mueve, con sus procedimientos, al esquema retirado."),
+                "Gemela de EmailConfigurations que solo escribían 5 procedimientos y la página /ConfigurarHostinger. El script 023 la mueve, con sus procedimientos, al esquema retirado; el 053 los borra."),
             new("respaldo_personas_018", L, false, true, "Copia de la migración 018, con datos personales. El script 023 la borra."),
-            new("respaldo_personas_019", L, false, true, "Copia de la migración 019 para su reversa, con datos personales. Se conserva hasta F1."),
+            new("respaldo_personas_019", L, false, true, "Copia de la migración 019 para su reversa, con datos personales. El script 053 la borra."),
         };
 
         /// <summary>
@@ -244,6 +246,13 @@ namespace eGestion360Web.Tests.Arquitectura
 
         /// <summary>Las tablas que crea un script posterior a la salida de F1 (038 en adelante), con su <c>CreadaPorScript</c>.</summary>
         public static IEnumerable<TablaClasificada> PosterioresASalidaDeF1 => Todas.Where(t => t.CreadaPorScript != null);
+
+        /// <summary>
+        /// Las tablas del plano de control que se escriben trabajando para un suscriptor: 4 bloqueos y ningún filtro en <c>seg.pol_tenant</c>
+        /// (script 052, D90), como <c>dbo.empresas</c>. La base solo acepta escribir en las filas del suscriptor de la sesión; leerlas sigue
+        /// abierto porque el inicio de sesión las necesita antes de conocer al suscriptor.
+        /// </summary>
+        public static readonly IReadOnlyList<string> ConBloqueosSinFiltro = new[] { "invitaciones", "membresias", "tenant_planes", "tenants" };
 
         public static bool LlevaIdTenant(CategoriaTabla categoria)
             => categoria is CategoriaTabla.Tenant or CategoriaTabla.Mixta or CategoriaTabla.Infraestructura;

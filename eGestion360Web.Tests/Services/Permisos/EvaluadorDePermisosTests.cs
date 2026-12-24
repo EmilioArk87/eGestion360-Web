@@ -50,7 +50,7 @@ namespace eGestion360Web.Tests.Services.Permisos
             db.SaveChanges();
         }
 
-        /// <summary>Un rol de empresa con las casillas de antes en <c>empresa_rol_permisos</c> y, migradas con la regla del script 041, en <c>rol_permisos</c>.</summary>
+        /// <summary>Un rol de empresa con las casillas de antes de F1.6 (ver, crear, editar, eliminar por módulo) migradas con la regla del script 041 a <c>rol_permisos</c>.</summary>
         private int NuevoRol(int idEmpresa, string nombre, params (string Modulo, bool Ver, bool Crear, bool Editar, bool Eliminar)[] casillas)
         {
             using var db = _base.Crear();
@@ -61,12 +61,6 @@ namespace eGestion360Web.Tests.Services.Permisos
 
             foreach (var (modulo, ver, crear, editar, eliminar) in casillas)
             {
-                db.EmpresaRolPermisos.Add(new EmpresaRolPermiso
-                {
-                    IdRol = rol.IdRol, IdTenant = idTenant, IdModulo = db.Modulos.Single(m => m.Codigo == modulo).IdModulo,
-                    PuedeVer = ver, PuedeCrear = crear, PuedeEditar = editar, PuedeEliminar = eliminar
-                });
-
                 var concedidas = new List<string>();
                 if (ver) concedidas.Add(CasillaLegada.Ver);
                 if (crear) concedidas.Add(CasillaLegada.Crear);

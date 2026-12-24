@@ -125,6 +125,24 @@ namespace eGestion360Web.Tests.Paginas
         }
 
         [Fact]
+        public async Task Un_evento_guardado_con_un_campo_que_ya_no_existe_se_sigue_mostrando_tal_como_se_guardo()
+        {
+            // Hasta F1.10c, crear o editar un rol guardaba «esAdmin». La columna se retiró, pero el historial no se reescribe.
+            const string deAntes = "{\"rol\":\"Administrador\",\"despues\":{\"nombre\":\"Administrador\",\"activo\":true,\"esAdmin\":true}}";
+            using (var db = _bd.Crear())
+            {
+                db.AuditoriaSeguridad.Add(Fila<AuditoriaSeguridad>(Jueves, TiposDeEvento.RolCreado, "admin_a", detalle: deAntes, aplicar: e => e.IdTenant = DatosBase.TenantA));
+                db.SaveChanges();
+            }
+            await using var contexto = _bd.CrearComo(DatosBase.TenantA);
+            var pagina = PaginaDelTenant(contexto, DatosBase.TenantA);
+
+            Assert.IsType<PageResult>(await pagina.OnGetAsync(CancellationToken.None));
+
+            Assert.Equal(deAntes, Assert.Single(pagina.Resultados.Filas).Detalle);
+        }
+
+        [Fact]
         public async Task Sin_tenant_no_muestra_nada_ni_exporta()
         {
             Sembrar();

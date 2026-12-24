@@ -18,7 +18,7 @@ namespace eGestion360Web.Services.Permisos
         public static readonly IReadOnlyList<string> Todos = new[] { Plataforma, Empresa, Modulo };
     }
 
-    /// <summary>Las cuatro casillas por módulo que existían antes de F1.6 (<c>empresa_rol_permisos</c>).</summary>
+    /// <summary>Las cuatro casillas por módulo que existían antes de F1.6 (la tabla <c>empresa_rol_permisos</c>, que retira el script 053).</summary>
     public static class CasillaLegada
     {
         public const string Ver = "ver";

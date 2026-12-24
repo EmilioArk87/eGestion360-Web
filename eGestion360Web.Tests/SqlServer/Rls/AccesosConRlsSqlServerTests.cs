@@ -1,12 +1,8 @@
-using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Options;
 using eGestion360Web.Data;
 using eGestion360Web.Models.Plataforma;
 using eGestion360Web.Services;
-using eGestion360Web.Services.Auditoria;
-using eGestion360Web.Services.Derechos;
 using eGestion360Web.Services.Identidad;
 using eGestion360Web.Services.Personas;
 using eGestion360Web.Services.Plataforma;
@@ -32,45 +28,7 @@ namespace eGestion360Web.Tests.SqlServer.Rls
 
         private static readonly QuienOperaUsuarios Operador = new(true, null, "operador_pruebas");
 
-        /// <summary>Los servicios que intervienen, registrados como en Program.cs y con los interceptores en el mismo orden.</summary>
-        private ServiceProvider Servicios()
-        {
-            var servicios = new ServiceCollection();
-            servicios.AddLogging();
-            servicios.AddMemoryCache();
-            servicios.AddSingleton<IHttpContextAccessor>(new HttpContextAccessor());
-            servicios.AddSingleton<IContextoAuditoria>(new ContextoAuditoriaFijo { Usuario = "operador_pruebas", EsOperador = true });
-            servicios.AddScoped<TenantContext>();
-            servicios.AddScoped<ITenantContext>(sp => sp.GetRequiredService<TenantContext>());
-            servicios.AddScoped<IResolvedorDeTenant, ResolvedorDeTenantEf>();
-            servicios.AddScoped<ConstructorDeEventosDeAdministracion>();
-            servicios.AddScoped<AuditoriaCambiosInterceptor>();
-            servicios.AddScoped<TenantAlGuardarInterceptor>();
-            servicios.AddScoped<ContextoDeSesionInterceptor>();
-            servicios.AddScoped(sp => new ApplicationDbContext(
-                new DbContextOptionsBuilder<ApplicationDbContext>().UseSqlServer(Entorno.Cadena, o => o.CommandTimeout(15))
-                    .AddInterceptors(sp.GetRequiredService<AuditoriaCambiosInterceptor>(), sp.GetRequiredService<TenantAlGuardarInterceptor>(),
-                        sp.GetRequiredService<ContextoDeSesionInterceptor>()).Options,
-                sp.GetRequiredService<ITenantContext>()));
-            servicios.AddScoped<IAuditoriaDeSeguridad, AuditoriaDeSeguridad>();
-            servicios.AddScoped<IValidadorDeIdentidad, ValidadorDeIdentidadInerte>();
-            servicios.AddScoped<ISincronizadorDeCuentas, SincronizadorDeCuentas>();
-            servicios.AddScoped<IDirectorioDeCuentas, DirectorioDeCuentas>();
-            servicios.AddSingleton(Options.Create(new PersonaValidacionOptions()));
-            servicios.AddSingleton(Options.Create(new PlataformaOptions { IdEmpresaPropia = 1 }));
-            servicios.AddSingleton(IdentidadDePrueba.Opciones());
-            servicios.AddSingleton(TimeProvider.System);
-            servicios.AddScoped<IPersonaValidacionService, PersonaValidacionService>();
-            servicios.AddScoped<IUsuarioPersonaService, UsuarioPersonaService>();
-            servicios.AddScoped<IDerechosDeUso, DerechosDeUso>();
-            servicios.AddScoped<IServicioDeInvitaciones, ServicioDeInvitaciones>();
-            servicios.AddScoped<IServicioDeSuscriptores, ServicioDeSuscriptores>();
-            servicios.AddScoped<IServicioDeAltaDeSuscriptores, ServicioDeAltaDeSuscriptores>();
-            servicios.AddScoped<IServicioDeAccesos, ServicioDeAccesos>();
-            servicios.AddSingleton<IPasswordService, ClavesRapidas>();
-            servicios.AddSingleton<IEmailService>(new CorreoEspia());
-            return servicios.BuildServiceProvider();
-        }
+        private ServiceProvider Servicios() => _bd.Servicios();
 
         /// <summary>Una petición de la consola: en ámbito de plataforma, y al terminar sigue ahí.</summary>
         private static async Task<T> EnLaConsola<T>(ServiceProvider servicios, Func<IServiceProvider, Task<T>> accion)

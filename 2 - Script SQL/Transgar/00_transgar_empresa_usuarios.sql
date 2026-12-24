@@ -1,4 +1,9 @@
-﻿-- =============================================================================
+﻿-- AVISO (F1.10c, 2026-12-24): ESQUEMA ANTERIOR A LA 053
+-- Este script usa dbo.empresa_rol_permisos o dbo.empresa_roles.es_admin. El script 053_retirar_legado.sql las retira:
+-- DESPUES DE LA 053 ESTE SCRIPT YA NO FUNCIONA. Es historico; no lo ejecute contra una BD con la 053.
+-- Ver "Scripts que asumen el esquema anterior a la 053" en 1 - Documetacion/INDICE_SCRIPTS_SQL.md.
+-- ----------------------------------------------------------------------------------------
+-- =============================================================================
 -- Transportes Garay (Transgar) - 00: Empresa, módulos, roles y usuarios
 -- Emula la configuración de la empresa Demo (Compañía para demostración, id=2).
 -- Idempotente: puede ejecutarse varias veces sin duplicar.

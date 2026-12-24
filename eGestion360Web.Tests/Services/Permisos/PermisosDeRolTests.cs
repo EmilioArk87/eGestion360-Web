@@ -230,24 +230,5 @@ namespace eGestion360Web.Tests.Services.Permisos
             Assert.Null(await Servicio(db).ObtenerAsync(987654));
             Assert.Null(await Servicio(db).GuardarAsync(987654, new[] { "flota.vehiculos.ver" }, "emilio"));
         }
-
-        [Fact]
-        public async Task La_marca_es_admin_del_rol_se_informa_pero_no_cambia_lo_que_se_ofrece()
-        {
-            int rol;
-            using (var db = _base.Crear())
-            {
-                var nuevo = new EmpresaRol { IdEmpresa = DatosBase.EmpresaA, IdTenant = DatosBase.TenantA, Nombre = "Administrador", EsAdmin = true, Activo = true };
-                db.EmpresaRoles.Add(nuevo);
-                db.SaveChanges();
-                rol = nuevo.IdRol;
-            }
-            await using var contexto = _base.CrearComo(DatosBase.TenantA);
-
-            var datos = await Servicio(contexto).ObtenerAsync(rol);
-
-            Assert.True(datos!.MarcaEsAdmin);
-            Assert.Equal(3, datos.Grupos.Count);
-        }
     }
 }

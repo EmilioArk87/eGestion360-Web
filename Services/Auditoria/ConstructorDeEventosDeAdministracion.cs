@@ -209,7 +209,6 @@ namespace eGestion360Web.Services.Auditoria
         private static readonly Dictionary<string, string> CamposDeRol = new()
         {
             [nameof(EmpresaRol.Nombre)] = "nombreDelRol",
-            [nameof(EmpresaRol.EsAdmin)] = "esAdmin",
             [nameof(EmpresaRol.Activo)] = "activo",
         };
 
@@ -221,7 +220,7 @@ namespace eGestion360Web.Services.Auditoria
             {
                 case Operacion.Alta:
                     return Crear(TiposDeEvento.RolCreado, "rol", r.IdRol.ToString(), idTenant, r.IdEmpresa,
-                        new Dictionary<string, object?> { ["nombre"] = r.Nombre, ["esAdmin"] = r.EsAdmin, ["activo"] = r.Activo });
+                        new Dictionary<string, object?> { ["nombre"] = r.Nombre, ["activo"] = r.Activo });
 
                 case Operacion.Baja:
                     return Crear(TiposDeEvento.RolEliminado, "rol", r.IdRol.ToString(), idTenant, r.IdEmpresa, new Dictionary<string, object?> { ["nombre"] = r.Nombre });

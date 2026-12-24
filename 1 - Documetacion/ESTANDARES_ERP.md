@@ -112,6 +112,11 @@ Modelo actual: **single-DB / shared-schema**, discriminado por columna:
   política. El tenant sale de `SESSION_CONTEXT('id_tenant')` y el ámbito de `SESSION_CONTEXT('ambito')`, fijados de solo lectura al abrir
   la conexión (F1.4b). Una tabla de tenant nueva debe entrar en la política (`ScriptsRlsTests` falla si no). Se crea apagada (036) y
   se enciende aparte (037), solo con la aplicación que fija el contexto ya publicada; `emergencia_rls_apagar.sql` la apaga al instante.
+- **Plano de control con bloqueo de escritura (F1.10c, script 052, ADR-023 D90):** `saas.tenants`, `saas.tenant_planes`, `saas.membresias` y
+  `saas.invitaciones` se leen desde cualquier contexto y solo se escriben en las filas del suscriptor fijado en la conexión, como
+  `empresas`. El código que las escriba llama antes a `TenantContext.Fijar` (nunca con una transacción abierta); un script a mano, a
+  `sp_set_session_context 'id_tenant'`. Solo el alta crea la fila de `tenants` sin suscriptor fijado. Una tabla nueva de `saas` con `id_tenant`
+  obligatorio nace con los 4 bloqueos (`RlsDeTablasPosterioresTests` falla si no).
 - **Contexto de la conexión (desde F1.4b, ADR-024):** `ContextoDeSesionInterceptor` fija `id_tenant` y `ambito` en `SESSION_CONTEXT`
   (de solo lectura) cada vez que EF abre una conexión, con lo que diga `ITenantContext`. Reglas para el código nuevo: (1) nunca abrir
   la conexión a mano (`new SqlConnection`, `GetDbConnection().OpenAsync`): usar el `ApplicationDbContext` o `Database.OpenConnectionAsync()`;

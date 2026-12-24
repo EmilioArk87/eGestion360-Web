@@ -43,17 +43,6 @@
         </div>
     }
 
-    @if (Model.Datos?.MarcaEsAdmin == true)
-    {
-        <div class="alert alert-secondary d-flex align-items-start gap-3 small">
-            <i class="fas fa-info-circle mt-1"></i>
-            <div>
-                La marca «Admin de empresa» de este rol <strong>ya no concede permisos</strong>: lo que vale es lo que se marque aquí.
-                El administrador de una empresa se define en su cuenta, no en el rol.
-            </div>
-        </div>
-    }
-
     @if (Model.Datos == null || !Model.Datos.Grupos.Any())
     {
         <div class="alert alert-warning d-flex align-items-start gap-3">

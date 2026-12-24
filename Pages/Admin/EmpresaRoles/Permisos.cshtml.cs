@@ -9,8 +9,7 @@ namespace eGestion360Web.Pages.Admin.EmpresaRoles
 {
     /// <summary>
     /// Los permisos de un rol de empresa. Desde F1.6e edita el catálogo nuevo (<c>rol_permisos</c>, la tabla que el sistema consulta para decidir quién
-    /// puede hacer qué) y avisa al evaluador para que el cambio rija en la petición siguiente; hasta F1.6d guardaba solo las cuatro casillas viejas
-    /// de <c>empresa_rol_permisos</c>, que ya no deciden nada.
+    /// puede hacer qué) y avisa al evaluador para que el cambio rija en la petición siguiente.
     /// </summary>
     [RequierePermiso("administracion.roles.ver")]
     public class PermisosModel : PageModel
