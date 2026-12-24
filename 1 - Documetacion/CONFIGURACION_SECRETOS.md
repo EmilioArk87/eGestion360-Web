@@ -57,8 +57,33 @@ clave equivocada.
 
 ## Desarrollo local (Windows / PowerShell)
 
+Hay dos formas. La recomendada es **user-secrets**, porque no depende de reabrir consolas.
+
+### Opción A — user-secrets (recomendada)
+
+El `.csproj` ya declara un `UserSecretsId`. Los valores se guardan en
+`%APPDATA%\Microsoft\UserSecrets\<id>\secrets.json`, fuera del repositorio, y ASP.NET Core
+los carga automáticamente cuando el entorno es `Development`:
+
+```powershell
+dotnet user-secrets set "ConnectionStrings:DefaultConnection" "<cadena>"
+dotnet user-secrets set "EmailSettings:Password" "<contraseña>"
+dotnet user-secrets set "Encryption:Key" "<clave>"
+dotnet user-secrets set "Encryption:IV" "<iv>"
+```
+
+Ojo con el separador: aquí va `:` como en el JSON, no el `__` de las variables de entorno.
+Para ver qué claves hay guardadas, `dotnet user-secrets list`; muestra también los valores, así
+que no se debe pegar su salida en ningún documento.
+
+Como solo se cargan en `Development`, producción no se ve afectada: el servidor sigue con
+las variables de entorno declaradas en su `web.config`.
+
+### Opción B — variables de entorno
+
 Definir las variables a nivel de usuario, una sola vez. Se toman en la siguiente sesión de
-terminal (hay que reabrir la consola o el editor):
+terminal (hay que reabrir la consola o el editor: una variable recién creada no la ve
+ningún proceso que ya estuviera corriendo):
 
 ```powershell
 [Environment]::SetEnvironmentVariable('ConnectionStrings__DefaultConnection', '<cadena>', 'User')
